@@ -13,7 +13,7 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 | Later | 0 | 0 | 4 | 4 |
 | Full target | 4 | 10 | 4 | 18 |
 
-Judged from the code and tests at commit `bb50a76a91ed8f0f1dd1a9502c97b701daca5e0c` (2026-12-13). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
+Judged from the code and tests at commit `84a909c1175133c887acafb184de75993c58046f` (2026-12-13). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
 
 ## Core
 
@@ -46,7 +46,7 @@ Core · target · **partial**
 2. An agency application and an invitation resolving to the same verified identity produce one membership for the track. An invite expiry and resend are visible.
 3. Ending a membership stops new attribution under that membership and shows the terms that govern existing commissions and renewals. Its prior history stays accessible within the relevant role.
 
-**Evidence.** `tests/membership.test.mjs`
+**Evidence.** `tests/membership.test.mjs`, `tests/recipient.test.mjs`
 **Gap.** Validate an authorised delivery and read-back with a named partner.
 
 #### PARTNER-003 — Partner portal and materials
@@ -166,7 +166,7 @@ Core · target · **partial**
 2. A partial external settlement credits only the settled portion, preserves outstanding liability and shows a failed or unknown item with its provider reference. Re-importing a receipt or resuming a job does not double-settle it. An unresolved outcome remains pending reconciliation before any replacement payment is represented.
 3. Under standing company policy, the agent delivers the batch through the authorised external finance workflow, submits where its role and provider permit, and reads actual status and receipts per item. When the provider or policy reserves one act, the agent supplies only the exact batch and reserved step and resumes from verified provider state. The partner receives or opens a statement showing gross commission, offsets, recorded fees and net settlement evidence, with any unknown provider charge identified. Downloading a file alone provides no paid receipt.
 
-**Evidence.** `tests/payout.test.mjs`, `tests/agent.test.mjs`
+**Evidence.** `tests/payout.test.mjs`, `tests/settlement.test.mjs`, `tests/agent.test.mjs`
 **Gap.** Verify a permitted external finance workflow and its item receipts.
 
 #### PARTNER-011 — Programme reporting

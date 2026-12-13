@@ -22,7 +22,6 @@ selects the released rer version for this source. Use Rattan's [README](README.m
 first statement and the [partner guide](docs/programme.md#prepare-the-first-invitation)
 for the first named offer.
 
-
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs
@@ -175,9 +174,7 @@ archive's rows replace them. Any other row refuses the import, naming its table.
 
 Queue waits report immediately with a reason and numeric one-based position,
 then refresh about every 15 seconds while waiting. The running command reports
-its live queue position. Package mode has no queue status verb; vendored mode
-can inspect the live queue from the runnable project root with
-`pnpm exec rer queue status`.
+its live queue position. This checkout uses the packaged CLI and reports the live queue position in the running command.
 
 Supply the company's owner mailbox in the private setup answers or use `--owner-email`. Setup builds the app, applies local
 migrations, prepares the first owner, requests an ordinary sign-in message and
