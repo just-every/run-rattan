@@ -1,0 +1,87 @@
+import { stripe } from './billing/route.ts'
+import { invite } from './view/invite.ts'
+import { type Bindings, operatorAuth } from '../auth.server.ts'
+import { createBusinessSettings } from '../modules/business-settings/index.ts'
+import branding from '../branding.json' with { type: 'json' }
+import { agentResponse } from './agent/index.ts'
+import { scope } from './access.ts'
+import { current, execute, Conflict } from './store.ts'
+import { commands } from './commands.ts'
+import { shadow } from './shadow.ts'
+import { resolve } from './tracking/index.ts'
+import { frame, esc } from './view/frame.ts'
+import { home } from './view/home.ts'
+import { form } from './view/import.ts'
+
+const redirect=(location:string)=>new Response(null,{status:303,headers:{Location:location,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}})
+const deny=(status:number)=>new Response(null,{status,headers:{'Cache-Control':'no-store'}})
+
+export async function rattan(request:Request,env:Bindings) {
+  const url=new URL(request.url),path=url.pathname
+  const invitation=path==='/partner/invitations'
+  if(!invitation&&path!=='/app'&&!path.startsWith('/app/')&&!path.startsWith('/r/')&&
+     path!=='/api/rattan/stripe'&&path!=='/api/rer/business-settings')return agentResponse(request,env)
+  const business=createBusinessSettings({db:env.DB,trust:env.RER_BUSINESS_TRUST,
+    business:{settings:1,values:['display_name'],team:{roles:{admin:'member',member:'member'}}},
+    team:operatorAuth(env).businessTeam})
+  if(path==='/api/rer/business-settings')return business.handle(request)
+  if(url.origin!==env.AUTH_ORIGIN)return deny(403)
+  const now=new Date().toISOString()
+  if(path==='/api/rattan/stripe')return stripe(request,env,now)
+  if(path.startsWith('/r/')){
+    if(request.method!=='GET')return deny(405)
+    const {book}=await current(env.DB)
+    try{return redirect(resolve(book,decodeURIComponent(path.slice(3)),now))}catch{return deny(404)}
+  }
+  const session=await operatorAuth(env).getSession(request)
+  if(!session)return redirect('/signin')
+  if(session.operator.status!=='active')return deny(403)
+  const {email,role}=session.operator
+  const owner=role==='owner'
+  const {book,revision}=await current(env.DB)
+  const brand=(await business.publicBrand()).displayName??branding.name
+  const inviteId=url.searchParams.get('inviteId')
+  const recipient={actor:email,origin:url.origin,now,role:'sales' as const}
+  if(request.method==='GET'){
+    if(invitation){
+      try{
+        const offer=await commands['partner.read'](book,{inviteId},recipient)
+        return frame(brand,invite(offer as Parameters<typeof invite>[0],revision),false)
+      }catch{return deny(404)}
+    }
+    if(path==='/app/import')return owner?frame(brand,form(revision),true):deny(403)
+    if(path!=='/app')return deny(404)
+    const partner=url.searchParams.get('partner')??book.partners.find(p=>p.contacts.some(c=>c.email.toLowerCase()===email.toLowerCase()))?.id
+    try{return frame(brand,home(book,scope(book,email,owner,partner,url.origin,now),url,revision),owner)}
+    catch{return deny(403)}
+  }
+  if(request.method!=='POST')return deny(405)
+  if(request.headers.get('Origin')!==url.origin)return deny(403)
+  if(!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded'))return deny(415)
+  if(Number(request.headers.get('Content-Length')??Infinity)>16384)return deny(413)
+  const {revision:version,...input}=Object.fromEntries(new URLSearchParams(await request.text()))
+  if(Number(version)!==revision)return frame(brand,'<p>The statement changed. Reopen it before continuing.</p>',owner,409)
+  try{
+    if(invitation){
+      await execute(env.DB,commands,'partner.record_acceptance',{inviteId,termsId:input.termsId,
+        evidence:'native-session:'+session.operator.id+':'+now},recipient,true,revision)
+      return redirect('/app')
+    }
+    const ctx=scope(book,email,owner,input.partnerId,url.origin,now)
+    if(path==='/app/import'&&owner){
+      const {result}=await execute(env.DB,{shadow},'shadow',input,ctx,true,revision)
+      return redirect('/app?mode=shadow&partner='+encodeURIComponent((result as {partnerId:string}).partnerId))
+    }
+    if(path==='/app/dispute'){
+      const claim=book.claims.find(c=>c.id===input.claimId&&c.partnerId===input.partnerId)
+      if(!claim)return deny(404)
+      if(owner||!book.decisions.some(d=>d.saleId===input.saleId&&d.considered.includes(claim.id)))return deny(403)
+      await execute(env.DB,commands,'claim.record_dispute',{claimId:claim.id,saleId:input.saleId,evidence:input.evidence},ctx,true,revision)
+      return frame(brand,'<h1>Dispute recorded</h1><p>The evidence stays with the original claim.</p><a href="/app">Return to statements</a>',owner)
+    }
+    return deny(404)
+  }catch(error){
+    const message=owner&&error instanceof Error?error.message:'The supplied evidence could not be recorded.'
+    return frame(brand,`<h1>Check the evidence</h1><p class="note">${esc(message)}</p><a href="/app">Return to statements</a>`,owner,error instanceof Conflict?409:400)
+  }
+}

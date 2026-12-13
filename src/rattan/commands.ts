@@ -1,0 +1,31 @@
+import { shadow } from './shadow.ts'
+import { prepare, receipt } from './settlement.ts'
+import { observe } from './tracking/evidence.ts'
+import type { Commands } from './model.ts'
+import { commands as programme } from './programme/index.ts'
+import { commands as membership } from './membership/index.ts'
+import { commands as portal } from './portal/index.ts'
+import { commands as tracking } from './tracking/index.ts'
+import { commands as claims } from './claims/index.ts'
+import { commands as decision } from './decision/index.ts'
+import { commands as billing } from './billing/index.ts'
+import { commands as commission } from './commission/index.ts'
+import { commands as payout } from './payout/index.ts'
+import { commands as report } from './report/index.ts'
+import { commands as migration } from './migration/index.ts'
+import { commands as actions } from './actions/index.ts'
+
+export const commands:Commands={
+  ...programme,...membership,...portal,...tracking,...claims,...decision,...billing,...commission,
+  ...payout,...report,...migration,...actions,
+  'payout.prepare':prepare,'payout.record_receipts':receipt,
+  'claim.reconcile_shadow':shadow,
+  'tracking.observe':observe,
+  'workspace.read':book=>({
+    programmes:book.terms.map(({id,programme,track})=>({id,programme,track})),
+    partners:book.partners.map(({id,name})=>({id,name})),
+    sales:book.facts.filter(f=>f.kind==='sale').map(({id,mode})=>({id,mode})),
+    unresolved:book.decisions.filter(d=>!d.claimId).map(d=>d.saleId),
+    batches:book.batches.map(b=>b.id)
+  })
+}

@@ -1,0 +1,202 @@
+import type { Batch, Book, Line, Receipt } from '../model.ts'
+
+type Hold = 'immature' | 'after-cutoff' | 'missing-terms' | 'missing-source' |
+  'changed-scope' | 'pending-offset' | 'nonpositive-balance' | 'below-minimum'
+
+export interface Row {
+  lineId: string
+  saleId: string
+  factId: string
+  termsId: string
+  basis: number
+  cents: number
+  remainingCents: number
+  occurredAt: string
+  maturesAt: string
+  reason: string
+  factKind: Book['facts'][number]['kind'] | null
+  sourceEvidence: string | null
+  minimumCents: number | null
+  hold: Hold | null
+  payableCents: number
+}
+
+export interface Snapshot {
+  batchId: string
+  preparedAt: string
+  preparedBy: string
+  rows: Row[]
+  supersededBy: string | null
+}
+
+export interface History {
+  batch: Batch
+  snapshot: Snapshot
+  receipts: Receipt[]
+}
+
+export function cents(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+    throw new Error(`${label} must be safe integer cents`)
+  }
+  return value === 0 ? 0 : value
+}
+
+export function sum(values: Iterable<number>): number {
+  let total = 0
+  for (const value of values) total = cents(total + value, 'Payout total')
+  return total
+}
+
+export function utc(value: unknown, label: string): string {
+  if (typeof value === 'string') {
+    const parts = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}:\d{2})(?:\.(\d{1,3}))?Z)?$/.exec(value)
+    if (parts && parts[0] === value) {
+      const iso = `${parts[1]}T${parts[2] ?? '00:00:00'}.${(parts[3] ?? '').padEnd(3, '0')}Z`
+      const parsed = new Date(iso)
+      if (Number.isFinite(parsed.getTime()) && parsed.toISOString() === iso) return iso
+    }
+  }
+  throw new Error(`${label} must be an ISO UTC date or timestamp`)
+}
+
+export function inFlight(receipt: Receipt): boolean {
+  return receipt.status === 'submitted' || receipt.status === 'unknown'
+}
+
+function receiptTotal(receipts: Receipt[]): number {
+  return sum(receipts.filter(row => row.status === 'settled').map(row => row.cents))
+}
+
+export function progress({ batch, receipts }: History) {
+  const last = receipts.at(-1)
+  const settledCents = receiptTotal(receipts)
+  const outstandingCents = batch.cents - settledCents
+  const attempt = last ? receipts.filter(row => row.evidence === last.evidence) : []
+  const reports = attempt.filter(inFlight)
+  const declaredCents = reports.find(row => row.cents > 0)?.cents
+  const attemptSettledCents = receiptTotal(attempt)
+  const attemptRemainingCents = declaredCents === undefined ? outstandingCents : declaredCents - attemptSettledCents
+  const report = reports.at(-1)
+  const pending = report !== undefined && last?.status !== 'failed' && attemptRemainingCents > 0
+  const status = pending ? report.status : last?.status ?? 'prepared'
+  return { last, status, settledCents, outstandingCents, pending, declaredCents, attemptSettledCents, attemptRemainingCents }
+}
+
+export function allocations(rows: Row[], settledCents: number) {
+  let unallocated = settledCents
+  return rows.filter(row => row.hold === null).map(row => {
+    const settled = Math.min(row.payableCents, unallocated)
+    unallocated -= settled
+    const offset = row.remainingCents > 0 ? row.remainingCents - row.payableCents : row.remainingCents
+    return { row, settled, appliedOffset: settledCents > 0 ? offset : 0 }
+  })
+}
+
+function usedAmounts(history: History[]): Map<string, number> {
+  const used = new Map<string, number>()
+  for (const item of history) {
+    const { settledCents } = progress(item)
+    if (settledCents === 0) continue
+    for (const { row, settled, appliedOffset } of allocations(item.snapshot.rows, settledCents)) {
+      used.set(row.lineId, sum([used.get(row.lineId) ?? 0, appliedOffset, settled]))
+    }
+  }
+  return used
+}
+
+export type Scope = Pick<Batch, 'partnerId' | 'mode' | 'cutoff'>
+
+function rowFor(
+  line: Line, scope: Scope, facts: Map<string, Book['facts'][number]>,
+  terms: Map<string, Book['terms'][number]>, used: number, changedScope: boolean,
+): Row {
+  const amount = cents(line.cents, 'Commission amount')
+  if ((used > 0 && amount < used) || (used < 0 && amount > used)) {
+    throw new Error(`Commission ${line.id} changed a reconciled amount. Record a linked adjustment.`)
+  }
+  const remainingCents = cents(amount - used, 'Remaining commission')
+  const occurredAt = utc(line.occurredAt, 'Commission occurrence')
+  const maturesAt = utc(line.maturesAt, 'Commission maturity')
+  const term = terms.get(line.termsId)
+  const minimumCents = term ? cents(term.minimum, 'Terms minimum') : null
+  if (minimumCents !== null && minimumCents < 0) throw new Error('Terms minimum must be nonnegative')
+  const fact = facts.get(line.factId)
+  const sale = facts.get(line.saleId)
+  const sourced = fact && fact.saleId === line.saleId && fact.mode === line.mode &&
+    sale?.kind === 'sale' && sale.saleId === line.saleId && sale.mode === line.mode &&
+    typeof fact.evidence === 'string' && fact.evidence.trim() &&
+    typeof sale.evidence === 'string' && sale.evidence.trim() ? fact : null
+
+  let hold: Hold | null = null
+  if (changedScope) hold = 'changed-scope'
+  else if (occurredAt > scope.cutoff) hold = 'after-cutoff'
+  else if (maturesAt > scope.cutoff) hold = 'immature'
+  else if (minimumCents === null) hold = 'missing-terms'
+  else if (!sourced) hold = 'missing-source'
+
+  return {
+    lineId: line.id, saleId: line.saleId, factId: line.factId, termsId: line.termsId,
+    basis: cents(line.basis, 'Commission basis'), cents: amount, remainingCents,
+    occurredAt, maturesAt, reason: line.reason, factKind: sourced?.kind ?? null,
+    sourceEvidence: sourced?.evidence ?? null, minimumCents, hold, payableCents: 0,
+  }
+}
+
+export function plan(book: Book, scope: Scope, history: History[]): Row[] {
+  const used = usedAmounts(history)
+  const terms = new Map(book.terms.map(term => [term.id, term]))
+  const facts = new Map(book.facts.map(fact => [fact.id, fact]))
+  const otherScopeIds = new Set(book.batches
+    .filter(batch => batch.partnerId !== scope.partnerId || batch.mode !== scope.mode)
+    .flatMap(batch => batch.lineIds))
+  const ids = new Set<string>()
+  const rows: Row[] = []
+
+  for (const line of book.lines) {
+    if (line.partnerId !== scope.partnerId || line.mode !== scope.mode) continue
+    if (ids.has(line.id)) throw new Error(`Duplicate commission line ${line.id}`)
+    ids.add(line.id)
+    const row = rowFor(line, scope, facts, terms, used.get(line.id) ?? 0, otherScopeIds.has(line.id))
+    if (row.remainingCents === 0 || (row.hold === 'after-cutoff' && row.remainingCents > 0)) continue
+    rows.push(row)
+  }
+
+  rows.sort((a, b) => a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 :
+    a.lineId < b.lineId ? -1 : a.lineId > b.lineId ? 1 : 0)
+  const eligible = rows.filter(row => row.hold === null)
+  const gross = sum(eligible.filter(row => row.remainingCents > 0).map(row => row.remainingCents))
+  let offset = sum(eligible.filter(row => row.remainingCents < 0).map(row => -row.remainingCents))
+  const net = gross - offset
+  const minimum = eligible.reduce((max, row) => Math.max(max, row.minimumCents ?? 0), 0)
+  const pendingOffset = rows.some(row => row.hold !== null && row.remainingCents < 0)
+
+  for (const row of eligible) {
+    if (pendingOffset) row.hold = 'pending-offset'
+    else if (net <= 0) row.hold = 'nonpositive-balance'
+    else if (net < minimum) row.hold = 'below-minimum'
+    else if (row.remainingCents > 0) {
+      const applied = Math.min(offset, row.remainingCents)
+      row.payableCents = row.remainingCents - applied
+      offset -= applied
+    }
+  }
+  return rows
+}
+
+export function changes(before: Row[], after: Row[]) {
+  const old = new Map(before.map(row => [row.lineId, row]))
+  const current = new Map(after.map(row => [row.lineId, row]))
+  return [...new Set([...old.keys(), ...current.keys()])].flatMap(lineId => {
+    const from = old.get(lineId)
+    const to = current.get(lineId)
+    if (from && to && (Object.keys(from) as (keyof Row)[]).every(key => from[key] === to[key])) {
+      return []
+    }
+    return [{ lineId, before: from ?? null, after: to ?? null }]
+  })
+}
+
+export function hasPayableChanges(differences: ReturnType<typeof changes>): boolean {
+  return differences.some(({ before, after }) => before?.hold === null || after?.hold === null)
+}

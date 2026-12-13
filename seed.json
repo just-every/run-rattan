@@ -1,0 +1,106 @@
+{
+  "id": "rattan",
+  "name": "Rattan",
+  "version": "0.1.0",
+  "maturity": "initial",
+  "category": "marketing",
+  "spine": {
+    "id": "entitlement",
+    "record": "One credited referral per sale with an itemised commission history"
+  },
+  "description": "Partner programmes. Trace referrals, sales, corrections and external settlement evidence in one statement.",
+  "capabilities": [
+    {
+      "id": "partners",
+      "clauses": [
+        "PARTNER-001",
+        "PARTNER-002",
+        "PARTNER-003",
+        "PARTNER-004",
+        "PARTNER-005",
+        "PARTNER-006",
+        "PARTNER-007",
+        "PARTNER-008",
+        "PARTNER-009",
+        "PARTNER-010",
+        "PARTNER-011",
+        "PARTNER-012",
+        "PARTNER-013"
+      ]
+    }
+  ],
+  "nonGoals": [
+    "Holding funds",
+    "Initiating a transfer",
+    "Tax advice"
+  ],
+  "externals": [
+    {
+      "id": "cloudflare",
+      "required": true,
+      "why": "Worker hosting",
+      "data": [
+        "HTTP requests"
+      ],
+      "adapters": []
+    }
+  ],
+  "env": [],
+  "deploy": {
+    "healthPath": "/health",
+    "publicPaths": [
+      "/",
+      "/health",
+      "/signin",
+      "/r/*",
+      "/api/rattan/stripe"
+    ],
+    "notes": "Native owner sessions guard /app; unknown paths return real 404s; development and demo mail is suppressed."
+  },
+  "extensionPoints": {
+    "contributions": [],
+    "policies": [],
+    "events": [],
+    "slots": [],
+    "adapters": []
+  },
+  "limits": {
+    "status": "unmeasured"
+  },
+  "accessibility": {
+    "level": "WCAG 2.2 AA",
+    "status": "target; unaudited"
+  },
+  "operatingCost": {
+    "status": "unmeasured"
+  },
+  "composition": {
+    "base": "base",
+    "family": "marketing",
+    "edition": "rattan",
+    "modules": [
+      "delivery-producer",
+      "job-queue",
+      "release",
+      "deploy-kit",
+      "site",
+      "container",
+      "demo-host",
+      "demo",
+      "first-run",
+      "integrations",
+      "mail",
+      "ai",
+      "portability",
+      "d1-transport",
+      "import-kit",
+      "erasure",
+      "dependencies",
+      "operator-auth",
+      "owner-claim",
+      "agent-door",
+      "specialist-events",
+      "agent-access-revocation"
+    ]
+  }
+}

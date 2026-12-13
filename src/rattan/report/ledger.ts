@@ -1,0 +1,140 @@
+import type { Book, Claim, Fact, Line } from '../model.ts'
+import { nonblank, sum, utc } from './filters.ts'
+import type { Filters } from './filters.ts'
+import type { ReportException } from './settlements.ts'
+
+export function reportLedger(book: Book, filters: Filters, exceptions: ReportException[]) {
+  const partners = new Set(book.partners.map(partner => partner.id))
+  const terms = new Map(book.terms.map(term => [term.id, term]))
+  const claims = new Map<string, Claim>()
+  for (const claim of book.claims) {
+    if (!filters.asOf(claim.occurredAt)) continue
+    if (!partners.has(claim.partnerId) || !nonblank(claim.evidence)) {
+      if (filters.partner(claim.partnerId) && filters.inPeriod(claim.occurredAt)) {
+        exceptions.push({ code: 'claim_without_source', recordId: claim.id, partnerId: claim.partnerId })
+      }
+      continue
+    }
+    claims.set(claim.id, claim)
+    if (!terms.has(claim.termsId) && filters.partner(claim.partnerId) && filters.inPeriod(claim.occurredAt)) {
+      exceptions.push({ code: 'claim_without_terms', recordId: claim.id, partnerId: claim.partnerId })
+    }
+  }
+
+  const facts = new Map<string, Fact>()
+  for (const fact of book.facts) {
+    if (fact.mode !== filters.mode || !filters.asOf(fact.occurredAt)) continue
+    if (Number.isSafeInteger(fact.cents) && nonblank(fact.evidence)
+      && (fact.kind !== 'sale' || (fact.id === fact.saleId && fact.cents > 0))) {
+      facts.set(fact.id, fact)
+    } else if (filters.partnerId === null && filters.inPeriod(fact.occurredAt)) {
+      exceptions.push({ code: 'fact_without_valid_collection_or_source', recordId: fact.id })
+    }
+  }
+
+  const decisions = new Map(book.decisions.map(decision => [decision.saleId, decision]))
+  const effectiveClaims = new Map<string, Claim>()
+  const lines = new Map<string, Line>()
+  for (const line of book.lines) {
+    if (line.mode !== filters.mode || !filters.asOf(line.occurredAt)) continue
+    const sale = facts.get(line.saleId)
+    const fact = facts.get(line.factId)
+    const claim = claims.get(line.claimId)
+    const maturity = utc(line.maturesAt)
+    if (sale?.kind !== 'sale' || !fact || fact.saleId !== sale.id
+      || fact.customer !== sale.customer || fact.offering !== sale.offering
+      || !claim || claim.partnerId !== line.partnerId
+      || claim.customer !== sale.customer || claim.offering !== sale.offering
+      || !terms.has(line.termsId) || maturity === undefined
+      || !Number.isSafeInteger(line.basis) || !Number.isSafeInteger(line.cents)) {
+      if (filters.partner(line.partnerId)) {
+        exceptions.push({ code: 'line_without_valid_source', recordId: line.id, partnerId: line.partnerId })
+      }
+      continue
+    }
+    if (lines.has(line.id)) {
+      if (filters.partner(line.partnerId)) {
+        exceptions.push({ code: 'duplicate_line_id', recordId: line.id, partnerId: line.partnerId })
+      }
+      continue
+    }
+    lines.set(line.id, line)
+  }
+  const linesBySale = new Map<string, Line[]>()
+  for (const line of lines.values()) {
+    const saleLines = linesBySale.get(line.saleId) ?? []
+    saleLines.push(line)
+    linesBySale.set(line.saleId, saleLines)
+  }
+
+  const sales = []
+  const attributedBasis = new Map<string, { grossBasisCents: number; basisAdjustmentsCents: number }>()
+  for (const sale of facts.values()) {
+    if (sale.kind !== 'sale') continue
+    const decision = decisions.get(sale.id)
+    const claim = decision?.claimId == null ? undefined : claims.get(decision.claimId)
+    const saleInPeriod = filters.inPeriod(sale.occurredAt)
+    if (!claim || claim.customer !== sale.customer || claim.offering !== sale.offering) {
+      if (filters.partnerId === null && saleInPeriod) {
+        exceptions.push({ code: 'sale_without_effective_claim', recordId: sale.id })
+      }
+      continue
+    }
+    effectiveClaims.set(sale.id, claim)
+    if (!filters.partner(claim.partnerId)) continue
+
+    const saleLines = (linesBySale.get(sale.id) ?? []).filter(line => line.claimId === claim.id)
+    const original = saleLines.filter(line => line.factId === sale.id && line.basis >= 0)
+    const originalBasis = sum(original.map(line => line.basis))
+    const netBasis = sum(saleLines.map(line => line.basis))
+    const basisReconciled = original.length > 0 && originalBasis <= sale.cents
+      && netBasis >= 0 && netBasis <= sale.cents
+    if (basisReconciled) {
+      for (const line of saleLines) {
+        const originalBasis = line.factId === sale.id && line.basis > 0
+        attributedBasis.set(line.id, {
+          grossBasisCents: originalBasis ? line.basis : 0,
+          basisAdjustmentsCents: originalBasis ? 0 : line.basis,
+        })
+      }
+    }
+
+    const periodLines = saleLines.filter(line => filters.inPeriod(line.occurredAt))
+    if (!saleInPeriod && periodLines.length === 0) continue
+    if (!basisReconciled) {
+      exceptions.push({
+        code: 'sale_basis_not_reconciled', recordId: sale.id, partnerId: claim.partnerId,
+      })
+    }
+    const grossBasisCents = sum(periodLines.map(line => attributedBasis.get(line.id)?.grossBasisCents ?? 0))
+    const basisAdjustmentsCents = sum(periodLines.map(line => attributedBasis.get(line.id)?.basisAdjustmentsCents ?? 0))
+    const term = terms.get(claim.termsId)
+    sales.push({
+      saleId: sale.id, claimId: claim.id, partnerId: claim.partnerId, termsId: claim.termsId,
+      track: term?.track ?? null, programme: term?.programme ?? null, kind: claim.kind,
+      occurredAt: sale.occurredAt, saleInPeriod, collectedCents: sale.cents, basisReconciled,
+      grossBasisCents, basisAdjustmentsCents, netBasisCents: sum([grossBasisCents, basisAdjustmentsCents]),
+      basisLineIds: periodLines.map(line => line.id),
+      ...(filters.partnerId === null && decision && {
+        decisionReason: decision.reason, consideredClaimIds: [...decision.considered],
+      }),
+    })
+  }
+
+  const visibleLines = [...lines.values()].filter(line => filters.partner(line.partnerId))
+  const lineRows = visibleLines.map(line => {
+    const fact = facts.get(line.factId)!
+    const isGross = fact.kind === 'sale' && line.cents > 0
+    return {
+      id: line.id, saleId: line.saleId, factId: line.factId, kind: fact.kind, partnerId: line.partnerId,
+      claimId: line.claimId, termsId: line.termsId, basisCents: line.basis, commissionCents: line.cents,
+      grossCommissionCents: isGross ? line.cents : 0, commissionAdjustmentsCents: isGross ? 0 : line.cents,
+      attributedGrossBasisCents: attributedBasis.get(line.id)?.grossBasisCents ?? 0,
+      attributedBasisAdjustmentsCents: attributedBasis.get(line.id)?.basisAdjustmentsCents ?? 0,
+      occurredAt: line.occurredAt, maturesAt: line.maturesAt, inPeriod: filters.inPeriod(line.occurredAt),
+      maturity: filters.asOf(line.maturesAt) ? 'matured' : 'held',
+      ...(filters.partnerId === null && { reason: line.reason }),
+    }
+  })
+  return { claims, facts, terms, lines, lineRows, sales, effectiveClaims }
+}

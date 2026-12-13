@@ -1,0 +1,29 @@
+import { emptyBook, type Book, type Context, type Commands, type Data } from './model.ts'
+
+export class Conflict extends Error {}
+export interface Snapshot { revision:number; book:Book }
+
+export async function current(db:D1Database):Promise<Snapshot> {
+  const row=await db.prepare('SELECT revision, body FROM rattan_revisions ORDER BY revision DESC LIMIT 1')
+    .first<{ revision:number; body:string }>()
+  return row ? { revision:row.revision, book:JSON.parse(row.body) } : {revision:0, book:emptyBook()}
+}
+
+// A write wins only if nobody has advanced the book since it was read. The unique
+// revision also serialises two different batch ids prepared from the same balance.
+export async function execute(db:D1Database, commands:Commands, name:string, input:Data,
+                              ctx:Context, write:boolean, expected?:number) {
+  if (!Object.hasOwn(commands,name)) throw Error('Unknown operation')
+  const {revision,book}=await current(db)
+  if (expected!==undefined && expected!==revision) throw new Conflict('The statement changed. Reopen it before continuing.')
+  const before=JSON.stringify(book)
+  const result=await commands[name](book,input,ctx)
+  const body=JSON.stringify(book)
+  if (before===body) return {revision,result}
+  if (!write) throw Error('Read attempted to change the programme')
+  const saved=await db.prepare(`INSERT INTO rattan_revisions (revision,actor,operation,occurred_at,body)
+    VALUES (?,?,?,?,?) ON CONFLICT(revision) DO NOTHING`)
+    .bind(revision+1,ctx.actor,name,ctx.now,body).run()
+  if (!saved.meta.changes) throw new Conflict('A newer revision exists. Read it before continuing.')
+  return {revision:revision+1,result}
+}

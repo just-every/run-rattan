@@ -1,0 +1,173 @@
+import type { Book, Claim, Decision, Fact, Terms } from '../model.ts'
+
+type Check =
+  | { status: 'eligible'; terms: Terms }
+  | { status: 'excluded' | 'unresolved'; reason: string }
+
+export interface Candidate {
+  claim: Claim
+  check: Check
+}
+
+type Eligible = Candidate & { check: { status: 'eligible'; terms: Terms } }
+
+const day = 86_400_000
+
+export function hasEvidence(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function time(value: unknown): number {
+  return typeof value === 'string' ? Date.parse(value) : NaN
+}
+
+function order(a: { occurredAt: string; id: string }, b: typeof a): number {
+  const left = time(a.occurredAt)
+  const right = time(b.occurredAt)
+  if (left < right) return -1
+  if (left > right) return 1
+  if (Number.isFinite(left) !== Number.isFinite(right)) return Number.isFinite(left) ? -1 : 1
+  if (a.id === b.id) return 0
+  return a.id < b.id ? -1 : 1
+}
+
+export function findSale(book: Book, saleId: string): Fact | undefined {
+  return book.facts.find(fact => fact.id === saleId && fact.saleId === saleId && fact.kind === 'sale')
+}
+
+function collected(fact: Fact): boolean {
+  return fact.kind === 'sale' && fact.id === fact.saleId
+    && fact.customer.length > 0 && fact.offering.length > 0
+    && (fact.mode === 'live' || fact.mode === 'test' || fact.mode === 'shadow')
+    && Number.isSafeInteger(fact.cents) && fact.cents > 0
+    && Number.isFinite(time(fact.occurredAt)) && hasEvidence(fact.evidence)
+}
+
+function eligibilityFlags(book: Book, sale: Fact) {
+  const saleTime = time(sale.occurredAt)
+  return (book.extra['decision.eligibility'] ?? []).filter(flag =>
+    flag.customer === sale.customer && flag.offering === sale.offering
+    && typeof flag.id === 'string' && flag.id.length > 0
+    && hasEvidence(flag.evidence) && time(flag.occurredAt) <= saleTime
+    && (flag.kind === 'existing_opportunity'
+      || (flag.kind === 'self_referral' && typeof flag.partnerId === 'string')))
+}
+
+function isNamed(claim: Claim): boolean {
+  return claim.kind === 'introduction' || claim.kind === 'registration'
+}
+
+function assess(
+  book: Book,
+  claim: Claim,
+  saleTime: number,
+  flags: ReturnType<typeof eligibilityFlags>,
+): Check {
+  const claimTime = time(claim.occurredAt)
+  if (claimTime > saleTime) {
+    return { status: 'excluded', reason: 'The claim occurred after the first collected sale.' }
+  }
+  if (!Number.isFinite(claimTime) || !hasEvidence(claim.evidence)) {
+    return { status: 'unresolved', reason: 'The claim is missing dated source evidence.' }
+  }
+  if (flags.some(flag => flag.kind === 'self_referral' && flag.partnerId === claim.partnerId)) {
+    return { status: 'excluded', reason: 'Verified eligibility evidence identifies a self-referral.' }
+  }
+  if (flags.some(flag => flag.kind === 'existing_opportunity' && time(flag.occurredAt) <= claimTime)) {
+    return { status: 'excluded', reason: 'A verified CRM opportunity already existed when the claim occurred.' }
+  }
+
+  const partner = book.partners.find(row => row.id === claim.partnerId)
+  const terms = book.terms.find(row => row.id === claim.termsId)
+  if (!partner || !terms || !hasEvidence(partner.evidence)) {
+    return { status: 'unresolved', reason: 'The membership, acceptance evidence or assigned terms are missing.' }
+  }
+  const effective = time(terms.effectiveAt)
+  const accepted = time(partner.acceptedAt)
+  const ended = partner.endedAt === undefined ? Infinity : time(partner.endedAt)
+  if (!Number.isFinite(accepted) || !Number.isFinite(effective) || Number.isNaN(ended)
+    || !Number.isSafeInteger(terms.windowDays) || terms.windowDays < 0
+    || !(terms.precedence === 'introduction' || terms.precedence === 'code' || terms.precedence === 'first')) {
+    return { status: 'unresolved', reason: 'The assigned terms or membership dates cannot be evaluated.' }
+  }
+  if (terms.offering !== claim.offering
+    || (isNamed(claim) ? terms.track !== 'agency' : terms.track !== 'affiliate')
+    || !(isNamed(claim) || claim.kind === 'link' || claim.kind === 'code')) {
+    return { status: 'excluded', reason: 'The offering or claim kind is outside the assigned terms.' }
+  }
+  if (effective > claimTime || (partner.termsId === terms.id && accepted > claimTime)) {
+    return { status: 'excluded', reason: 'The assigned terms were not effective and accepted at the claim time.' }
+  }
+  // A dated claim retains its original terms when a later acceptance replaces them.
+  if (partner.termsId !== terms.id && accepted <= claimTime) {
+    return { status: 'unresolved', reason: 'The recorded acceptance does not establish the assigned terms.' }
+  }
+  if (ended <= saleTime) {
+    return { status: 'excluded', reason: 'The membership ended before attribution could be established.' }
+  }
+  if (saleTime - claimTime > terms.windowDays * day) {
+    return { status: 'excluded', reason: 'The attribution window had expired by the first collected sale.' }
+  }
+  return { status: 'eligible', terms }
+}
+
+function sameEntitlement(a: Eligible, b: Eligible): boolean {
+  return a.claim.partnerId === b.claim.partnerId && a.check.terms.id === b.check.terms.id
+}
+
+function select(eligible: Eligible[], precedence: Terms['precedence']): Eligible | undefined {
+  let ranked = eligible
+  if (precedence !== 'first') {
+    const preferred = eligible.filter(({ claim }) => isNamed(claim) === (precedence === 'introduction'))
+    if (preferred.length) ranked = preferred
+  }
+  const first = ranked[0]
+  const firstTime = time(first.claim.occurredAt)
+  if (ranked.some(row => time(row.claim.occurredAt) === firstTime && !sameEntitlement(row, first))) {
+    return undefined
+  }
+  return first
+}
+
+export function evaluatePolicy(book: Book, sale: Fact) {
+  const collectedSale = collected(sale)
+  let firstSale = sale
+  if (collectedSale) {
+    for (const fact of book.facts) {
+      if (fact.customer === sale.customer && fact.offering === sale.offering && fact.mode === sale.mode
+        && collected(fact) && order(fact, firstSale) < 0) firstSale = fact
+    }
+  }
+
+  const flags = collectedSale ? eligibilityFlags(book, firstSale) : []
+  const candidates: Candidate[] = collectedSale ? book.claims
+    .filter(claim => claim.customer === sale.customer && claim.offering === sale.offering)
+    .sort(order)
+    .map(claim => ({ claim, check: assess(book, claim, time(firstSale.occurredAt), flags) })) : []
+  const decision: Decision = {
+    saleId: sale.id, claimId: null, considered: candidates.map(({ claim }) => claim.id),
+    reason: collectedSale ? 'No matching claim qualifies under the assigned terms.'
+      : 'The sale lacks evidence of a positive collected amount.',
+  }
+  const result = { firstSale, flags, candidates, decision }
+
+  if (candidates.some(({ check }) => check.status === 'unresolved')) {
+    decision.reason = 'Eligibility evidence is incomplete for a matching claim.'
+    return result
+  }
+  const eligible = candidates.filter((item): item is Eligible => item.check.status === 'eligible')
+  if (!eligible.length) return result
+
+  const rules = [...new Set(eligible.map(({ check }) => check.terms.precedence))]
+  const selections = rules.map(rule => select(eligible, rule))
+  const first = selections[0]
+  if (!first || selections.some(winner => !winner)) {
+    decision.reason = 'Equally ranked claims leave the entitlement unresolved.'
+  } else if (selections.some(winner => winner && !sameEntitlement(first, winner))) {
+    decision.reason = 'Applicable precedence rules disagree on the entitlement.'
+  } else {
+    decision.claimId = first.claim.id
+    decision.reason = `Eligible ${first.claim.kind} claim selected under ${rules.join(' and ')} precedence.`
+  }
+  return result
+}

@@ -1,0 +1,73 @@
+import type { Book, Context, Data } from '../model.ts'
+
+export function utc(value: unknown, endOfDay = false): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const match = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}:\d{2})(?:\.(\d{1,3}))?Z)?$/.exec(value)
+  if (!match || match[0] !== value) return undefined
+  const [, day, time = endOfDay ? '23:59:59' : '00:00:00', fraction = endOfDay && !match[2] ? '999' : '000'] = match
+  const normalized = day + 'T' + time + '.' + fraction.padEnd(3, '0') + 'Z'
+  const parsed = new Date(normalized)
+  if (Number.isFinite(parsed.getTime()) && parsed.toISOString() === normalized) return normalized
+}
+
+export function nonblank(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+export function reportFilters(book: Book, input: Data, ctx: Context) {
+  const email = nonblank(ctx.actor) ? ctx.actor.trim().toLowerCase() : ''
+  const owner = ctx.role === 'owner' && ctx.partnerId === undefined
+  if (!email || (!owner && (ctx.role !== 'finance' || !nonblank(ctx.partnerId)
+    || !book.partners.some(partner => partner.id === ctx.partnerId
+      && partner.contacts.some(contact => contact.role === 'finance'
+        && contact.email.trim().toLowerCase() === email))))) {
+    throw new Error('Report access denied')
+  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)
+    || Object.keys(input).some(key => !['partnerId', 'mode', 'start', 'end'].includes(key))) {
+    throw new Error('Invalid report filters')
+  }
+
+  const partnerId = Object.hasOwn(input, 'partnerId') ? input.partnerId : ctx.partnerId
+  if ((partnerId !== undefined && !nonblank(partnerId)) || (!owner && partnerId !== ctx.partnerId)) {
+    throw new Error('Report access denied')
+  }
+  if (partnerId !== undefined && !book.partners.some(partner => partner.id === partnerId)) {
+    throw new Error('Report access denied')
+  }
+
+  const mode = Object.hasOwn(input, 'mode') ? input.mode : 'live'
+  if (mode !== 'live' && mode !== 'shadow' && mode !== 'test') throw new Error('Invalid report mode')
+  const now = utc(ctx.now)
+  const start = Object.hasOwn(input, 'start') ? utc(input.start) : null
+  const end = Object.hasOwn(input, 'end') ? utc(input.end, true) : null
+  if (!now || start === undefined || end === undefined || (start && end && start > end)) {
+    throw new Error('Invalid report window')
+  }
+  const cutoff = end && end < now ? end : now
+  if (start && start > cutoff) throw new Error('Report starts after its cutoff')
+
+  return {
+    partnerId: partnerId ?? null, mode, start, end, cutoff,
+    partner: (id: string) => partnerId === undefined || partnerId === id,
+    asOf: (value: unknown) => {
+      const at = utc(value)
+      return at !== undefined && at <= cutoff
+    },
+    inPeriod: (value: unknown) => {
+      const at = utc(value)
+      return at !== undefined && at <= cutoff && (!start || at >= start)
+    },
+  }
+}
+
+export type Filters = ReturnType<typeof reportFilters>
+
+export function sum(rows: Iterable<number>): number {
+  let total = 0
+  for (const cents of rows) {
+    total += cents
+    if (!Number.isSafeInteger(total)) throw new Error('Report amount exceeds the safe integer range')
+  }
+  return total
+}

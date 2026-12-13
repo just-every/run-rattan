@@ -1,0 +1,60 @@
+import { feed } from '../actions/feed.ts'
+import { ToolRefusal, type Person, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
+import { commands as product } from '../commands.ts'
+import { Conflict, current, execute } from '../store.ts'
+import { scope } from '../access.ts'
+import type { Data, Commands } from '../model.ts'
+import { describe, facts } from './catalogue.ts'
+
+export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:Fetcher):ToolDefinition[] {
+  const commands:Commands={...product,'handoff.sync':feed(source)}
+  return Object.keys(commands).sort().map((name):ToolDefinition=>{
+    const {readOnly,area,classes,clauses}=describe(name)
+    async function guard(args:Data,ctx:ToolContext) {
+      const person=await readPerson(ctx.person.id)
+      if (!person?.active||person.id!==ctx.person.id) throw new ToolRefusal('forbidden')
+      const data={...(args.data??{})} as Data
+      const {book,revision}=await current(ctx.db)
+      try {
+        const context=scope(book,person.email,person.role==='owner',data.partnerId,ctx.origin,new Date(ctx.now()).toISOString())
+        if(context.role!=='owner'){
+          if(!['portal.read_partner_view','claim.record_dispute','claim.explain','commission.explain','partner.read','report.run','report.export'].includes(name))throw Error()
+          if(['claim.record_dispute','claim.explain','commission.explain'].includes(name))delete data.partnerId
+        }
+        return {context,data,book,revision}
+      } catch { throw new ToolRefusal('forbidden') }
+    }
+    const title=name.replace(/[._]/g,' ')
+    return {
+      name:'rattan.'+name,title,description:title+'. Supply the operation fields in data. See the Rattan operating guide for the record format.',
+      scope:'rattan:'+area+':'+(readOnly?'read':'manage'),classes,clauses,readOnly,untrusted:true,
+      inputSchema:{type:'object',properties:{data:{type:'object'},revision:{type:'integer',minimum:0}},required:readOnly?[]:['data','revision'],additionalProperties:false},
+      outputSchema:{type:'object'},
+      async classify(args,ctx,completed){
+        const {book,data}=await guard(args,ctx)
+        if(completed)return structuredClone([...completed])
+        return facts(classes,data,book)
+      },
+      async authority(args,ctx) {
+        if(!classes.includes('access'))return null
+        const {data}=await guard(args,ctx)
+        const raw=JSON.stringify(data).toLowerCase()
+        if ([ctx.person.email,ctx.person.id,ctx.agent.id].some(id=>raw.includes(JSON.stringify(id.toLowerCase()))))
+          throw new ToolRefusal('self_escalation')
+        return {subject:String(data.id??data.partnerId??'partner'),widens:true}
+      },
+      summary:args=>({items:[title],target:{id:String((args.data as Data)?.id??'programme')}}),
+      async run(args,ctx){
+        const {context,data,revision}=await guard(args,ctx)
+        if (!readOnly && args.revision!==revision)throw new ToolRefusal('revision_conflict')
+        try {
+          const outcome=await execute(ctx.db,commands,name,data,context,!readOnly,revision)
+          return {result:JSON.parse(JSON.stringify(outcome))}
+        } catch (e) {
+          if(e instanceof Conflict)throw new ToolRefusal('revision_conflict')
+          throw new ToolRefusal('invalid_arguments')
+        }
+      }
+    }
+  })
+}

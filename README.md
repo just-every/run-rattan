@@ -1,5 +1,27 @@
 # Rattan
 
-Partner programmes for subscription businesses. Trace an introduction, a competing referral, the collected sale and each refund through to the partner statement. Your finance system owns payment.
+Show every partner how they earned it. Trace competing referrals through a collection, refunds, commission and external settlement evidence. One installation belongs to one company. Rattan has no transfer button or payment credentials.
+
+## Open a statement
+
+Use Node 22.20 and the pinned pnpm. In the project directory run `pnpm install --frozen-lockfile`, then `pnpm exec rer dev`. Open the private `RER_OPEN` link in the terminal. Keep that link out of messages and logs. When finished, run `pnpm exec rer dev --stop`.
+
+Choose **Shadow close** to compare two historical claims under an introduction-first agreement. Use the accepted terms, a customer reference, the introducing agency and its evidence, the competing affiliate and checkout code. Enter the collected amount after discounts and without tax, then the refunded portion. Use references in place of private contact information.
+
+For example, under a 20% agreement a $100 eligible sale earns $20. Refunding $25 reduces earnings by $5. The agency statement shows $15 outstanding, the affiliate earns zero, and the balance stays separate from live obligations. Expand the sale to inspect the evidence. An identical close leaves the same result. A conflicting source reference needs reconciliation.
+
+The comparison covers a first sale, a single partial refund and agreed terms common to both tracks. Use the programme tools to handle other terms and subsequent adjustments. A staged batch or an exported file never proves settlement.
+
+## Work through the agent
+
+The agent uses the signed `/mcp` interface under an active sponsor. People manage company policy and Pause at `/agents`. Read `rattan.workspace.read` for the current revision. Tool arguments go in `data`. For writes, send the revision and a unique `idempotency_key` alongside it. Reuse that key only for the same operation. After a conflict, read the affected records again.
+
+Use original source IDs and UTC dates. Tool amounts are integer USD cents, and a rate of 2000 basis points means 20%. Read the [programme guide](docs/programme.md) before the first close. Never put credentials or provider identity files in arguments. A partner has access only through an authenticated membership.
+
+## Operate and recover
+
+For a managed installation use `pnpm exec rer install`, `pnpm exec rer setup` and the [operating guide](OPERATIONS.md). Mail starts off. Verify deployment with `pnpm exec rer smoke`. For source checks run `pnpm exec rer check --profile first-party`. The hosted Verify and Journeys workflows exercise the built Worker, native sign-in and the corrected balance.
+
+Pause writes before recovery. Retain the original installation, release, private configuration and external finance records. Run `pnpm exec rer export`, store the archive privately, then use `pnpm exec rer import` against empty resources at the matching release. Compare the latest revision, claims, adjustments, open batches, external references and balances. Check current access and revocations before resuming. Keep one system responsible for each obligation. A restore never cancels a payment.
 
 [Product contract](CONTRACT.md) · [Shared duties](BASELINE.md) · [MIT license](LICENSE)

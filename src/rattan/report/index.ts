@@ -1,0 +1,229 @@
+/**
+ * PARTNER-011. Example input for report.run or report.export:
+ * { partnerId: 'agency-42', mode: 'live', start: '2026-01-01', end: '2026-01-31' }
+ *
+ * Both bounds are inclusive and end is capped at Context.now. Dates without
+ * times cover the whole UTC day. Mode defaults to live. Period flows use each
+ * row's occurrence time. Commission lines and receipts include earlier rows
+ * flagged inPeriod: false to support the balances at cutoff.
+ *
+ * Optional book.extra.report observations are recorded by trusted ingest.
+ * Each has { type, id, mode, occurredAt, evidence, partnerId }. The type is
+ * 'click', 'stage' (add claimId and stage), 'influence' (add claimId and
+ * saleId), or 'coverage' (add source, start, end; partnerId may be omitted
+ * for a company-wide manifest). Claim stages are acknowledged, qualified,
+ * declined, linked, won, lost, or expired. Sources are clicks, claims,
+ * stages, billing, commission, settlement, or influence. Coverage observations
+ * describe observed intervals. Use stable observation and receipt IDs.
+ *
+ * Claims have no mode in the model. Effective decisions use the last stored
+ * decision per sale, since decisions are undated. Net eligible revenue uses
+ * signed basis deltas linked to the effective claim. Actual settlement is
+ * reported at the batch level. Partial receipts do not identify paid lines.
+ * An observed influence amount uses the collected sale's period and is separate
+ * from eligible attributed basis. Held amounts follow each line's maturity
+ * date. Unposted source adjustments surface as exceptions. Missing coverage
+ * intervals leave feed completeness unknown.
+ */
+import type { Book, Commands, Context, Data } from '../model.ts'
+import { csvReport } from './csv.ts'
+import { reportFilters, sum } from './filters.ts'
+import { reportLedger } from './ledger.ts'
+import { observations } from './observations.ts'
+import { settlements } from './settlements.ts'
+import type { ReportException } from './settlements.ts'
+
+function basisTotals(sales: ReturnType<typeof reportLedger>['sales']) {
+  return {
+    saleCount: sales.filter(row => row.saleInPeriod).length,
+    collectedCents: sum(sales.filter(row => row.saleInPeriod).map(row => row.collectedCents)),
+    grossBasisCents: sum(sales.map(row => row.grossBasisCents)),
+    basisAdjustmentsCents: sum(sales.map(row => row.basisAdjustmentsCents)),
+    netBasisCents: sum(sales.map(row => row.netBasisCents)),
+  }
+}
+
+function commissionTotals(lines: ReturnType<typeof reportLedger>['lineRows']) {
+  return {
+    grossCommissionCents: sum(lines.map(row => row.grossCommissionCents)),
+    commissionAdjustmentsCents: sum(lines.map(row => row.commissionAdjustmentsCents)),
+    netCommissionCents: sum(lines.map(row => row.commissionCents)),
+  }
+}
+
+function receiptTotals(receipts: ReturnType<typeof settlements>['receipts']) {
+  return {
+    recordedSettledCents: sum(receipts.map(row => row.recordedSettledCents)),
+    settledCents: sum(receipts.map(row => row.reconciledSettledCents)),
+  }
+}
+
+function balanceTotals(
+  lines: ReturnType<typeof reportLedger>['lineRows'],
+  receipts: ReturnType<typeof settlements>['receipts'],
+) {
+  const heldCents = sum(lines.filter(row => row.maturity === 'held').map(row => row.commissionCents))
+  const maturedCents = sum(lines.filter(row => row.maturity === 'matured').map(row => row.commissionCents))
+  const { recordedSettledCents, settledCents } = receiptTotals(receipts)
+  return {
+    heldCents, maturedCents, recordedSettledCents, settledCents,
+    pendingCents: sum([heldCents, maturedCents, -settledCents]),
+    maturedOutstandingCents: sum([maturedCents, -settledCents]),
+  }
+}
+
+function groupBy<T, K>(rows: T[], key: (row: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>()
+  for (const row of rows) {
+    const id = key(row)
+    const group = groups.get(id)
+    if (group) group.push(row)
+    else groups.set(id, [row])
+  }
+  return groups
+}
+
+function runReport(book: Book, input: Data, ctx: Context) {
+  const filters = reportFilters(book, input, ctx)
+  const { partnerId, mode, start, end, cutoff } = filters
+  const exceptions: ReportException[] = []
+  const ledger = reportLedger(book, filters, exceptions)
+  const { batches, receipts } = settlements(book, filters, ledger.lines, exceptions)
+  const { clicks, milestones, influence, coverage, latestStage, invalidObservationCount,
+    influencedSaleCount, influencedCollectedCents } = observations(book, filters, ledger.claims, ledger.facts)
+
+  const { sales, lineRows: lines } = ledger
+  const linesByFact = groupBy(lines, row => row.factId)
+  const postedFactIds = new Set([...ledger.lines.values()].map(line => line.factId))
+  const visibleSaleIds = new Set([...lines.map(row => row.saleId), ...influence.map(row => row.saleId)])
+  const claimsWithPaidSales = new Set<string>()
+  for (const [saleId, claim] of ledger.effectiveClaims) {
+    if (!filters.partner(claim.partnerId)) continue
+    claimsWithPaidSales.add(claim.id)
+    visibleSaleIds.add(saleId)
+  }
+  const facts = []
+  for (const fact of ledger.facts.values()) {
+    const linkedLines = linesByFact.get(fact.id) ?? []
+    const inPeriod = filters.inPeriod(fact.occurredAt)
+    const effective = ledger.effectiveClaims.get(fact.saleId)
+    const activeScope = effective !== undefined && filters.partner(effective.partnerId)
+    const sale = ledger.facts.get(fact.saleId)
+    const matchesSale = sale?.kind === 'sale' && fact.customer === sale.customer && fact.offering === sale.offering
+    const ownUnpostedAdjustment = activeScope && matchesSale && !postedFactIds.has(fact.id)
+    if (partnerId !== null && linkedLines.length === 0
+      && !(fact.kind === 'sale' && visibleSaleIds.has(fact.id)) && !ownUnpostedAdjustment) continue
+    if (!inPeriod && linkedLines.length === 0 && !visibleSaleIds.has(fact.id)) continue
+    if (inPeriod && fact.kind !== 'sale' && linkedLines.length === 0) {
+      exceptions.push({
+        code: matchesSale ? 'adjustment_without_line' : 'adjustment_without_sale',
+        recordId: fact.id,
+        ...(activeScope && { partnerId: effective.partnerId }),
+      })
+    }
+    facts.push({
+      id: fact.id, saleId: fact.saleId, kind: fact.kind, cents: fact.cents, occurredAt: fact.occurredAt,
+      inPeriod, lineIds: linkedLines.map(row => row.id),
+      ...(partnerId === null && { evidence: fact.evidence }),
+    })
+  }
+
+  const supportingClaimIds = new Set([
+    ...lines.map(row => row.claimId), ...sales.map(row => row.claimId),
+    ...milestones.map(row => row.claimId), ...influence.map(row => row.claimId),
+  ])
+  const claims = []
+  for (const claim of ledger.claims.values()) {
+    if (!filters.partner(claim.partnerId)) continue
+    const inPeriod = filters.inPeriod(claim.occurredAt)
+    if (!inPeriod && !supportingClaimIds.has(claim.id)) continue
+    const stage = latestStage.get(claim.id)
+    const term = ledger.terms.get(claim.termsId)
+    claims.push({
+      id: claim.id, partnerId: claim.partnerId, termsId: claim.termsId,
+      track: term?.track ?? null, programme: term?.programme ?? null, kind: claim.kind,
+      occurredAt: claim.occurredAt, inPeriod, stage: stage?.stage ?? 'recorded',
+      stageObservationId: stage?.id ?? null, paidAttributable: claimsWithPaidSales.has(claim.id),
+      ...(partnerId === null && { evidence: claim.evidence }),
+    })
+  }
+
+  const periodLines = lines.filter(row => row.inPeriod)
+  const periodClaims = claims.filter(row => row.inPeriod)
+  const periodReceipts = receipts.filter(row => row.inPeriod)
+  const balances = balanceTotals(lines, receipts)
+  const totals = {
+    ...basisTotals(sales), ...commissionTotals(periodLines), ...receiptTotals(periodReceipts),
+    claimCount: periodClaims.length, clickCount: clicks.length, influencedSaleCount, influencedCollectedCents,
+  }
+  const salesByPartner = groupBy(sales, row => row.partnerId)
+  const linesByPartner = groupBy(lines, row => row.partnerId)
+  const receiptsByPartner = groupBy(receipts, row => row.partnerId)
+  const claimsByPartner = groupBy(periodClaims, row => row.partnerId)
+  const clicksByPartner = groupBy(clicks, row => row.partnerId)
+  const influenceByPartner = groupBy(influence, row => row.partnerId)
+  const byPartner = book.partners.filter(partner => filters.partner(partner.id)).map(partner => {
+    const id = partner.id
+    const partnerLines = linesByPartner.get(id) ?? []
+    const partnerReceipts = receiptsByPartner.get(id) ?? []
+    const partnerInfluencedSales = new Map(influenceByPartner.get(id)?.map(row => [row.saleId, row.collectedCents]))
+    return {
+      partnerId: id,
+      ...basisTotals(salesByPartner.get(id) ?? []),
+      ...commissionTotals(partnerLines.filter(row => row.inPeriod)),
+      ...receiptTotals(partnerReceipts.filter(row => row.inPeriod)),
+      claimCount: claimsByPartner.get(id)?.length ?? 0,
+      clickCount: clicksByPartner.get(id)?.length ?? 0,
+      influencedSaleCount: partnerInfluencedSales.size,
+      influencedCollectedCents: sum(partnerInfluencedSales.values()),
+      balances: balanceTotals(partnerLines, partnerReceipts),
+    }
+  })
+  const salesByProgramme = groupBy(sales, row => row.programme)
+  const linesByProgramme = groupBy(periodLines, row => ledger.terms.get(row.termsId)?.programme ?? null)
+  const claimsByProgramme = groupBy(periodClaims, row => row.programme)
+  const programmes = new Set([...salesByProgramme.keys(), ...linesByProgramme.keys(), ...claimsByProgramme.keys()])
+  const byProgramme = Array.from(programmes, programme => ({
+    programme,
+    ...basisTotals(salesByProgramme.get(programme) ?? []),
+    ...commissionTotals(linesByProgramme.get(programme) ?? []),
+    claimCount: claimsByProgramme.get(programme)?.length ?? 0,
+  }))
+  const byTrack = (['affiliate', 'agency', null] as const).map(track => ({
+    track, ...basisTotals(sales.filter(row => row.track === track)),
+    ...commissionTotals(periodLines.filter(row => (ledger.terms.get(row.termsId)?.track ?? null) === track)),
+    claimCount: periodClaims.filter(row => row.track === track).length,
+  }))
+  const byClaimKind = (['link', 'code', 'introduction', 'registration'] as const).map(kind => ({
+    kind, ...basisTotals(sales.filter(row => row.kind === kind)),
+    claimCount: periodClaims.filter(row => row.kind === kind).length,
+  }))
+  const byClaimStage = Array.from(groupBy(periodClaims, row => row.stage), ([stage, rows]) => ({
+    stage, claimCount: rows.length,
+  }))
+  const observed = {
+    clicks: clicks.length, claims: periodClaims.length, stages: milestones.length,
+    billing: facts.filter(row => row.inPeriod).length, commission: periodLines.length,
+    settlement: periodReceipts.length, influence: influence.length,
+  }
+  return {
+    partnerId, mode, start, end, cutoff, currency: 'USD',
+    totals, balances, byPartner, byProgramme, byTrack, byClaimKind, byClaimStage,
+    coverage: { observed, intervals: coverage, invalidObservationCount },
+    sales, claims, clicks, milestones, influence, facts, lines, batches, receipts, exceptions,
+  }
+}
+
+export type Report = ReturnType<typeof runReport>
+
+export const commands: Commands = {
+  'report.run': runReport,
+  'report.export': (book, input, ctx) => {
+    const report = runReport(book, input, ctx)
+    const { partnerId, mode, start, end, cutoff, currency } = report
+    return {
+      partnerId, mode, start, end, cutoff, currency,
+      contentType: 'text/csv; charset=utf-8', csv: csvReport(report),
+    }
+  },
+}

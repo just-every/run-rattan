@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { commands } from '../src/rattan/claims/index.ts'
+import { emptyBook } from '../src/rattan/model.ts'
+
+const owner = { actor: 'owner@vendor.test', role: 'owner', now: '2026-02-12T10:00:00Z', origin: 'https://vendor.test' }
+const sales = { ...owner, actor: 'rep@agency.test', role: 'sales', partnerId: '__proto__' }
+const submission = {
+  id: 'reg : / 1', partnerId: sales.partnerId, actor: sales.actor,
+  customer: 'Example Co', offering: 'Pro', kind: 'registration',
+  occurredAt: '2026-02-10T10:00:00Z', evidence: 'submission/21',
+}
+
+function bookWithMembership() {
+  const book = emptyBook()
+  book.terms.push({
+    id: 'agency-terms', programme: 'Main', track: 'agency', offering: 'Pro',
+    effectiveAt: '2026-01-01T00:00:00Z', windowDays: 30, holdDays: 7, renewalDays: 180,
+    rateBps: 2000, bounty: 0, minimum: 1000, disclosure: 'Agency may earn a referral fee.',
+    precedence: 'first', bountyRefund: 'full',
+  })
+  book.partners.push({
+    id: sales.partnerId, name: 'Agency', termsId: 'agency-terms', acceptedAt: '2026-01-03T00:00:00Z',
+    evidence: 'acceptance/4', contacts: [{ email: sales.actor, role: 'sales' }],
+  }, {
+    id: 'other-agency', name: 'Other Agency', termsId: 'agency-terms', acceptedAt: '2026-01-03T00:00:00Z',
+    evidence: 'acceptance/5', contacts: [{ email: 'rep@other.test', role: 'sales' }],
+  })
+  return book
+}
+
+const draft = commands['claim.draft']
+const record = commands['claim.record']
+const link = commands['claim.link_crm']
+
+function milestone(status, extra = {}) {
+  return {
+    id: `milestone/${status}`, claimId: submission.id, status, occurredAt: '2026-02-11T10:00:00Z',
+    evidence: `source/${status}`, ...extra,
+  }
+}
+
+test('a draft reserves its subject and becomes a shared claim only with original evidence', () => {
+  const book = bookWithMembership()
+  const { evidence, occurredAt, ...proposal } = submission
+  const prepared = draft(book, proposal, sales)
+  assert.equal(prepared.status, 'draft')
+  assert.equal(prepared.preparedBy, sales.actor)
+  assert.equal(prepared.occurredAt, undefined)
+  assert.match(prepared.disclosure, /referral fee/)
+  assert.deepEqual(draft(book, proposal, sales), prepared)
+  assert.deepEqual(book.claims, [])
+  assert.throws(() => record(book, { ...submission, evidence: ' ' }, owner), /evidence/)
+  assert.throws(() => record(book, { ...submission, termsId: 'wrong' }, owner), /termsId/)
+  assert.throws(() => record(book, { ...submission, customer: 'Other Co' }, owner), /already in use/)
+  const input = { ...submission, work: 'vendor', assignedActor: owner.actor, dueAt: '2026-02-13T10:00:00Z' }
+  const result = record(book, input, owner)
+  assert.deepEqual(book.claims, [{ ...submission, termsId: 'agency-terms' }])
+  assert.equal(result.actor, sales.actor)
+  assert.equal(result.recordedBy, owner.actor)
+  assert.equal(result.expiresAt, '2026-03-12T10:00:00.000Z')
+  assert.equal(result.contactConsent, 'account_only')
+  assert.equal(result.assignedActor, owner.actor)
+  assert.equal(result.dueAt, input.dueAt)
+  assert.deepEqual(record(book, input, owner), result)
+  assert.equal(book.extra['claims.submissions'].length, 1)
+  assert.throws(() => record(book, { ...input, evidence: 'changed' }, owner), /already in use/)
+})
+
+test('submission authorship uses the authenticated, active sales contact and membership scope', () => {
+  const book = bookWithMembership()
+  const other = { ...submission, partnerId: 'other-agency', actor: 'rep@other.test' }
+  assert.throws(() => record(book, other, sales), /Verified sales contact/)
+  assert.throws(() => record(book, submission, { ...sales, role: 'finance' }), /Verified sales contact/)
+  assert.throws(() => record(book, { ...submission, actor: owner.actor }, owner), /Verified sales contact/)
+  assert.throws(() => record(book, { ...submission, assignedActor: owner.actor }, sales), /Owner/)
+  assert.throws(() => record(book, { ...submission, occurredAt: '2026-02-30T10:00:00Z' }, sales), /ISO UTC/)
+  assert.deepEqual(book.extra, {})
+  book.partners[0].endedAt = '2026-02-11T00:00:00Z'
+  assert.throws(() => record(book, submission, sales), /not active/)
+  assert.equal(record(book, submission, owner).actor, sales.actor)
+})
+
+test('contact details require explicit evidenced consent and sharing alone cannot record delegated outreach', () => {
+  const book = bookWithMembership()
+  const contact = { contactEmail: 'buyer@example.test', contactName: 'Buyer' }
+  assert.throws(() => record(book, { ...submission, ...contact }, sales), /evidenced consent/)
+  assert.throws(() => record(book, { ...submission, ...contact, contactConsent: 'share' }, sales), /contactConsentEvidence/)
+  assert.equal(book.claims.length, 0)
+  const intro = {
+    ...submission, ...contact, kind: 'introduction',
+    contactConsent: 'share', contactConsentEvidence: 'attestation/21',
+  }
+  const receipt = record(book, intro, sales)
+  assert.equal(receipt.recordedBy, sales.actor)
+  assert.equal(receipt.contactConsent, 'share')
+  record(book, milestone('qualified'), owner)
+  assert.equal(link(book, { claimId: submission.id }, owner).contactEmail, contact.contactEmail)
+  const transport = milestone('transport', {
+    sender: owner.actor, transportRef: 'message/1', transportStatus: 'acknowledged',
+  })
+  assert.throws(() => record(book, transport, owner), /outreach consent/)
+
+  const second = { ...intro, id: 'outreach-introduction', contactConsent: 'outreach' }
+  record(book, second, sales)
+  const attempted = { ...transport, claimId: second.id, transportStatus: 'unknown' }
+  assert.equal(record(book, attempted, owner).transportStatus, 'unknown')
+  assert.equal(record(book, attempted, owner).sender, owner.actor)
+  assert.equal(book.extra['claims.milestones'].length, 2)
+})
+
+test('CRM preparation and evidence reconciliation preserve account-only scope and financial facts', () => {
+  const book = bookWithMembership()
+  record(book, { ...submission, context: 'Account information' }, sales)
+  const prepare = { claimId: submission.id }
+  assert.throws(() => link(book, prepare, owner), /qualification/)
+  assert.throws(() => record(book, milestone('qualified'), sales), /Owner/)
+  record(book, milestone('qualified'), owner)
+  assert.throws(() => link(book, prepare, sales), /Owner/)
+  const packet = link(book, prepare, owner)
+  assert.equal(packet.status, 'prepared')
+  assert.equal(packet.deliveryKey, submission.id)
+  assert.equal(packet.customer, submission.customer)
+  assert.equal(packet.contactConsent, 'account_only')
+  assert.equal(packet.context, undefined)
+  assert.equal(packet.contactEmail, undefined)
+  assert.equal(packet.actor, undefined)
+  assert.equal(book.extra['claims.crm'], undefined)
+
+  const reconciliation = {
+    ...prepare, externalRef: 'prospect:42', readBackRef: 'prospect:42',
+    deliveryEvidence: 'crm/work-97', readBackEvidence: 'crm/read-122', readBackAt: owner.now,
+  }
+  assert.throws(() => link(book, { ...prepare, externalRef: 'prospect:42' }, owner), /readBackRef/)
+  assert.throws(() => link(book, { ...reconciliation, readBackRef: 'mismatch' }, owner), /Matching CRM/)
+  assert.throws(() => link(book, { ...reconciliation, readBackEvidence: reconciliation.deliveryEvidence }, owner), /independent/)
+  assert.equal(book.extra['claims.crm'], undefined)
+  const linked = link(book, reconciliation, owner)
+  assert.equal(linked.status, 'linked')
+  assert.equal(linked.externalRef, reconciliation.externalRef)
+  assert.deepEqual(link(book, prepare, owner), linked)
+  assert.deepEqual(link(book, reconciliation, owner), linked)
+  assert.equal(book.extra['claims.crm'].length, 1)
+
+  record(book, milestone('stage', { stage: 'Negotiation' }), owner)
+  record(book, milestone('won'), owner)
+  assert.deepEqual(book.extra['claims.milestones'].map(row => row.status), ['qualified', 'stage', 'won'])
+  assert.deepEqual(book.facts, [])
+  assert.deepEqual(book.decisions, [])
+  assert.deepEqual(book.lines, [])
+})

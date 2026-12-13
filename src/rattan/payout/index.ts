@@ -1,0 +1,282 @@
+/**
+ * PARTNER-010 payout reconciliation. All amounts are USD cents.
+ *
+ * payout.prepare: { id: 'close-june', partnerId: 'agency-7', mode: 'live',
+ *                   cutoff: '2026-06-30T23:59:59Z' }
+ * payout.export: { id: 'close-june' }
+ * payout.record_receipts: { id: 'finance-event-37', batchId: 'close-june',
+ *   status: 'settled', cents: 1600, evidence: 'finance-transfer-32',
+ *   occurredAt: '2026-07-02T10:00:00Z', feeCents: 25 }
+ *
+ * Batch IDs identify external payment items. Receipt IDs identify immutable
+ * events and evidence identifies an external transfer across its statuses.
+ * Each settled receipt credits an incremental amount. A settled receipt with no
+ * prior pending receipt represents a completed transfer. A pending transfer
+ * stays reserved until recorded settlements cover its stated amount (the whole
+ * outstanding balance if unreported) or verified failure closes the remainder.
+ * Submitted and unknown receipts can use zero cents when the amount is
+ * unreported. feeCents is an optional verified deduction from settled cents.
+ *
+ * A partner/mode has one open balance at a time. Terms minima apply to the net
+ * balance using the highest included minimum. Known offsets outside the cutoff
+ * hold that balance until eligible. Offsets are applied once at first settlement.
+ * The host reconciles source lines and verifies external receipt identities and
+ * status before calling these commands.
+ */
+import type { Batch, Book, Commands, Context, Data, Receipt } from '../model.ts'
+import type { History, Row, Scope, Snapshot } from './ledger.ts'
+import { allocations, cents, changes, hasPayableChanges, plan, progress, sum, utc } from './ledger.ts'
+
+const BATCHES = 'payout.batches'
+const RECEIPTS = 'payout.receipts'
+type ReceiptRecord = { receiptId: string; recordedAt: string; recordedBy: string; feeCents: number | null }
+
+function inputKeys(input: Data, permitted: string[]) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input) ||
+      Object.keys(input).some(key => !permitted.includes(key))) {
+    throw new Error('Expected flat payout fields')
+  }
+}
+
+function field(input: Data, key: string): unknown {
+  return Object.hasOwn(input, key) ? input[key] : undefined
+}
+
+function textField(input: Data, key: string): string {
+  const value = field(input, key)
+  if (typeof value !== 'string' || value.length === 0) throw new Error(`${key} must be a nonempty string`)
+  return value
+}
+
+function owner(ctx: Context) {
+  if (ctx.role !== 'owner') throw new Error('Payout requires the owner role')
+}
+
+function historyFor(book: Book, scope: Pick<Scope, 'partnerId' | 'mode'>): History[] {
+  const snapshots = new Map((book.extra[BATCHES] as (Snapshot & Data)[] | undefined ?? [])
+    .map(snapshot => [snapshot.batchId, snapshot]))
+  const recorded = new Set((book.extra[RECEIPTS] as ReceiptRecord[] | undefined ?? [])
+    .map(record => record.receiptId))
+  return book.batches
+    .filter(batch => batch.partnerId === scope.partnerId && batch.mode === scope.mode)
+    .map(batch => {
+      const snapshot = snapshots.get(batch.id)
+      const receipts = book.receipts.filter(receipt => receipt.batchId === batch.id)
+      if (!snapshot || receipts.some(receipt => !recorded.has(receipt.id))) {
+        throw new Error(`Payout ${batch.id} has history that requires reconciliation`)
+      }
+      return { batch, snapshot, receipts }
+    })
+}
+
+function selectHistory(book: Book, batch: Batch) {
+  const history = historyFor(book, batch)
+  const index = history.findIndex(item => item.batch.id === batch.id)
+  if (index < 0) throw new Error('Unknown payout batch')
+  return { item: history[index], earlier: history.slice(0, index) }
+}
+
+function findBatch(book: Book, id: string): Batch {
+  const batch = book.batches.find(batch => batch.id === id)
+  if (!batch) throw new Error('Unknown payout batch')
+  return batch
+}
+
+function partnerRow(row: Row) {
+  const { reason, sourceEvidence, ...visible } = row
+  return visible
+}
+
+function statement(
+  book: Book, item: History, earlier: History[], now: string, isOwner: boolean,
+  newRecord?: ReceiptRecord,
+) {
+  const { batch, snapshot } = item
+  const state = progress(item)
+  const { status, last, settledCents, outstandingCents, pending } = state
+  const differences = changes(snapshot.rows, plan(book, batch, earlier))
+  const exposeRow = isOwner ? (row: Row) => ({ ...row }) : partnerRow
+  const selected = allocations(snapshot.rows, settledCents)
+  const records = new Map((book.extra[RECEIPTS] as ReceiptRecord[] | undefined ?? [])
+    .map(record => [record.receiptId, record]))
+  if (newRecord) records.set(newRecord.receiptId, newRecord)
+  const receipts = item.receipts.map(receipt => {
+    const record = records.get(receipt.id)
+    const feeCents = record?.feeCents ?? null
+    const netCents = receipt.status === 'settled' && feeCents !== null ? receipt.cents - feeCents : null
+    return {
+      ...receipt, feeCents, netCents,
+      ...(isOwner && record ? { recordedAt: record.recordedAt, recordedBy: record.recordedBy } : {}),
+    }
+  })
+  const settled = receipts.filter(receipt => receipt.status === 'settled')
+  const feesUnknown = settled.some(receipt => receipt.feeCents === null)
+  const stale = hasPayableChanges(differences)
+  const availableToSubmitCents = isOwner && !stale && !snapshot.supersededBy &&
+    !pending && last?.status !== 'failed' ? outstandingCents : 0
+
+  return {
+    ...batch, lineIds: [...batch.lineIds], currency: 'USD',
+    statementAt: now, preparedAt: snapshot.preparedAt,
+    ...(isOwner ? { preparedBy: snapshot.preparedBy } : {}),
+    status, stale, supersededBy: snapshot.supersededBy,
+    pendingTransfer: pending && last ? {
+      evidence: last.evidence,
+      cents: state.declaredCents === undefined ? null : state.attemptRemainingCents,
+    } : null,
+    changes: differences.map(({ lineId, before, after }) => ({
+      lineId, before: before && exposeRow(before), after: after && exposeRow(after),
+    })),
+    lines: selected.map(({ row, settled, appliedOffset }) => ({
+      ...exposeRow(row), settledCents: settled, appliedOffsetCents: appliedOffset,
+    })),
+    withheld: snapshot.rows.filter(row => row.hold !== null).map(exposeRow),
+    grossCents: sum(selected.map(({ row }) => Math.max(row.remainingCents, 0))),
+    offsetCents: sum(selected.map(({ row }) => Math.max(-row.remainingCents, 0))),
+    settledCents, outstandingCents, availableToSubmitCents, receipts, feesUnknown,
+    recordedFeeCents: sum(settled.map(receipt => receipt.feeCents ?? 0)),
+    netSettledCents: feesUnknown ? null : sum(settled.map(receipt => receipt.netCents ?? 0)),
+  }
+}
+
+const statuses: ReadonlySet<unknown> = new Set(['submitted', 'settled', 'failed', 'unknown'])
+
+function prepare(book: Book, input: Data, ctx: Context) {
+  owner(ctx)
+  inputKeys(input, ['id', 'partnerId', 'mode', 'cutoff'])
+  const id = textField(input, 'id')
+  const partnerId = textField(input, 'partnerId')
+  const mode = field(input, 'mode')
+  if (mode !== 'live' && mode !== 'test' && mode !== 'shadow') throw new Error('Invalid payout mode')
+  const cutoff = utc(field(input, 'cutoff'), 'Payout cutoff')
+  const now = utc(ctx.now, 'Context time')
+  if (cutoff > now) throw new Error('Payout cutoff is in the future')
+  if (!book.partners.some(partner => partner.id === partnerId)) throw new Error('Unknown partner')
+
+  const existing = book.batches.find(batch => batch.id === id)
+  if (existing) {
+    if (existing.partnerId !== partnerId || existing.mode !== mode || existing.cutoff !== cutoff) {
+      throw new Error('Payout ID already has different preparation fields')
+    }
+    const { item, earlier } = selectHistory(book, existing)
+    return statement(book, item, earlier, now, true)
+  }
+
+  const scope: Scope = { partnerId, mode, cutoff }
+  const history = historyFor(book, scope)
+  const rows = plan(book, scope, history)
+  const amount = sum(rows.map(row => row.payableCents))
+  const retire: Snapshot[] = []
+  if (amount > 0) {
+    for (const [index, item] of history.entries()) {
+      const state = progress(item)
+      if (item.snapshot.supersededBy || state.outstandingCents === 0) continue
+      if (state.pending) throw new Error(`Payout ${item.batch.id} has an unresolved transfer`)
+      const stale = hasPayableChanges(changes(item.snapshot.rows, plan(book, item.batch, history.slice(0, index))))
+      if (state.last?.status !== 'failed' && !stale) throw new Error(`Payout ${item.batch.id} already reserves this balance`)
+      retire.push(item.snapshot)
+    }
+  }
+
+  const batch: Batch = { id, ...scope, lineIds: rows.filter(row => row.hold === null).map(row => row.lineId), cents: amount }
+  const snapshot = { batchId: id, preparedAt: now, preparedBy: ctx.actor, rows, supersededBy: null }
+  const result = statement(book, { batch, snapshot, receipts: [] }, history, now, true)
+  for (const old of retire) old.supersededBy = id
+  const snapshots = book.extra[BATCHES] ??= []
+  book.batches.push(batch)
+  snapshots.push(snapshot)
+  return result
+}
+
+function exportStatement(book: Book, input: Data, ctx: Context) {
+  const isOwner = ctx.role === 'owner'
+  if (!isOwner && (ctx.role !== 'finance' || !ctx.partnerId)) throw new Error('Payout statement access denied')
+  inputKeys(input, ['id'])
+  const id = textField(input, 'id')
+  const batch = book.batches.find(batch => batch.id === id)
+  if (!batch && isOwner) throw new Error('Unknown payout batch')
+  if (!batch || (!isOwner && (batch.partnerId !== ctx.partnerId || !book.partners
+    .find(partner => partner.id === ctx.partnerId)?.contacts
+    .some(contact => contact.email === ctx.actor && contact.role === 'finance')))) {
+    throw new Error('Payout statement access denied')
+  }
+  const { item, earlier } = selectHistory(book, batch)
+  return statement(book, item, earlier, utc(ctx.now, 'Context time'), isOwner)
+}
+
+function recordReceipt(book: Book, input: Data, ctx: Context) {
+  owner(ctx)
+  inputKeys(input, ['id', 'batchId', 'status', 'cents', 'evidence', 'occurredAt', 'feeCents'])
+  const id = textField(input, 'id')
+  const batchId = textField(input, 'batchId')
+  const evidence = textField(input, 'evidence')
+  if (!evidence.trim()) throw new Error('Verified transfer evidence is required')
+  const status = field(input, 'status')
+  if (!statuses.has(status)) throw new Error('Invalid payout receipt status')
+  const amount = cents(field(input, 'cents'), 'Receipt amount')
+  if (amount < 0 || (status === 'settled' && amount === 0)) throw new Error('Invalid receipt amount')
+  const feeCents = Object.hasOwn(input, 'feeCents') ? cents(field(input, 'feeCents'), 'Receipt fee') : null
+  if (feeCents !== null && (status !== 'settled' || feeCents < 0 || feeCents > amount)) {
+    throw new Error('Invalid settlement fee')
+  }
+  const occurredAt = utc(field(input, 'occurredAt'), 'Receipt occurrence')
+  const now = utc(ctx.now, 'Context time')
+  const batch = findBatch(book, batchId)
+  const { item, earlier } = selectHistory(book, batch)
+  if (occurredAt < item.snapshot.preparedAt || occurredAt > now) throw new Error('Receipt occurrence is outside the batch timeline')
+
+  const receipt: Receipt = { id, batchId, evidence, status: status as Receipt['status'], cents: amount, occurredAt }
+  const previous = book.receipts.find(row => row.id === id)
+  if (previous) {
+    const record = (book.extra[RECEIPTS] as ReceiptRecord[] | undefined)?.find(row => row.receiptId === id)
+    if (!record || record.feeCents !== feeCents ||
+        (Object.keys(receipt) as (keyof Receipt)[]).some(key => previous[key] !== receipt[key])) {
+      throw new Error('Receipt ID already has different evidence or fields')
+    }
+    return statement(book, item, earlier, now, true)
+  }
+
+  const state = progress(item)
+  const { last, outstandingCents, pending } = state
+  const attempts = book.receipts.filter(row => row.evidence === evidence)
+  if (attempts.some(row => row.batchId !== batchId)) throw new Error('Transfer evidence already belongs to another payout')
+  if (item.snapshot.supersededBy || outstandingCents <= 0 || last?.status === 'failed') {
+    throw new Error('Payout is closed to additional receipts')
+  }
+  if (last && occurredAt < last.occurredAt) throw new Error('Receipt predates the last recorded transfer event')
+  if (pending) {
+    if (last?.evidence !== evidence) throw new Error('Reconcile the pending transfer before recording a replacement')
+    if (attempts.some(row => row.status === status && row.cents === amount && row.occurredAt === occurredAt)) {
+      throw new Error('Transfer event is already recorded under another receipt ID')
+    }
+    if (status === 'submitted' || (status === 'unknown' && last.status === 'unknown')) {
+      throw new Error('Receipt repeats a transfer state or does not resolve it')
+    }
+    const limit = outstandingCents + state.attemptSettledCents
+    const inconsistentReport = status === 'unknown' && amount !== 0 &&
+      (state.declaredCents !== undefined ? amount !== state.declaredCents :
+        amount <= state.attemptSettledCents || amount > limit)
+    if (inconsistentReport || (status !== 'unknown' && amount > state.attemptRemainingCents)) {
+      throw new Error('Receipt amount conflicts with the pending transfer')
+    }
+  } else {
+    if (amount > outstandingCents) throw new Error('Receipt exceeds outstanding payout cents')
+    if (attempts.length > 0) throw new Error('Transfer evidence already has a terminal receipt')
+    if (hasPayableChanges(changes(item.snapshot.rows, plan(book, batch, earlier)))) {
+      throw new Error('Payout is stale. Export it to inspect the changed lines.')
+    }
+  }
+
+  const record = { receiptId: id, recordedAt: now, recordedBy: ctx.actor, feeCents }
+  const result = statement(book, { ...item, receipts: [...item.receipts, receipt] }, earlier, now, true, record)
+  const records = book.extra[RECEIPTS] ??= []
+  book.receipts.push(receipt)
+  records.push(record)
+  return result
+}
+
+export const commands: Commands = {
+  'payout.prepare': prepare,
+  'payout.export': exportStatement,
+  'payout.record_receipts': recordReceipt,
+}

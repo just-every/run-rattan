@@ -1,0 +1,10 @@
+{
+  "name": "Rattan",
+  "repository": "https://github.com/just-every/run-rattan",
+  "clone": "npx -y @runeditrun/rer dev just-every/run-rattan",
+  "licence": "MIT",
+  "docs": false,
+  "paths": {
+    "product": null
+  }
+}

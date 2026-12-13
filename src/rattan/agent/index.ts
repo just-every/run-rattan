@@ -1,0 +1,61 @@
+import branding from '../../branding.json' with { type: 'json' }
+import { authConfig, operatorAuth, runtimeBindings, type Bindings } from '../../auth.server.ts'
+import { createAgentDoor, INSTALLER_GRANT_PATH, operatorAuthPeople, type Trust } from '../../modules/agent-door/index.ts'
+import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
+import { CORE_CAPABILITIES } from '../../modules/agent-door/index.ts'
+import { agentTools } from './tools.ts'
+
+export const seed='rattan'
+export const specialist='partnerships'
+export const capabilities=[...CORE_CAPABILITIES,'prompts'] as const
+
+interface OwnerClaimBindings {
+  RER_OWNER_CLAIM_ISSUER?: string
+  RER_OWNER_CLAIM_INSTALLATION_ID?: string
+  RER_OWNER_CLAIM_APP_ORIGIN?: string
+  RER_OWNER_CLAIM_PUBLIC_KEYS?: string
+}
+
+function trust(env: Bindings & OwnerClaimBindings): Trust | null {
+  const { RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId,
+    RER_OWNER_CLAIM_APP_ORIGIN: appOrigin, RER_OWNER_CLAIM_PUBLIC_KEYS: keys } = env
+  if ([issuer, installationId, appOrigin, keys].every(value => value === undefined)) return null
+  if (!issuer || !installationId || !keys || appOrigin !== undefined && appOrigin !== env.AUTH_ORIGIN) {
+    throw new TypeError('Invalid owner-claim trust for the agent door')
+  }
+  const publicKeys: unknown = JSON.parse(keys)
+  if (!publicKeys || typeof publicKeys !== 'object' || Array.isArray(publicKeys) || !Object.keys(publicKeys).length) {
+    throw new TypeError('Invalid owner-claim public key ring')
+  }
+  return { issuer, installationId, appOrigin: env.AUTH_ORIGIN, publicKeys: publicKeys as Trust['publicKeys'] }
+}
+
+const paths = new Set([
+  '/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp',
+  '/api/rer/agent-policy', '/api/rer/agent-decisions', ACCESS_REVOCATION_PATH, INSTALLER_GRANT_PATH, '/agents',
+])
+const prompts = [
+  ['review_claim', 'Review a claim', 'Identify the account and offering by source ID. Compare the competing claims, assigned terms, chronology and any prior deal. Record unresolved evidence without assigning credit.'],
+  ['compare_migration', 'Compare the move', 'Check source cutoffs, active referral routes and outstanding balances by partner against a shadow close. Keep incumbent-held obligations separate.'],
+  ['assemble_close', 'Assemble the close', 'Reconcile collections and reversals. Trace each adjustment, check outstanding receipts and do not repeat an unknown settlement. Use the authorised finance workflow and verify the outcome.'],
+].map(([name, title, text]) => ({
+  name: name!, title, description: text, clauses: ['PARTNER-AGENT-001'],
+  messages: () => [{ role: 'user', content: { type: 'text', text } }],
+}))
+
+export async function agentResponse(request: Request, env: Bindings): Promise<Response | null> {
+  const url = new URL(request.url)
+  if (!paths.has(url.pathname) && !url.pathname.startsWith('/agents/api/') && !/^\/agents\/approvals\/[^/]+$/.test(url.pathname)) return null
+  const bindings = runtimeBindings(env)
+  if (url.origin !== bindings.AUTH_ORIGIN) return Response.json({ code: 'origin_refused' }, { status: 403 })
+  const people = operatorAuthPeople({
+    db: bindings.DB,
+    allowList: authConfig(bindings).allowList,
+    session: request => operatorAuth(bindings).getSession(request),
+  })
+  return createAgentDoor({
+    seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
+    people, tools: agentTools(people.person,env.RATTAN_ACTIONS), capabilities, prompts,
+    instructions: 'Use the programme terms and verified source evidence. Act within the current role and policy. Skip banned promotion. Request only the permitted act a person must perform, explain the restriction, then verify and resume.',
+  }).handle(request)
+}
