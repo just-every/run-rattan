@@ -14,7 +14,7 @@ The comparison covers a first sale, a single partial refund and agreed terms com
 
 ## Work through the agent
 
-The agent uses the signed `/mcp` interface under an active sponsor. People manage company policy and Pause at `/agents`. Read `rattan.workspace.read` for the current revision. Tool arguments go in `data`. For writes, send the revision and a unique `idempotency_key` alongside it. Reuse that key only for the same operation. After a conflict, read the affected records again.
+The agent uses the signed `/mcp` interface under an active sponsor. People manage company policy and Pause at `/agents`. Owners can inspect the installed tool scopes and policy classes at `/docs/agents`. Read `rattan.workspace.read` for the current revision. Tool arguments go in `data`. For writes, send the revision and a unique `idempotency_key` alongside it. Reuse that key only for the same operation. After a conflict, read the affected records again.
 
 Use original source IDs and UTC dates. Tool amounts are integer USD cents, and a rate of 2000 basis points means 20%. Read the [programme guide](docs/programme.md) before the first close. Never put credentials or provider identity files in arguments. A partner has access only through an authenticated membership.
 

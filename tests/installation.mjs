@@ -100,7 +100,14 @@ export async function installation(t) {
   const call = async (method, params, overrides) => {
     const scope = [...new Set(agentTools(async()=>null).map(tool=>tool.scope))].join(' ')
     const bearer = await accessToken(context, { scope, ...overrides })
-    const response = await send('/mcp', { jsonrpc: '2.0', id: 1, method, params }, { authorization: 'Bearer ' + bearer })
+    const version='2026-07-28'
+    const _meta={'io.modelcontextprotocol/protocolVersion':version,
+      'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}},
+      'io.modelcontextprotocol/clientInfo':{name:'rattan-test',version:'1'},...params._meta}
+    const response = await send('/mcp', { jsonrpc: '2.0', id: 1, method, params:{...params,_meta} }, {
+      authorization: 'Bearer ' + bearer,'MCP-Protocol-Version':version,'Mcp-Method':method,
+      ...(params.name?{'Mcp-Name':params.name}:{}),
+    })
     const payload = await response.json()
     return payload.result ?? { status: response.status, error: payload.error }
   }

@@ -1,0 +1,35 @@
+import { agentTools } from '../agent/tools.ts'
+import { esc, frame, row } from './frame.ts'
+
+const jobs:Record<string,string>={
+  workspace:'Find record IDs and read the current revision.',
+  programme:'Preview a rate change and publish dated terms.',
+  partner:'Prepare an invitation or reconcile membership evidence. Only the named recipient can assent.',
+  portal:'Check a partner’s view and publish current materials.',
+  tracking:'Verify checkout evidence and trace an attributed sale.',
+  claim:'Compare the introduction, attribution window and competing claim. Keep disputed evidence.',
+  source:'Reconcile collections and adjustments from authorised sources.',
+  commission:'Explain earnings, rounding, maturity and corrections.',
+  payout:'Prepare a batch and reconcile observed outcomes. No tool transfers money.',
+  report:'Check period totals and export supporting references.',
+  migration:'Compare an incumbent close before changing routing.',
+  handoff:'Check authority, prepare the permitted action and verify its outcome.',
+}
+
+export function guide(brand:string){
+  const tools=agentTools(async()=>null)
+  const groups=Object.entries(jobs).map(([area,job])=>{
+    const members=tools.filter(tool=>tool.name.startsWith('rattan.'+area+'.'))
+    const entries=members.map(tool=>`<section class="panel"><h3>${esc(tool.name)}</h3>
+      <p>${esc(tool.description)}</p>${row('Scope',tool.scope)}${row('Access',tool.readOnly?'Read':'Write')}
+      ${row('Policy classes',tool.classes.join(', '))}${row('Contract',tool.clauses.join(', '))}</section>`).join('')
+    return `<details><summary>${esc(area)} · ${members.length}</summary><div class="detail"><p>${esc(job)}</p>${entries}</div></details>`
+  }).join('')
+  return frame(brand,`<section class="narrow"><div class="eyebrow">Partnerships · MCP</div>
+    <h1>Agent tools</h1><p>Use the signed /mcp connection. The current sponsor, role, scopes and policy determine which of these tools you can use. Pause stops agent work.</p>
+    <h2>Start a close</h2><p>Read rattan.workspace.read first. Put the operation fields in data. For writes, include revision and a unique idempotency_key alongside data. Reuse that key only for the same request.</p>
+    <p>Use the review_claim, compare_migration and assemble_close prompts. Keep payment credentials and sign-in links out of arguments. Skip prohibited promotion.</p>
+    ${groups}
+    <h2>Resume safely</h2><p>After revision_conflict, read the current evidence again. For agents_paused or policy_blocked, stop. If a permitted action needs a specific person, supply the reason and prepared material. Verify the outcome before resuming. Never repeat an uncertain transfer.</p>
+    </section>`,true)
+}

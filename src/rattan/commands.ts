@@ -1,5 +1,5 @@
 import { shadow } from './shadow.ts'
-import { prepare, receipt } from './settlement.ts'
+import { prepare, receipt, exportStatement } from './settlement.ts'
 import { observe } from './tracking/evidence.ts'
 import type { Commands } from './model.ts'
 import { commands as programme } from './programme/index.ts'
@@ -18,7 +18,7 @@ import { commands as actions } from './actions/index.ts'
 export const commands:Commands={
   ...programme,...membership,...portal,...tracking,...claims,...decision,...billing,...commission,
   ...payout,...report,...migration,...actions,
-  'payout.prepare':prepare,'payout.record_receipts':receipt,
+  'payout.prepare':prepare,'payout.export':exportStatement,'payout.record_receipts':receipt,
   'claim.reconcile_shadow':shadow,
   'tracking.observe':observe,
   'workspace.read':book=>({

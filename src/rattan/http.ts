@@ -1,3 +1,4 @@
+import { guide } from './view/guide.ts'
 import { stripe } from './billing/route.ts'
 import { invite } from './view/invite.ts'
 import { type Bindings, operatorAuth } from '../auth.server.ts'
@@ -19,7 +20,7 @@ const deny=(status:number)=>new Response(null,{status,headers:{'Cache-Control':'
 export async function rattan(request:Request,env:Bindings) {
   const url=new URL(request.url),path=url.pathname
   const invitation=path==='/partner/invitations'
-  if(!invitation&&path!=='/app'&&!path.startsWith('/app/')&&!path.startsWith('/r/')&&
+  if(!invitation&&path!=='/docs/agents'&&path!=='/app'&&!path.startsWith('/app/')&&!path.startsWith('/r/')&&
      path!=='/api/rattan/stripe'&&path!=='/api/rer/business-settings')return agentResponse(request,env)
   const business=createBusinessSettings({db:env.DB,trust:env.RER_BUSINESS_TRUST,
     business:{settings:1,values:['display_name'],team:{roles:{admin:'member',member:'member'}}},
@@ -43,6 +44,7 @@ export async function rattan(request:Request,env:Bindings) {
   const inviteId=url.searchParams.get('inviteId')
   const recipient={actor:email,origin:url.origin,now,role:'sales' as const}
   if(request.method==='GET'){
+    if(path==='/docs/agents')return owner?guide(brand):deny(403)
     if(invitation){
       try{
         const offer=await commands['partner.read'](book,{inviteId},recipient)

@@ -37,5 +37,5 @@ export function statement(book:Book,partner:Partner,mode:Fact['mode'],ctx:Contex
     ${activity||'<p>No commission entries for this selection.</p>'}
     <div class="bar"><h2>Settlement history</h2></div>
     ${batches.map(b=>`<div class="panel">${row('Prepared · '+b.id,money(b.cents))}${receipts.filter(r=>r.batchId===b.id).map(r=>row(r.status+' · '+day(r.occurredAt),money(r.cents))).join('')}</div>`).join('')||'<p>No batches prepared. A statement alone does not show payment.</p>'}
-    <footer>Amounts use the programme terms in effect for each referral. Dates are in UTC.</footer>`
+    <footer>Amounts use the programme terms in effect for each referral. Dates are in UTC. <a href="/docs/agents">Agent tools</a></footer>`
 }

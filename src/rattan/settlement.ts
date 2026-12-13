@@ -4,6 +4,9 @@ import type { Book, Command, Data } from './model.ts'
 
 function available(book:Book,partnerId:unknown,mode:unknown) {
   const changes=plan(book)
+  const affected=new Set(book.lines.filter(line=>line.partnerId===partnerId&&line.mode===mode).map(line=>line.saleId))
+  if(changes.issues.some(issue=>affected.has(issue.saleId)))
+    throw Error('Resolve the source discrepancy before releasing this balance.')
   if(changes.lines.some(l=>l.partnerId===partnerId&&l.mode===mode))
     throw Error('Reconcile the pending commission changes first.')
   if(mode!=='live')return
@@ -20,14 +23,29 @@ function available(book:Book,partnerId:unknown,mode:unknown) {
   }
 }
 
+// Preserve comparison statements and external references without offering a
+// test balance or an amount awaiting adjustment for external submission.
+function statement(book:Book,result:Data){
+  if(result.mode!=='live')return {...result,availableToSubmitCents:0}
+  try{
+    available(book,result.partnerId,result.mode)
+    return result
+  }catch(error){
+    return {...result,availableToSubmitCents:0,stale:true,holdReason:(error as Error).message}
+  }
+}
+
+export const exportStatement:Command=(book,input,ctx)=>
+  statement(book,payout['payout.export'](book,input,ctx) as Data)
+
 export const prepare:Command=(book,input,ctx)=>{
   available(book,input.partnerId,input.mode)
-  return payout['payout.prepare'](book,input,ctx)
+  return statement(book,payout['payout.prepare'](book,input,ctx) as Data)
 }
 
 export const receipt:Command=(book,input,ctx)=>{
   const batch=book.batches.find(b=>b.id===input.batchId)
   if(batch&&!book.receipts.some(r=>r.batchId===batch.id&&r.evidence===input.evidence))
     available(book,batch.partnerId,batch.mode)
-  return payout['payout.record_receipts'](book,input,ctx)
+  return statement(book,payout['payout.record_receipts'](book,input,ctx) as Data)
 }

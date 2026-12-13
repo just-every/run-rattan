@@ -37,6 +37,11 @@ test('One credited agency, net refund, Pause, competing batches and a replayed r
   await send('/agents/api/pause',{paused:false},{cookie})
   const batch=done(await tool('payout.prepare',{...args,idempotency_key:'after-pause'}))
   assert.equal(batch.revision,2)
+  assert.equal(batch.result.cents,1500)
+  assert.equal(batch.result.availableToSubmitCents,0)
+  const report=done(await tool('payout.export',{revision:2,data:{id:prepare.id},idempotency_key:'statement'}))
+  assert.equal(report.result.availableToSubmitCents,0)
+  assert.equal(report.result.outstandingCents,1500)
   const other=await tool('payout.prepare',{revision:2,data:{...prepare,id:'competing'},idempotency_key:'other'})
   assert.ok(code(other)||other.structuredContent?.revision===2)
   assert.equal((await state()).result.batches.length,1)
@@ -52,3 +57,65 @@ test('One credited agency, net refund, Pause, competing batches and a replayed r
   assert.equal((await tool('workspace.read')).status,401)
 })
 async function doneState(tool){return done(await tool('workspace.read'))}
+
+test('A blocked correction has no effect and the existing held policy resumes only its authorised call',async t=>{
+  const {send,adopt,tool,cookie,sql}=await installation(t)
+  const policy=autonomousPolicy()
+  policy.rules.push({id:'protected-records',class:'sensitive',do:'blocked'})
+  await adopt(policy)
+  const args={data:example,revision:0,idempotency_key:'held-close'}
+  const changes=()=>sql.prepare('SELECT COUNT(*) AS n FROM rattan_revisions').get().n
+  assert.equal(code(await tool('claim.reconcile_shadow',args)),'policy_blocked')
+  assert.equal(changes(),0)
+  const {heldPolicy}=await import('./agent-signing.mjs')
+  await adopt(heldPolicy())
+  const pending=await tool('claim.reconcile_shadow',args)
+  assert.equal(code(pending),undefined)
+  const approvalId=pending._meta['com.runeditrun/approval'].id
+  const path='/agents/api/approvals/'+encodeURIComponent(approvalId)
+  const {approval}=await (await send(path,undefined,{cookie})).json()
+  assert.equal(changes(),0)
+  assert.equal((await send(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256},{cookie})).ok,true)
+  const completed=done(await tool('claim.reconcile_shadow',args,{},undefined,pending.requestState))
+  assert.equal(completed.revision,1)
+  assert.equal(changes(),1)
+})
+
+test('A changed promotion rule at the company service stops a prepared dispatch',async t=>{
+  const {env,adopt,tool}=await installation(t)
+  await adopt(autonomousPolicy())
+  let revision=0
+  async function write(name,data){
+    const operation=done(await tool(name,{data,revision,idempotency_key:crypto.randomUUID()}))
+    revision=operation.revision
+    return operation.result
+  }
+  await write('programme.publish',{
+    id:'us',programme:'partners',track:'affiliate',offering:'pro',effectiveAt:'2026-01-01',
+    windowDays:30,holdDays:14,renewalDays:0,rateBps:0,bounty:2500,minimum:5000,
+    disclosure:'I may earn a commission from this link.',precedence:'code',bountyRefund:'full',
+    eligibleCustomers:'new',qualification:'paid-sale',payoutSchedule:'monthly',
+    adjustmentRule:'carry-forward',promotion:'Use the published product facts.',
+  })
+  await write('partner.set_membership',{id:'partner',name:'Stella Media',termsId:'us',
+    acceptedAt:'2026-02-04T12:00:00Z',evidence:'agreement/5',ownerEmail:'lead@example.test',
+    contacts:[{email:'sales@example.test',role:'sales'}]})
+  const plan={id:'promo',revision:'r1',partnerId:'partner',kind:'promotion',disposition:'allowed',
+    channel:'listing',authorityEvidence:'terms-v1',purpose:'List the product',audience:['subscribers'],
+    dueAt:'2030-01-01T00:00:00Z',validUntil:'2030-02-01T00:00:00Z',proof:'delivery',factIds:[],materialIds:['pro-kit']}
+  const materials=[{id:'pro-kit',termsId:'us',url:'https://partner.example.test/pro-kit',
+    facts:['Pro annual'],evidence:'catalogue/5',validUntil:plan.validUntil}]
+  env.RATTAN_ACTIONS={fetch:async req=>{
+    assert.equal(new URL(req.url).pathname,'/cases/promo')
+    return Response.json({plan,materials,evidence:[]})
+  }}
+  const subject={caseId:'promo'}
+  await write('handoff.sync',subject)
+  assert.equal((await write('handoff.prepare',subject)).state,'prepared')
+  Object.assign(plan,{revision:'r2',authorityEvidence:'terms-v2',disposition:'banned',reason:'No promotions'})
+  const stale=await tool('handoff.assign',{data:{...subject,revision:'r1',attemptId:'try-1'},revision,idempotency_key:'dispatch'})
+  assert.equal(code(stale),'invalid_arguments')
+  await write('handoff.sync',subject)
+  assert.equal((await write('handoff.prepare',subject)).state,'skipped')
+  assert.equal((await write('handoff.assign',{...subject,revision:'r2',attemptId:'try-2'})).dispatch,null)
+})

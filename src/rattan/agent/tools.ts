@@ -7,7 +7,14 @@ import type { Data, Commands } from '../model.ts'
 import { describe, facts } from './catalogue.ts'
 
 export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:Fetcher):ToolDefinition[] {
-  const commands:Commands={...product,'handoff.sync':feed(source)}
+  const sync=feed(source)
+  const commands:Commands={...product,'handoff.sync':sync}
+  // An assignment can release a dispatch packet. Re-read the installation's
+  // current contact permission and restrictions before reserving an attempt.
+  commands['handoff.assign']=async(book,data,ctx)=>{
+    await sync(book,{caseId:data.caseId},ctx)
+    return product['handoff.assign'](book,data,ctx)
+  }
   return Object.keys(commands).sort().map((name):ToolDefinition=>{
     const {readOnly,area,classes,clauses}=describe(name)
     async function guard(args:Data,ctx:ToolContext) {
