@@ -8,12 +8,12 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 0 | 0 | 13 | 13 |
-| Agent surface | 0 | 0 | 1 | 1 |
+| Core | 4 | 9 | 0 | 13 |
+| Agent surface | 0 | 1 | 0 | 1 |
 | Later | 0 | 0 | 4 | 4 |
-| Full target | 0 | 0 | 18 | 18 |
+| Full target | 4 | 10 | 4 | 18 |
 
-Judged from the code and tests at commit `4311cefc56bc336293a56e4aafe761bbea700309` (2026-12-13). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
+Judged from the code and tests at commit `bb50a76a91ed8f0f1dd1a9502c97b701daca5e0c` (2026-12-13). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
 
 ## Core
 
@@ -21,7 +21,7 @@ Judged from the code and tests at commit `4311cefc56bc336293a56e4aafe761bbea7003
 
 #### PARTNER-001 — Programme terms
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Run affiliate and agency referral tracks under one programme or as separate programmes. Each version records eligible products and customers, qualification and attribution rules, USD commission terms, renewal term, hold period, payout schedule and threshold, adjustment rules, and promotion and disclosure terms. The operator can preview changes for a named cohort and effective date.
 
@@ -31,12 +31,12 @@ Core · target · **missing**
 2. A proposed rate change shows which recorded referrals and future sales it would affect before publication. A later term change leaves accrued entries and the prior terms accessible. Future accrual on an existing referral follows its assigned terms unless there is an evidenced amendment.
 3. An unsupported incentive rule or missing eligibility term appears as an unresolved term. The system can preserve the historical record and cannot silently assign it a new rate.
 
-**Evidence.** None.
-**Gap.** Programme terms has no tested implementation yet.
+**Evidence.** `tests/programme.test.mjs`
+**Gap.** Check amendments across a migrated cohort.
 
 #### PARTNER-002 — Partner enrolment
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Enrol an individual or an agency by named invitation, configured application form or existing membership import. Store programme track, partner owner, application outcome and the version of the terms the partner accepted, with the acting person and evidence. Support an agency with multiple named contacts and selective access within its own partner record.
 
@@ -46,12 +46,12 @@ Core · target · **missing**
 2. An agency application and an invitation resolving to the same verified identity produce one membership for the track. An invite expiry and resend are visible.
 3. Ending a membership stops new attribution under that membership and shows the terms that govern existing commissions and renewals. Its prior history stays accessible within the relevant role.
 
-**Evidence.** None.
-**Gap.** Partner enrolment has no tested implementation yet.
+**Evidence.** `tests/membership.test.mjs`
+**Gap.** Validate an authorised delivery and read-back with a named partner.
 
 #### PARTNER-003 — Partner portal and materials
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Provide a branded, responsive portal for the partner's terms, links and codes, product facts, assets and disclosures, claim status, earnings, statements and contact for disputes. This extends BASE-ACCESS-002 and BASE-ACCESS-004 with programme and partner membership scope.
 
@@ -61,12 +61,12 @@ Core · target · **missing**
 2. Partners from another agency cannot open a link to the first agency's private statement or enumerate its customers, notes or claims. A statement can be understood with the sale reference, basis and adjustment reason exposed at the company's configured level of sharing.
 3. An expired asset or unsupported product claim is flagged in the partner kit with the correct source or current version. The kit distinguishes company facts and suggested disclosure from the partner's own experience or endorsement.
 
-**Evidence.** None.
-**Gap.** Partner portal and materials has no tested implementation yet.
+**Evidence.** `tests/portal.test.mjs`
+**Gap.** Check published materials and revocation across a connected agency.
 
 #### PARTNER-004 — Affiliate link and code attribution
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Issue first-party referral links and map existing eligible checkout promotion codes. Attribute conversions from a verified checkout reference, code or consent-permitted click token, using the effective window and evidence precedence. Require operator-controlled redirect destinations and opaque IDs. BASE-PUBLIC-001 applies to the link and portal. Any consent-permitted attribution storage on the company's own site follows its configured policy.
 
@@ -76,12 +76,12 @@ Core · target · **missing**
 2. When attribution storage is disallowed, no click token is persisted by the browser integration. An eligible typed promotion code or evidenced personal introduction can still qualify. Unsupported journeys appear as unattributed with the evidence available.
 3. If two identifiers disagree, the record shows both sources and the effective rule or unresolved conflict. A click or signup alone produces no sale commission.
 
-**Evidence.** None.
-**Gap.** Affiliate link and code attribution has no tested implementation yet.
+**Evidence.** `tests/tracking.test.mjs`
+**Gap.** Verify an authorised checkout across the originating site and provider.
 
 #### PARTNER-005 — Named introductions and deal registration
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Receive a named partner's introduction or registration with account, offering, context, permitted contact details and the partner's attestation about the right to share them. Distinguish vendor-worked referrals from partner-worked opportunities, and record ownership, promised follow-up, eligibility window and milestones.
 
@@ -91,12 +91,12 @@ Core · target · **missing**
 2. A partner's submitted claim is attributed to its actual submitter. The agent attaches evidence of a prior introduction with the original actor and time and a distinct recording actor. Where the parties' authority allows delegated contact, the agent can send the disclosed introduction with the appropriate sender identity and record the actual transport result. A draft stays a draft until the introduction or an applicable attestation is evidenced.
 3. The agent delivers an accepted referral into the company's CRM and verifies the durable prospect or opportunity reference. A stage update or win appears as a milestone, distinct from paid revenue.
 
-**Evidence.** None.
-**Gap.** Named introductions and deal registration has no tested implementation yet.
+**Evidence.** `tests/claims.test.mjs`
+**Gap.** Verify delivery and read-back with an authorised CRM.
 
 #### PARTNER-006 — Competing claims and corrections
 
-Core · target · **missing**
+Core · target · **done**
 
 **Requirement.** Resolve competing deal registrations, link or code attributions, existing sales and possible self-referrals using the company’s eligibility terms and source evidence. For each qualifying customer and offering, the Core policy evaluates a single effective partner entitlement. Store considered claims and decisions side by side, with attributable correction and dispute history.
 
@@ -106,12 +106,12 @@ Core · target · **missing**
 2. Concurrent registrations and repeated CRM deliveries yield one effective entitlement for the same qualifying sale. Related offerings can be distinguished, and a similar company name alone cannot assign a commission.
 3. A partner can dispute its own outcome and attach evidence. A correction keeps the original explanation and adjusts the liability by entries against the original when money has already accrued. The partner view exposes the reason without revealing another partner's records.
 
-**Evidence.** None.
-**Gap.** Competing claims and corrections has no tested implementation yet.
+**Evidence.** `tests/decision.test.mjs`, `tests/agent.test.mjs`
+**Gap.** None.
 
 #### PARTNER-007 — Paid revenue evidence
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Ingest Stripe Checkout and Billing evidence for successful collected payments, renewed invoices, refunds and payment disputes, with event identity, account, source-object identity, timestamps and reconcilable references. Accept a scoped signed event or mapped file for other billing and CRM paths, recording source authority and freshness. BASE-OPS-003 applies to many deliveries and sources referring to the same economic event. Use the canonical collected payment and eligible line allocation, separating test, live and recorded external payment evidence.
 
@@ -121,12 +121,12 @@ Core · target · **missing**
 2. Duplicate and out-of-order events converge on the same balance, including a refund received before the corresponding sale and a dispute later won. A signature failure or feed gap is visible. The operator can reconcile to provider records over a selected period.
 3. A CRM update links a won opportunity and stable billing reference. Repeating the update adds no second opportunity or financial fact. A settlement record with a missing or mismatched reference is visible for resolution with its source.
 
-**Evidence.** None.
-**Gap.** Paid revenue evidence has no tested implementation yet.
+**Evidence.** `tests/billing.test.mjs`
+**Gap.** Verify endpoint coverage with an authorised billing installation.
 
 #### PARTNER-008 — Commission calculation
 
-Core · target · **missing**
+Core · target · **done**
 
 **Requirement.** Accrue one fixed fee for a qualifying first sale or a configured share of eligible net collected revenue for the first sale and eligible renewals, including per-partner terms. Explain product, rule version, customer/entitlement, collection evidence, USD basis, rounding and maturity date for each entry. Taxes and unrelated charges are excluded from the basis. Discounts reduce collected revenue. Where eligibility cannot be determined from the offered evidence, expose the discrepancy instead of guessing.
 
@@ -136,12 +136,12 @@ Core · target · **missing**
 2. Renewals inside the effective duration accrue once against the original entitlement. Late-arriving paid invoices follow the rule in force on the relevant occurrence date. Trial, failed collection and a renewal outside the term add no payable amount. Fixed first-sale fees accrue once even if the customer renews.
 3. A change in hold period, attribution, percentage or currency can be traced to its applied rule. Test and shadow entries are distinct from live liability, including in exports.
 
-**Evidence.** None.
-**Gap.** Commission calculation has no tested implementation yet.
+**Evidence.** `tests/commission.test.mjs`, `tests/agent.test.mjs`
+**Gap.** None.
 
 #### PARTNER-009 — Refunds, disputes and reversals
 
-Core · target · **missing**
+Core · target · **done**
 
 **Requirement.** Append source-linked adjustments for partial and full refunds, chargebacks, dispute resolutions and supported business corrections. Recompute a percentage fee from the remaining eligible basis with fixed minor-unit rounding, and apply the fixed-bounty refund rule stated in the partner's terms. Represent a reduction after settlement as an evidenced balance adjustment with its settlement path set by the terms.
 
@@ -151,12 +151,12 @@ Core · target · **missing**
 2. An open chargeback shows the disputed amount and associated hold or adjustment. A win releases or reverses it once. A loss resolves it once. Combined refunds and disputes cannot reverse more eligible revenue than collected.
 3. When a refund follows a paid USD 20 commission, the original paid entry and settlement remain visible. The linked adjustment appears with its own explanation and any authorized carry-forward treatment. It does not itself debit a bank account.
 
-**Evidence.** None.
-**Gap.** Refunds, disputes and reversals has no tested implementation yet.
+**Evidence.** `tests/commission.test.mjs`, `tests/agent.test.mjs`, `tests/payout.test.mjs`
+**Gap.** None.
 
 #### PARTNER-010 — Payout reconciliation
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Produce a dated payout batch from matured, eligible unpaid entries, by partner and currency, with itemized statements and stable references for external payment. Record each provider or finance receipt and distinguish prepared, submitted, settled, failed and outcome unknown per item. Keep external payment credentials and identity or tax documents at the authorized provider or company system.
 
@@ -166,12 +166,12 @@ Core · target · **missing**
 2. A partial external settlement credits only the settled portion, preserves outstanding liability and shows a failed or unknown item with its provider reference. Re-importing a receipt or resuming a job does not double-settle it. An unresolved outcome remains pending reconciliation before any replacement payment is represented.
 3. Under standing company policy, the agent delivers the batch through the authorised external finance workflow, submits where its role and provider permit, and reads actual status and receipts per item. When the provider or policy reserves one act, the agent supplies only the exact batch and reserved step and resumes from verified provider state. The partner receives or opens a statement showing gross commission, offsets, recorded fees and net settlement evidence, with any unknown provider charge identified. Downloading a file alone provides no paid receipt.
 
-**Evidence.** None.
-**Gap.** Payout reconciliation has no tested implementation yet.
+**Evidence.** `tests/payout.test.mjs`, `tests/agent.test.mjs`
+**Gap.** Verify a permitted external finance workflow and its item receipts.
 
 #### PARTNER-011 — Programme reporting
 
-Core · target · **missing**
+Core · target · **done**
 
 **Requirement.** Report programme and partner progress with observed clicks, claims and stage counts, paid attributable revenue net of adjustments, pending and matured commission, actual settlements and unmapped evidence. Include cutoff and source coverage and a route from each amount to its supporting record.
 
@@ -181,12 +181,12 @@ Core · target · **missing**
 2. A report can distinguish attributed and partner-influenced revenue when evidence supports both. A tracked click, inaccurate estimate or manual stage progress cannot make a settled amount appear larger.
 3. A partner obtains its own readable report and CSV, and finance can reconcile a broader export without exposing other agencies or prospect contacts to that partner.
 
-**Evidence.** None.
-**Gap.** Programme reporting has no tested implementation yet.
+**Evidence.** `tests/report.test.mjs`
+**Gap.** None.
 
 #### PARTNER-012 — Move-in and continuity
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Retrieve and stage permitted exports from Rewardful, FirstPromoter and PartnerStack, plus a documented CSV or API mapping for files and custom sources. Extend BASE-DATA-001 with source/cutoff manifests, provenance, reconciliation by partner, opening balance and link continuity checks. Import data that the buyer has the right to carry over and distinguish pending claims, due balances, previously settled and provider-held amounts.
 
@@ -197,12 +197,12 @@ Core · target · **missing**
 3. The agent completes a shadow close comparing counts and amounts by partner and period, including one imported renewal, partial refund and prior payout. It verifies the cutoff and funding-source assignment before activating any permitted routing change, preventing both systems from paying the same item. The buyer can see the last source snapshot, later changes, what remains with the incumbent and the rollback path.
 4. A new portal claim binds the correct membership after real identity proof, without implying fresh acceptance of previously agreed terms or changing the opening balance. The export and restore preserve provenance and calculations without carrying access tokens or creating payout instructions.
 
-**Evidence.** None.
-**Gap.** Move-in and continuity has no tested implementation yet.
+**Evidence.** `tests/migration.test.mjs`
+**Gap.** Compare a full incumbent export and verify routing at cutover.
 
 #### PARTNER-013 — Complete and verify partner actions
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** The agent tracks each open introduction, unsettled exception or upcoming partner action. A case presents the named actor, intended audience, purpose, sourced facts, exact links, relevant partner terms and disclosure, due date, and the evidence required to complete it. The agent completes, verifies and records the delegated steps. If an act genuinely requires a counterparty, its specific assent, its own first-person statement or a provider-reserved act, the agent requests that contribution and finishes the surrounding work.
 
@@ -212,8 +212,8 @@ Core · target · **missing**
 2. The agent resolves asset or disclosure questions within its authority and provides the partner the current materials. The portal attributes the partner's own claim and optional acknowledgement to the partner and attributes case notes to their actual author.
 3. After a missed date or an ambiguous send, the agent checks the original attempt and contact state before any repeat. Prior attempts and evidence remain visible, open work stays assigned to the agent or the exact outstanding counterparty dependency, and a draft or request alone never completes the case.
 
-**Evidence.** None.
-**Gap.** Complete and verify partner actions has no tested implementation yet.
+**Evidence.** `tests/actions.test.mjs`
+**Gap.** Verify a permitted delivery with an authorised company action source.
 
 ## Agent surface
 
@@ -221,7 +221,7 @@ Core · target · **missing**
 
 #### PARTNER-AGENT-001 — Explain a commission and reconcile its corrections through MCP
 
-Agent surface · target · **missing**
+Agent surface · target · **partial**
 
 **Requirement.** The agent runs the complete programme for a named person within that person's current role and standing authority. The company's policy determines any review or exclusions. People set policy and Pause. The agent checks actual company and partner identities, source and scope at execution. It uses authorised APIs, exports and other permitted interfaces. It never broadens its authority, falsifies authorship, solves a CAPTCHA or enters anyone's password or 2FA code.
 
@@ -249,8 +249,8 @@ Public redirects and provider webhook delivery are actual transport events, outs
 1. The company's agent traces an introduction and sale to the applicable terms, reconciles the close, submits an authorised batch in the external finance system and verifies each item it can. An ambiguous result remains unresolved until reconciled. Replaying a later partial refund leaves exactly one correction, linked to the original commission. An exported batch remains unpaid until there is evidence of settlement.
 2. A partner's agent can reproduce its own revised statement and record a dispute with evidence. Its partner scope excludes a competing partner's details and adjudication. The company's authorised agent can inspect both claims and return an attributed decision to each party within its own scope.
 
-**Evidence.** None.
-**Gap.** Explain a commission and reconcile its corrections through MCP has no tested implementation yet.
+**Evidence.** `tests/agent.test.mjs`
+**Gap.** Exercise external delivery and partner dispute through paired installations.
 
 ## Later
 

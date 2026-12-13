@@ -279,30 +279,30 @@ No field outcomes are claimed. Partner evidence belongs in the installation.
 
 ## Status
 
-Judged from the code and tests at commit `4311cefc56bc336293a56e4aafe761bbea700309` (2026-12-13).
+Judged from the code and tests at commit `bb50a76a91ed8f0f1dd1a9502c97b701daca5e0c` (2026-12-13).
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 0 | 0 | 0 | 0 |
-| Target and push further | 0 | 0 | 18 | 18 |
-| All | 0 | 0 | 18 | 18 |
+| Target and push further | 4 | 10 | 4 | 18 |
+| All | 4 | 10 | 4 | 18 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
-| `PARTNER-001` | Programme terms | target | missing | | Programme terms has no tested implementation yet. |
-| `PARTNER-002` | Partner enrolment | target | missing | | Partner enrolment has no tested implementation yet. |
-| `PARTNER-003` | Partner portal and materials | target | missing | | Partner portal and materials has no tested implementation yet. |
-| `PARTNER-004` | Affiliate link and code attribution | target | missing | | Affiliate link and code attribution has no tested implementation yet. |
-| `PARTNER-005` | Named introductions and deal registration | target | missing | | Named introductions and deal registration has no tested implementation yet. |
-| `PARTNER-006` | Competing claims and corrections | target | missing | | Competing claims and corrections has no tested implementation yet. |
-| `PARTNER-007` | Paid revenue evidence | target | missing | | Paid revenue evidence has no tested implementation yet. |
-| `PARTNER-008` | Commission calculation | target | missing | | Commission calculation has no tested implementation yet. |
-| `PARTNER-009` | Refunds, disputes and reversals | target | missing | | Refunds, disputes and reversals has no tested implementation yet. |
-| `PARTNER-010` | Payout reconciliation | target | missing | | Payout reconciliation has no tested implementation yet. |
-| `PARTNER-011` | Programme reporting | target | missing | | Programme reporting has no tested implementation yet. |
-| `PARTNER-012` | Move-in and continuity | target | missing | | Move-in and continuity has no tested implementation yet. |
-| `PARTNER-013` | Complete and verify partner actions | target | missing | | Complete and verify partner actions has no tested implementation yet. |
-| `PARTNER-AGENT-001` | Explain a commission and reconcile its corrections through MCP | target | missing | | Explain a commission and reconcile its corrections through MCP has no tested implementation yet. |
+| `PARTNER-001` | Programme terms | target | partial | `tests/programme.test.mjs` | Check amendments across a migrated cohort. |
+| `PARTNER-002` | Partner enrolment | target | partial | `tests/membership.test.mjs` | Validate an authorised delivery and read-back with a named partner. |
+| `PARTNER-003` | Partner portal and materials | target | partial | `tests/portal.test.mjs` | Check published materials and revocation across a connected agency. |
+| `PARTNER-004` | Affiliate link and code attribution | target | partial | `tests/tracking.test.mjs` | Verify an authorised checkout across the originating site and provider. |
+| `PARTNER-005` | Named introductions and deal registration | target | partial | `tests/claims.test.mjs` | Verify delivery and read-back with an authorised CRM. |
+| `PARTNER-006` | Competing claims and corrections | target | done | `tests/decision.test.mjs`, `tests/agent.test.mjs` |  |
+| `PARTNER-007` | Paid revenue evidence | target | partial | `tests/billing.test.mjs` | Verify endpoint coverage with an authorised billing installation. |
+| `PARTNER-008` | Commission calculation | target | done | `tests/commission.test.mjs`, `tests/agent.test.mjs` |  |
+| `PARTNER-009` | Refunds, disputes and reversals | target | done | `tests/commission.test.mjs`, `tests/agent.test.mjs`, `tests/payout.test.mjs` |  |
+| `PARTNER-010` | Payout reconciliation | target | partial | `tests/payout.test.mjs`, `tests/agent.test.mjs` | Verify a permitted external finance workflow and its item receipts. |
+| `PARTNER-011` | Programme reporting | target | done | `tests/report.test.mjs` |  |
+| `PARTNER-012` | Move-in and continuity | target | partial | `tests/migration.test.mjs` | Compare a full incumbent export and verify routing at cutover. |
+| `PARTNER-013` | Complete and verify partner actions | target | partial | `tests/actions.test.mjs` | Verify a permitted delivery with an authorised company action source. |
+| `PARTNER-AGENT-001` | Explain a commission and reconcile its corrections through MCP | target | partial | `tests/agent.test.mjs` | Exercise external delivery and partner dispute through paired installations. |
 | `PARTNER-014` | Hosted payout connection | target | missing | | Hosted payout connection has no tested implementation yet. |
 | `PARTNER-015` | Split sales credit | target | missing | | Split sales credit has no tested implementation yet. |
 | `PARTNER-016` | More billing regions and rails | target | missing | | More billing regions and rails has no tested implementation yet. |
