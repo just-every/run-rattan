@@ -8,6 +8,58 @@ Use the installation’s signed MCP transport. Tools begin with `rattan.`. The o
 
 Keep provider accounts and identity documents outside Rattan. Use IDs instead of names to match customers. Evidence references belong to the business and must remain retrievable. Never include API keys, sign-in links or payment credentials.
 
+## Draft the first terms
+
+Start with an offering on the company’s own site, even before the first referral
+or sale. Cite the page and separate what it says from your assumptions. Propose
+who qualifies, which introduction gets credit, the referral window, commission
+rate, hold period and refund treatment. Mark each proposed figure as subject
+to the owner’s decision.
+
+Use a signed agent connection sponsored by an active owner. Ask once for any
+missing access. Use only the scopes needed for the next step.
+
+1. Call `rattan.programme.preview` with the available [flat terms](../src/rattan/programme/index.ts)
+   under `data` and `rattan:programme:read`. Even `{}` works. Preview saves nothing.
+   For introduction-first terms use `track: "agency"` and `precedence: "introduction"`.
+   Use days for `windowDays`, basis points for `rateBps`, zero bounty for a percentage
+   and USD cents for amounts. Leave unknowns out instead of substituting zero.
+2. Save with `rattan.draft.save` and `rattan:draft:manage`. Send the preview’s
+   numeric `revision` and a unique `idempotency_key` alongside `data`. Include
+   `id` (1–100 letters A–Z or a–z, digits, hyphens or underscores) and a
+   nonblank `proposal` in `data`. Use a neutral ID distinct from a terms version.
+   Optional `source` and `assumptions` are nonblank text. Optional `terms` holds
+   only flat programme fields with string, number or null values. Keep the whole
+   data object within 16,384 JSON characters. No referral or published version is
+   required. A changed proposal needs a fresh ID. An identical submission at
+   the current revision returns the existing ID.
+3. Call `rattan.draft.read` with `rattan:draft:read` and only the saved `id` under
+   `data`. Compare the returned proposal and assumptions. Give the owner the ID
+   and the unresolved fields and reasons or calculation examples. The owner can
+   open **Programme drafts** from Statements at `/app`. Validation reflects the
+   save date. Preview again before any separately authorised publication.
+
+Report the exact tool, scope and refusal if denied. Keep the draft in the reply
+if unsaved. A draft or a ready preview grants no financial approval. Do not
+publish terms, invite partners or initiate a settlement while drafting.
+
+## Historical inputs and shared scopes
+
+| Scope | Historical input | Other work using the same scope |
+| --- | --- | --- |
+| `rattan:claim:manage` | Shadow close and prior introductions with actor and date | Drafts of individual claims, CRM links, disputes and credit decisions |
+| `rattan:migration:manage` | Incumbent files retained even at preview | Reconciliation, application, activation and rollback |
+| `rattan:partner:manage` | Membership with prior acceptance and contacts | Invitations, applications and membership changes |
+| `rattan:source:manage` | Dated collections, reversals and references | Source configuration |
+| `rattan:tracking:manage` | Existing codes and dated checkout or click evidence | Destinations, link issuance, mapping and attribution |
+
+A shared grant covers the whole scope. No read scope ingests history.
+Drafting a programme uses neither these grants nor publication authority.
+Action sync refreshes an existing subject from its bound company service.
+Settlement receipts require a prepared batch. Neither is an archive restore.
+Restoring an installation archive into empty resources and receiving signed
+Stripe deliveries are outside MCP.
+
 ## Prepare the first invitation
 
 Open **Agent tools** from the owner’s workspace. Use the installation's existing

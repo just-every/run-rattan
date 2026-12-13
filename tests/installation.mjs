@@ -27,8 +27,8 @@ const { rattan }=await import('../src/rattan/http.ts')
 const { agentTools }=await import('../src/rattan/agent/tools.ts')
 foundation.deregister()
 
-function database(t) {
-  const sql = new DatabaseSync(':memory:')
+function database(t, filename = ':memory:') {
+  let sql = new DatabaseSync(filename)
   t.after(() => sql.close())
   const folder=new URL('../migrations/core/', import.meta.url)
   for (const file of readdirSync(folder).filter(name => name.endsWith('.sql')).sort()) {
@@ -62,15 +62,19 @@ function database(t) {
       throw error
     }
   }
-  return { sql, db: { prepare, batch } }
+  return {
+    get sql() { return sql }, db: { prepare, batch },
+    reopen() { sql.close(); sql = new DatabaseSync(filename) },
+  }
 }
 
 const origin = 'https://rattan.test'
 const business = 'example-business'
 const subject = 'business-owner'
 const email = 'owner@example.test'
-export async function installation(t) {
-  const { sql, db } = database(t)
+export async function installation(t, filename) {
+  const store = database(t, filename)
+  const { sql, db } = store
   const key = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const signer = { privateKey: key.privateKey, kid: 'test', issuer: 'https://business.test', installationId: 'rattan-test' }
   const env = {
@@ -112,5 +116,5 @@ export async function installation(t) {
     return payload.result ?? { status: response.status, error: payload.error }
   }
   const tool = (name, args = {}, overrides, _meta, requestState) => call('tools/call', { name: 'rattan.' + name, arguments: args, _meta, requestState }, overrides)
-  return { send, adopt, tool, call, cookie, sql, env, request:request=>rattan(request,env) }
+  return { send, adopt, tool, call, cookie, get sql() { return store.sql }, reopen:store.reopen, env, request:request=>rattan(request,env) }
 }

@@ -1,3 +1,4 @@
+import { drafts } from './programme/drafts.ts'
 import { shadow } from './shadow.ts'
 import { prepare, receipt, exportStatement } from './settlement.ts'
 import { observe } from './tracking/evidence.ts'
@@ -16,7 +17,7 @@ import { commands as migration } from './migration/index.ts'
 import { commands as actions } from './actions/index.ts'
 
 export const commands:Commands={
-  ...programme,...membership,...portal,...tracking,...claims,...decision,...billing,...commission,
+  ...drafts,...programme,...membership,...portal,...tracking,...claims,...decision,...billing,...commission,
   ...payout,...report,...migration,...actions,
   'payout.prepare':prepare,'payout.export':exportStatement,'payout.record_receipts':receipt,
   'claim.reconcile_shadow':shadow,

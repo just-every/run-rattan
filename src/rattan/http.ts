@@ -1,4 +1,5 @@
 import { membershipRevision, offerRevision } from './revision.ts'
+import { draftView } from './view/drafts.ts'
 import { guide } from './view/guide.ts'
 import { stripe } from './billing/route.ts'
 import { invite } from './view/invite.ts'
@@ -46,6 +47,7 @@ export async function rattan(request:Request,env:Bindings) {
     .map(key=>[key,url.searchParams.get(key)]))
   const recipient={actor:email,origin:url.origin,now,role:'sales' as const}
   if(request.method==='GET'){
+    if(path==='/app/drafts')return owner?frame(brand,draftView(book),true):deny(403)
     if(path==='/docs/agents')return owner?guide(brand):deny(403)
     if(invitation){
       try{

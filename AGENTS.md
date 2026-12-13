@@ -35,7 +35,9 @@ and the [migration tools](docs/programme.md#move-an-existing-programme) for an i
 
 ## Work on Rattan
 
-See `README.md`.
+For a new programme, [draft terms for the owner](docs/programme.md#draft-the-first-terms)
+from the company’s own site. Save privately with `rattan.draft.save`, read back
+with `rattan.draft.read` and leave missing terms open. See `README.md` for other work.
 
 Pinned reference: https://github.com/runeditrun/base/blob/95ba3ad68ef2100d558c61c47c2bfdd699c00327/TANSTACK-START-MIGRATION.md
 Native-session/runtime evidence: https://github.com/runeditrun/base/tree/95ba3ad68ef2100d558c61c47c2bfdd699c00327/default-seed

@@ -47,7 +47,8 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 
 1. One programme offers a first-sale fixed bounty to affiliates and a time-limited recurring percentage to agency referrers, with terms before enrolment and a readable calculation example for each.
 2. A proposed rate change shows which recorded referrals and future sales it would affect before publication. A later term change leaves accrued entries and the prior terms accessible. Future accrual on an existing referral follows its assigned terms unless there is an evidenced amendment.
-3. An unsupported incentive rule or missing eligibility term appears as an unresolved term. The system can preserve the historical record and cannot silently assign it a new rate.
+3. With an owner sponsor, the agent can save a private proposal before any term is known. The agent reads it by ID and the signed-in owner can reopen it after restart. Both see the proposed terms, assumptions and missing fields. Preview remains read-only. A draft cannot enrol a partner or create a payment obligation.
+4. An unsupported incentive rule or missing eligibility term appears as an unresolved term. The system can preserve the historical record and cannot silently assign it a new rate.
 
 #### PARTNER-002 — Partner enrolment
 
@@ -204,20 +205,25 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 
 | MCP tool | Job | Core | Risk classes |
 | --- | --- | --- | --- |
-| `programme.read`, `programme.preview`, `programme.publish` | Read terms, preview cohorts and publish a dated programme revision | PARTNER-001 | standard, money, commitment, live |
+| `workspace.revision`, `workspace.read` | Check freshness or read workspace identifiers | PARTNER-011 | standard, sensitive |
+| `draft.save`, `draft.read` | Save a private proposal and retrieve its assumptions and unresolved terms by ID | PARTNER-001 | standard, sensitive |
+| `programme.read`, `programme.preview`, `programme.publish` | Read terms, preview cohorts and publish a dated programme revision | PARTNER-001 | sensitive, money, commitment, live |
 | `partner.read`, `partner.invite`, `partner.set_membership`, `partner.record_acceptance` | Inspect eligible partners, issue invitations and manage memberships or record evidenced consent | PARTNER-002, PARTNER-012 | standard, external, commitment, accounts, access, sensitive, destructive |
 | `portal.preview`, `portal.publish_material`, `portal.read_partner_view` | Prepare or update kit and assigned assets, inspect the view and statements that a named role can access | PARTNER-003, PARTNER-011 | standard, external, access, sensitive, live |
-| `tracking.issue`, `tracking.map_code`, `tracking.inspect` | Issue links, map observed provider codes, trace eligible or competing evidence | PARTNER-004, PARTNER-006 | standard, external, money, sensitive, live |
+| `tracking.observe`, `tracking.issue`, `tracking.map_code`, `tracking.inspect` | Issue links, map observed provider codes, trace eligible or competing evidence | PARTNER-004, PARTNER-006 | standard, external, money, sensitive, live |
 | `claim.draft`, `claim.record`, `claim.link_crm` | Prepare a claim, record an evidenced submission or milestone, deliver to the authorised CRM and verify the linked record | PARTNER-005, PARTNER-013 | standard, external, commitment, sensitive, live |
+| `claim.reconcile_shadow` | Record a historical close without live obligations | PARTNER-005, PARTNER-006, PARTNER-008, PARTNER-009 | standard, sensitive |
 | `claim.explain`, `claim.resolve`, `claim.record_dispute` | Inspect overlap, record a decision or correction, register a partner's evidenced dispute | PARTNER-006, PARTNER-009 | standard, money, commitment, sensitive, live |
 | `source.inspect`, `source.configure`, `source.reconcile` | Inspect connection and receipt state, configure an already authorized source, reconcile or replay a scoped batch | PARTNER-004, PARTNER-005, PARTNER-007 | standard, accounts, access, security, external, sensitive, live |
 | `commission.explain`, `commission.preview`, `commission.reconcile` | Reproduce a given amount under its versioned rule, preview the run and reconcile sourced adjustments | PARTNER-008, PARTNER-009 | standard, money, sensitive, live |
 | `payout.prepare`, `payout.export`, `payout.record_receipts` | Prepare a payable batch and statement, deliver instructions into the authorised external finance workflow and reconcile settlement receipts | PARTNER-010 | standard, money, external, commitment, sensitive, live |
 | `report.run`, `report.export` | Inspect programme and partner performance with supported breakdowns and coverage | PARTNER-011 | standard, sensitive |
 | `migration.preview`, `migration.reconcile`, `migration.apply`, `migration.activate`, `migration.rollback` | Map files, compute differences, retain provenance, set the live cutoff and restore prior routing where the company controls it | PARTNER-012 | standard, sensitive, live, money, external, destructive |
-| `handoff.prepare`, `handoff.assign`, `handoff.record_outcome` | Run the action case, route an expressly reserved contribution to its actual actor and record the verified outcome | PARTNER-005, PARTNER-010, PARTNER-013 | standard, external, gated, commitment, sensitive |
+| `handoff.sync`, `handoff.prepare`, `handoff.assign`, `handoff.record_outcome` | Run the action case, route an expressly reserved contribution to its actual actor and record the verified outcome | PARTNER-005, PARTNER-010, PARTNER-013 | standard, external, gated, commitment, sensitive |
 
 Resources expose scoped programmes and terms, leads and claims, sales and adjustment evidence, statements, reports, migration previews and unresolved cases. Events report maturity, conflicts, expiries, source failures, adjustments, settlement and migration differences with stable record IDs. Document prompts for reviewing a claim, comparing a migration and assembling a close, with results linked back to evidence. List, export and replay actions take bounded filters and paginated or asynchronous jobs. Validated source facts drive computations. Partner notes, imports and provider text carry no tool authority. Repeated writes use idempotency keys and stale revisions identify the changed record.
+
+Historical input shares the claim, migration, partner, source and tracking management scopes with other writes. The [programme guide](docs/programme.md#historical-inputs-and-shared-scopes) lists these grants. Programme previews, draft work and ordinary reads need no historical input authority.
 
 Public redirects and provider webhook delivery are actual transport events, outside MCP. The agent reconciles them through the source and tracking tools. Personal endorsements, reserved attestations and fresh partner assent come from the actual speaker or contracting party. Provider-hosted identity, tax and account verification stay at the provider. Payment initiation in Core occurs through the company's external finance system. The agent uses the authorised path there and links its actual payment evidence to the Rattan batch. A missing settlement connector is work for the agent to complete through a permitted finance interface.
 

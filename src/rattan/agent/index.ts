@@ -56,6 +56,10 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   return createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
     people, tools: agentTools(people.person,env.RATTAN_ACTIONS,people.businessMember), capabilities, prompts,
-    instructions: 'Use the programme terms and verified source evidence. Act within the current role and policy. Skip banned promotion. Request only the permitted act a person must perform, explain the restriction, then verify and resume.',
+    instructions: 'For a new programme, cite an offering on the company’s own site and label assumptions. Leave unknown terms out. ' +
+      'With an owner sponsor, preview flat terms under data via rattan.programme.preview (read only). Use its revision to save a private rattan.draft.save with data {id, proposal, source?, assumptions?, terms?} and a unique idempotency_key. ' +
+      'Read back via rattan.draft.read with data {id}. Return the ID, assumptions, example or unresolved terms for the owner’s decision. If needed ask once for the missing scope and report the exact refusal. ' +
+      'Drafting grants no financial approval. Do not publish or invite during drafting. ' +
+      'Use the programme terms and verified source evidence. Act within the current role and policy. Skip banned promotion. Request only the permitted act a person must perform, explain the restriction, then verify and resume.',
   }).handle(request)
 }

@@ -3,6 +3,7 @@ import { esc, frame, row } from './frame.ts'
 
 const jobs:Record<string,string>={
   workspace:'Find record IDs and read the current revision.',
+  draft:'Save a private proposal and read back its unresolved terms.',
   programme:'Preview a rate change and publish dated terms.',
   partner:'Prepare an invitation or reconcile membership evidence. Only the named recipient can assent.',
   portal:'Check a partner’s view and publish current materials.',
@@ -27,6 +28,9 @@ export function guide(brand:string){
   }).join('')
   return frame(brand,`<section class="narrow"><div class="eyebrow">Partnerships · MCP</div>
     <h1>Agent tools</h1><p>Use the signed /mcp connection. The current sponsor, role, scopes and policy determine which of these tools you can use. Pause stops agent work.</p>
+    <h2>Draft the first terms</h2>
+    <p>Use an owner sponsor. Call rattan.programme.preview with the available terms under data. This reads without saving. Pass the returned revision and a unique idempotency_key alongside data to rattan.draft.save. Include a stable id, a proposal and any source, assumptions and partial terms in data.</p>
+    <p>Check rattan.draft.read with data.id and open <a href="/app/drafts">Programme drafts</a>. Leave unknowns open. Neither a draft nor a preview authorises publication, invitations or payments.</p>
     <h2>Start a close</h2><p>Read rattan.workspace.read first. Put the operation fields in data. For writes, include revision and a unique idempotency_key alongside data. Reuse that key only for the same request.</p>
     <p>Use the review_claim, compare_migration and assemble_close prompts. Keep payment credentials and sign-in links out of arguments. Skip prohibited promotion.</p>
     <h2>Prepare the first invitation</h2>

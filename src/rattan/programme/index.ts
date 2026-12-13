@@ -129,7 +129,7 @@ function read(book: Book, input: Data, ctx: Context) {
   }
 }
 
-function proposal(book: Book, input: Data, allowed: readonly string[]) {
+export function proposal(book: Book, input: Data, allowed: readonly string[]) {
   const { terms, issues } = validateTerms(input)
   issues.push(...unknownFields(input, allowed))
   if (!terms || issues.length) return { issues }

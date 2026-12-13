@@ -9,6 +9,11 @@ import { scope } from '../access.ts'
 import type { Data, Commands } from '../model.ts'
 import { describe, facts } from './catalogue.ts'
 
+const descriptions:Record<string,string>={
+  'workspace.revision':'Check whether the saved revision changed without reading partner records.',
+  'draft.save':'Save an owner-only programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
+  'draft.read':'Read a private programme proposal by data.id, including assumptions and terms unresolved at save time. Owner sponsor required.',
+}
 const partnerTools=new Set(['portal.read_partner_view','claim.record_dispute','claim.explain',
   'commission.explain','partner.read','report.run','report.export'])
 const salesIntake=new Set(['claim.draft','claim.record'])
@@ -57,7 +62,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     }
     const title=name.replace(/[._]/g,' ')
     return {
-      name:'rattan.'+name,title,description:name==='workspace.revision'?'Check whether the saved revision changed without reading partner records.':title+'. Supply the operation fields in data. See the Rattan operating guide for the record format.',
+      name:'rattan.'+name,title,description:descriptions[name]??title+'. Supply the operation fields in data. See the Rattan operating guide for the record format.',
       scope:'rattan:'+area+':'+(readOnly?'read':'manage'),classes,clauses,readOnly,untrusted:true,
       inputSchema:{type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},required:readOnly?[]:['data','revision'],additionalProperties:false},
       outputSchema:{type:'object'},

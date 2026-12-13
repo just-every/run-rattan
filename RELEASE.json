@@ -1,7 +1,7 @@
 {
-  "version": "0.1.0",
-  "previousVersion": null,
-  "publicReleaseNotes": "Reconcile agency introductions and affiliate claims against collected USD sales. Open the partner statement to trace credit, partial refund adjustments and outstanding amounts. Prepare batches and record external evidence without initiating a transfer.",
+  "version": "0.1.1",
+  "previousVersion": "0.1.0",
+  "publicReleaseNotes": "Save a private partner programme proposal before agreeing terms. Reopen it by ID or review assumptions and unresolved terms in Programme drafts. Agent writes recheck current authority when saving each revision.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -29,5 +29,5 @@
     "0030_business_retired.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Use a fresh installation, run all migrations in order and set the owner and origin. Verify a shadow close and preserve the original finance records. Never repeat an unresolved settlement. Keep mail disabled until an authorised channel is available."
+  "agentUpdateInstructions": "Preserve the existing installation and revision history. No new migration is required. Check owner access and read back any saved draft by ID. Keep publication separate and never repeat an uncertain settlement."
 }
