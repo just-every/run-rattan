@@ -92,7 +92,7 @@
       "executable": false
     },
     "docs/programme.md": {
-      "sha256": "6e8217865e61e09a7e1ece7f6207fcdd95afacbdea19a32593f41b70d90c754e",
+      "sha256": "df9fa842064cef93cef6bb6fd4c3a47d1b64a5dbc3240b5e6df7c10624088a1d",
       "executable": false
     },
     "edition.json": {
@@ -1948,7 +1948,7 @@
       "executable": false
     },
     "src/rattan/agent/catalogue.ts": {
-      "sha256": "0d7ae16372ec33c4dfaa777c8d0f9d98d49c3132f27642c3b0d704d39e5350ec",
+      "sha256": "b5163a6cb8709b193765e2769385e375bf01bfdcc86f46761b042dbd316c4560",
       "executable": false
     },
     "src/rattan/agent/index.ts": {
@@ -1960,7 +1960,7 @@
       "executable": false
     },
     "src/rattan/agent/tools.ts": {
-      "sha256": "f5305931732595d17c55fb2efb6a9ff55267d59d805d2f4d39f336e141f5ba44",
+      "sha256": "f07d00fb99d1bdae84502d1deb0d3c64465391169cd54c65f5331c9f5962c5e2",
       "executable": false
     },
     "src/rattan/billing/index.ts": {
@@ -1996,7 +1996,7 @@
       "executable": false
     },
     "src/rattan/commands.ts": {
-      "sha256": "cf64c2ff2058bde047589d2b211ba0414cf3e882a4396ba90a64dd8aa3bca96e",
+      "sha256": "268c08a410ae35f6694366dded2c6461e3b146e1991edf1e163c67a7041b6274",
       "executable": false
     },
     "src/rattan/commission/calculation.ts": {
@@ -2196,7 +2196,7 @@
       "executable": false
     },
     "tests/agent.test.mjs": {
-      "sha256": "7eb849f17895334cdebdb11064d77171812d4719f12e6c9cc6c430baf0d529fb",
+      "sha256": "18c06c97a11e7c6d0e84c0592efef028937ef4eaf76c1384057edd9976d9304c",
       "executable": false
     },
     "tests/billing.test.mjs": {
@@ -2256,7 +2256,7 @@
       "executable": false
     },
     "tests/recipient.test.mjs": {
-      "sha256": "b4fcd79bb97a2d32713a13e3b70eaa37d83c702c5987b3cf90bf6d23228e0cd1",
+      "sha256": "503ba601c3b3b3c22589fec3835a356d2d822afb779c1f4d274c8a0ebe75408a",
       "executable": false
     },
     "tests/report.test.mjs": {

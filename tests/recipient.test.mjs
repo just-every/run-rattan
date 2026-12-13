@@ -38,5 +38,6 @@ test('A named recipient without membership accepts natively and their agent veri
   assert.equal(receipt.result.termsId,offer.termsId)
   assert.equal((await lookup(person.token)).structuredContent.result.acceptedAt,receipt.result.at)
   assert.equal((await tool('workspace.read',{},person.token)).isError,true)
+  assert.equal((await tool('workspace.revision',{},person.token)).isError,true)
   assert.equal((await tool('workspace.read')).structuredContent.result.partners.length,1)
 })

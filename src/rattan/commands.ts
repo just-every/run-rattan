@@ -21,6 +21,11 @@ export const commands:Commands={
   'payout.prepare':prepare,'payout.export':exportStatement,'payout.record_receipts':receipt,
   'claim.reconcile_shadow':shadow,
   'tracking.observe':observe,
+  // The storage envelope supplies the revision from the same snapshot.
+  'workspace.revision':(_book,input,ctx)=>{
+    if(ctx.role!=='owner'||Object.keys(input).length)throw Error('Owner revision check requires no filters')
+    return {}
+  },
   'workspace.read':book=>({
     programmes:book.terms.map(({id,programme,track})=>({id,programme,track})),
     partners:book.partners.map(({id,name})=>({id,name})),

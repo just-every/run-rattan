@@ -4,7 +4,7 @@ Start with the person authorising the work, the relevant programme, the source s
 
 ## Agent calls
 
-Use the installation’s signed MCP transport. Tools begin with `rattan.`. Read `rattan.workspace.read` after a reconnect. It returns the revision and the IDs used by other tools. The response to a successful tool call contains `revision` and `result`. Supply the operation fields as an object under `data`. For mutations include the latest `revision` and an `idempotency_key` at the same level as `data`. A repeated key must identify the same call. A concurrent close invalidates the previous revision.
+Use the installation’s signed MCP transport. Tools begin with `rattan.`. The owner’s agent can call `rattan.workspace.revision` with an empty object to check freshness without reading business data. Read `rattan.workspace.read` after a reconnect. It returns the revision and the IDs used by other tools. The response to a successful tool call contains `revision` and `result`. Supply the operation fields as an object under `data`. For mutations include the latest `revision` and an `idempotency_key` at the same level as `data`. A repeated key must identify the same call. A concurrent close invalidates the previous revision.
 
 Keep provider accounts and identity documents outside Rattan. Use IDs instead of names to match customers. Evidence references belong to the business and must remain retrievable. Never include API keys, sign-in links or payment credentials.
 

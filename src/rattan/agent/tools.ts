@@ -40,7 +40,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     }
     const title=name.replace(/[._]/g,' ')
     return {
-      name:'rattan.'+name,title,description:title+'. Supply the operation fields in data. See the Rattan operating guide for the record format.',
+      name:'rattan.'+name,title,description:name==='workspace.revision'?'Check whether the saved revision changed without reading partner records.':title+'. Supply the operation fields in data. See the Rattan operating guide for the record format.',
       scope:'rattan:'+area+':'+(readOnly?'read':'manage'),classes,clauses,readOnly,untrusted:true,
       inputSchema:{type:'object',properties:{data:{type:'object'},revision:{type:'integer',minimum:0}},required:readOnly?[]:['data','revision'],additionalProperties:false},
       outputSchema:{type:'object'},

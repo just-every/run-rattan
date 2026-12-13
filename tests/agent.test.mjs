@@ -64,6 +64,8 @@ test('A blocked correction has no effect and the existing held policy resumes on
   policy.rules.push({id:'protected-records',class:'sensitive',do:'blocked'})
   await adopt(policy)
   const args={data:example,revision:0,idempotency_key:'held-close'}
+  const freshness=async()=>done(await tool('workspace.revision'))
+  assert.deepEqual(await freshness(),{revision:0,result:{}})
   const changes=()=>sql.prepare('SELECT COUNT(*) AS n FROM rattan_revisions').get().n
   assert.equal(code(await tool('claim.reconcile_shadow',args)),'policy_blocked')
   assert.equal(changes(),0)
@@ -71,6 +73,7 @@ test('A blocked correction has no effect and the existing held policy resumes on
   await adopt(heldPolicy())
   const pending=await tool('claim.reconcile_shadow',args)
   assert.equal(code(pending),undefined)
+  assert.deepEqual(await freshness(),{revision:0,result:{}})
   const approvalId=pending._meta['com.runeditrun/approval'].id
   const path='/agents/api/approvals/'+encodeURIComponent(approvalId)
   const {approval}=await (await send(path,undefined,{cookie})).json()
@@ -78,6 +81,7 @@ test('A blocked correction has no effect and the existing held policy resumes on
   assert.equal((await send(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256},{cookie})).ok,true)
   const completed=done(await tool('claim.reconcile_shadow',args,{},undefined,pending.requestState))
   assert.equal(completed.revision,1)
+  assert.deepEqual(await freshness(),{revision:1,result:{}})
   assert.equal(changes(),1)
 })
 

@@ -1,7 +1,7 @@
 import type { ClassId, ClassAndFacts } from '../../modules/agent-door/index.ts'
 import type { Book, Data } from '../model.ts'
 
-const read = new Set(['workspace.read','programme.read','programme.preview','partner.read','portal.preview',
+const read = new Set(['workspace.revision','workspace.read','programme.read','programme.preview','partner.read','portal.preview',
   'portal.read_partner_view','claim.explain','source.inspect','commission.explain','commission.preview',
   'report.run','report.export'])
 const groups:Record<string,number[]>={
@@ -22,6 +22,7 @@ const additional:Record<string,ClassId[]>={
 export function describe(name:string) {
   const area=name.split('.')[0]
   const readOnly=read.has(name)
+  if(name==='workspace.revision')return {area,readOnly,classes:['standard'] as ClassId[],clauses:['PARTNER-AGENT-001']}
   const classes:ClassId[]=[...new Set<ClassId>(['sensitive',...additional[name]??[]])]
   if (!readOnly && classes.length===1) classes.push('standard')
   if(name==='claim.reconcile_shadow')return {area,readOnly,classes,clauses:['PARTNER-AGENT-001','PARTNER-005','PARTNER-006','PARTNER-008','PARTNER-009']}
