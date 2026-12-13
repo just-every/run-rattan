@@ -4,69 +4,24 @@
 Allow roughly 500 MB–1 GB of downloads and 1–3 GB of disk space for a first run, including Node, rer, the app and its dependencies. The app and your computer can need more; later runs reuse downloads.
 <!-- END COLD RUN BUDGET -->
 
-Start a published seed with one line (Node 22 or later; git is required; rer brings pnpm):
+From the Rattan checkout, use Node 22.20 and the pnpm version declared in `package.json`.
 
 ```sh
-npm view @runeditrun/rer time dist-tags --json | node -e 'const p=JSON.parse(require("fs").readFileSync(0)),t=p.time,l=t[p["dist-tags"].latest];console.log(Object.keys(t).filter(v=>/^\d+\.\d+\.\d+$/.test(v)&&t[v]<=l&&Date.now()-Date.parse(t[v])>=6e5).sort((a,b)=>t[a]<t[b]?-1:1).pop())'
-npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev <owner/repo>
+corepack enable
+pnpm install --frozen-lockfile
+pnpm exec rer dev
 ```
 
-`VERSION` is one rer version for the whole session: the newest npm has listed for at least
-10 minutes (for minutes after each publish, `@latest` can name a version npm cannot install yet).
-Print it once with the first line above and write that number into every command, as rer's own
-messages do.
+Open the terminal’s private `RER_OPEN` link for the local owner session. Stop the process with
+`pnpm exec rer dev --stop`. For the built Worker, run `pnpm exec rer build`, then
+`pnpm exec rer preview --detach`. Preview uses the same local state. Stop it with
+`pnpm exec rer preview --stop`.
 
-For example, use `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev just-every/run-inkwell`.
-It clones the seed into `./<repo>`, installs its dependencies, sets up a local
-owner and starts the app. The clone has every commit and release tag (file
-contents arrive as a checkout needs them), so `git checkout <tag>` adopts an
-older release. To set up without starting, use
-`npx -y --cache .rer-home/npm @runeditrun/rer@VERSION setup <owner/repo>`. To start the seed again later, run
-`cd <repo> && npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev`. Without Node 22 or later, use
-`curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev <owner/repo>`: it
-brings its own Node and installs `rer` in `~/.local/bin`, editing no shell
-profile (its last lines say how to put it on PATH; `"$HOME/.local/bin/rer" cli path`
-shows the line for your shell). A person who wants a bare `rer` can also run
-`npx -y @runeditrun/rer cli install`. The installer's Node stays private to `rer`:
-it puts no `node`, `npm` or `npx` on PATH. In the rest of this file `rer VERB`
-means `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION VERB` run from the checkout, or a bare `rer VERB`
-if you installed it. First-party commands fetch and verify
-the exact pnpm version declared in `package.json` when it is missing, using
-`$HOME/.rer/pnpm`; no global pnpm installation or sudo is needed. That pnpm stays
-off PATH, so where a project's docs say `pnpm run X -- ARGS`, run
-`rer run X -- ARGS`: the same script, with the pnpm and Node the project pins.
-`rer run` alone lists the scripts.
+Commands written as `rer VERB` below use `pnpm exec rer VERB` from this checkout. The lock
+selects the released rer version for this source. Use Rattan's [README](README.md) for the
+first statement and the [partner guide](docs/programme.md#prepare-the-first-invitation)
+for the first named offer.
 
-Downloaded JavaScript tools also run with rer's runtime. Open the
-folder containing the file and run `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION run --script ./tool.mjs`
-followed by its arguments. For the Oncall PagerDuty exporter, from Downloads:
-
-```sh
-npx -y --cache .rer-home/npm @runeditrun/rer@VERSION run --script ./oncall-export.mjs pagerduty
-```
-
-This uses the Node running `rer`. It
-needs no checkout or pnpm. The path is relative to the current
-folder, or to `--cwd DIR` when supplied before `--script`; all remaining
-arguments go directly to the file.
-
-First-party seeds pin the command implementation in either vendored mode or
-package mode. Vendored mode carries Base's exported CLI; package mode pins an
-exact `@runeditrun/rer` devDependency. In both modes the checkout's
-`OPERATIONS.json` argv and `package.json` aliases select the version that
-`rer VERB` runs.
-
-To bring existing data into a seed, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
-
-```text
-/app/import
-```
-
-Import a supported source export using the authorized session. Choose the preview if the company wants to review the plan before applying it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
 
 ## Launch with one command
 
@@ -175,7 +130,7 @@ ports in one browser each keep their own sign-in.
 A first `rer setup` without `--port` saves the first free port from 8787 and prints
 it in one line; it never saves a port another process listens on, on any
 address. To move a checkout whose saved port is held by another checkout (or
-by nothing), run `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev --port N` in it: only the saved port
+by nothing), run `pnpm exec rer dev --port N` in it: only the saved port
 changes, its owner and data are kept, no reset is needed, and the app starts
 there. A refusal for a busy port names the process or checkout that holds it
 and gives that exact command with a free port. A first start whose port another
@@ -222,7 +177,7 @@ Queue waits report immediately with a reason and numeric one-based position,
 then refresh about every 15 seconds while waiting. The running command reports
 its live queue position. Package mode has no queue status verb; vendored mode
 can inspect the live queue from the runnable project root with
-`node scripts/base-cli/modules/job-queue/cli.mjs status`.
+`pnpm exec rer queue status`.
 
 Supply the company's owner mailbox in the private setup answers or use `--owner-email`. Setup builds the app, applies local
 migrations, prepares the first owner, requests an ordinary sign-in message and
@@ -382,15 +337,12 @@ expected until the owner's first verified sign-in (or the first after the owner
 address changes), not a fault, and nothing is sent. A Worker with no mail proof or a sender the proof cannot verify fails the
 mail check, named by Worker and version, and nothing is sent.
 
-`rer deploy --dry-run` validates and builds locally, then reads the target
-secret bindings using `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. It uses
-the same required-secret resolver as deploy: every missing binding and its input
-name is reported with the same nonzero exit and error, including in `--json` mode.
-Secrets held by the target are inherited; optional absent secrets stay unbound.
-Missing credentials or a refused secret-list read fail the dry run. It performs
-no provider writes, uploads, secret changes or resource creation. The default environment is `production`; select another with
-`--environment NAME`. The dry run does not establish upload acceptance,
-hosted health or mail delivery.
+From this checkout, `MAIL_PROVIDER=none pnpm exec rer deploy --dry-run --json` builds
+locally and validates the deployment declaration, resource names and migration list. The result
+reports `providerChecked: false` and `deployed: false`. No provider credentials are required.
+The lower-level deploy kit has a separate credentialed dry-run command that reads the
+target's bindings. The application plan leaves hosted permissions, existing bindings,
+upload and health unverified. Select the environment with `--environment NAME`.
 
 `rer describe` reads the current checkout's actual verbs,
 flags, aliases, pins, effects and local state without installing or running

@@ -29,6 +29,9 @@ export function guide(brand:string){
     <h1>Agent tools</h1><p>Use the signed /mcp connection. The current sponsor, role, scopes and policy determine which of these tools you can use. Pause stops agent work.</p>
     <h2>Start a close</h2><p>Read rattan.workspace.read first. Put the operation fields in data. For writes, include revision and a unique idempotency_key alongside data. Reuse that key only for the same request.</p>
     <p>Use the review_claim, compare_migration and assemble_close prompts. Keep payment credentials and sign-in links out of arguments. Skip prohibited promotion.</p>
+    <h2>Prepare the first invitation</h2>
+    <p>Use a paired Business owner’s signed connection. Confirm the recipient’s active installation access, publish the agreed terms with rattan.programme.publish, then call rattan.partner.invite. Use the returned delivery URL for the named offer.</p>
+    <p>The recipient accepts the displayed version in their own session. Their agent reads the receipt with rattan.partner.record_acceptance. The offer cannot grant installation access.</p>
     ${groups}
     <h2>Resume safely</h2><p>After revision_conflict, read the current evidence again. For agents_paused or policy_blocked, stop. If a permitted action needs a specific person, supply the reason and prepared material. Verify the outcome before resuming. Never repeat an uncertain transfer.</p>
     </section>`,true)

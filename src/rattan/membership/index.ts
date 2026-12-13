@@ -49,12 +49,34 @@ function offerAccessChanged(book: Book, source: Invite | Application, partnerId:
       grant.email.trim().toLowerCase() === source.email && grant.role === source.role))
 }
 
+// Use the same eligibility for the recipient's offer screen and the native write.
+function eligibility(book: Book, source: Invite | Application) {
+  const applications = currentApplications(book)
+  if (source.kind === 'invite' && source.applicationId !== undefined) {
+    const application = applications.find(entry => entry.id === source.applicationId)
+    if (application?.outcome !== 'approved' || application.email !== source.email ||
+        application.termsId !== source.termsId || application.role !== source.role ||
+        application.partnerId !== source.partnerId) {
+      return { blocked: 'Application is no longer approved for this offer', id: source.partnerId }
+    }
+  }
+  const routed = { ...source }
+  const member = routeOffer(book, routed, applications)
+  const id = routed.partnerId
+  const grant = member && contact(member, source.email)
+  const blocked = member?.endedAt !== undefined ? 'Membership has ended'
+    : offerAccessChanged(book, source, id) ? 'The offered access was changed'
+    : grant && grant.role !== source.role ? 'Enrolment conflicts with the current role'
+    : member && member.termsId !== source.termsId && Date.parse(source.at) < Date.parse(member.acceptedAt)
+      ? 'Membership terms have changed since this offer' : null
+  return { blocked, id, member, grant }
+}
+
 function inviteStatus(book: Book, invite: Invite, now: string) {
   if (acceptanceFor(book, 'invite', invite.id)) return 'accepted'
   if (invitations(book).some(entry => entry.resendOf === invite.id)) return 'superseded'
   if (Date.parse(invite.expiresAt) <= Date.parse(now)) return 'expired'
-  const member = book.partners.find(partner => partner.id === invite.partnerId)
-  if (member?.endedAt !== undefined || offerAccessChanged(book, invite, invite.partnerId)) return 'revoked'
+  if (eligibility(book, invite).blocked) return 'revoked'
   return 'open'
 }
 
@@ -227,12 +249,11 @@ const readPartner: Command = (book, input, ctx) => {
     const accepted = acceptanceFor(book, source.kind, source.id)
     if (ctx.role !== 'owner') {
       if (source.email !== actor) throw new Error('Enrolment source is unavailable')
-      const offer = { ...source }
-      if (!accepted) routeOffer(book, offer, currentApplications(book))
-      checkRecipient(ctx, source, actor, accepted?.partnerId ?? offer.partnerId)
+      checkRecipient(ctx, source, actor, accepted?.partnerId ?? eligibility(book, source).id)
     }
     const version = terms(book, source.termsId)
-    const status = source.kind === 'invite' ? inviteStatus(book, source, now) : source.outcome
+    const status = source.kind === 'invite' ? inviteStatus(book, source, now) :
+      accepted ? 'accepted' : source.outcome === 'approved' && eligibility(book, source).blocked ? 'revoked' : source.outcome
     if (ctx.role === 'owner') {
       const history = source.kind === 'application'
         ? records(book).filter(entry => entry.kind === 'application' && entry.id === source.id)
@@ -279,24 +300,12 @@ const recordAcceptance: Command = (book, input, ctx) => {
   }
   if (source.kind === 'invite') {
     if (inviteStatus(book, source, at) !== 'open') throw new Error('Invitation is no longer open')
-    if (source.applicationId !== undefined && !currentApplications(book).some(entry =>
-      entry.id === source.applicationId && entry.outcome === 'approved')) {
-      throw new Error('Application is no longer approved')
-    }
   } else if (source.outcome !== 'approved') {
     throw new Error('Application is not approved')
   }
-  const routed = { ...source }
-  const existing = routeOffer(book, routed, currentApplications(book))
-  const id = routed.partnerId
+  const { id, member:existing, grant, blocked } = eligibility(book, source)
   checkRecipient(ctx, source, actor, id)
-  if (existing?.endedAt !== undefined) throw new Error('Membership has ended')
-  if (offerAccessChanged(book, source, id)) throw new Error('The offered access was changed')
-  const grant = existing && contact(existing, actor)
-  if (grant && grant.role !== source.role) throw new Error('Enrolment conflicts with the current role')
-  if (existing && existing.termsId !== source.termsId && Date.parse(source.at) < Date.parse(existing.acceptedAt)) {
-    throw new Error('Membership terms have changed since this offer')
-  }
+  if (blocked) throw new Error(blocked)
   const acceptance = { kind: 'acceptance' as const, source: source.kind, sourceId: source.id,
     partnerId: id, ownerEmail: ownerEmail(book, id) ?? source.ownerEmail, termsId: source.termsId, actor, at, evidence }
   const newGrant = { email: actor, role: source.role }

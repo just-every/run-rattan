@@ -8,11 +8,48 @@ Use the installation’s signed MCP transport. Tools begin with `rattan.`. The o
 
 Keep provider accounts and identity documents outside Rattan. Use IDs instead of names to match customers. Evidence references belong to the business and must remain retrievable. Never include API keys, sign-in links or payment credentials.
 
+## Prepare the first invitation
+
+Open **Agent tools** from the owner’s workspace. Use the installation's existing
+Business pairing and an active owner sponsor. Grant the signed client
+`rattan:workspace:read`, `rattan:programme:manage`, and `rattan:partner:manage`
+under the company's policy. The local owner link signs in to the browser. It
+does not supply an MCP credential. For a fresh unpaired checkout you can run
+`node --experimental-strip-types --test tests/recipient.test.mjs` to exercise
+this sequence with disposable Business authority and synthetic identities.
+
+1. Confirm the intended recipient is an active member of this installation
+   under the same verified email in its Business roster. Use the existing
+   company membership and sign-in process. A programme offer grants neither a
+   Business seat nor a sign-in identity.
+2. Read `rattan.workspace.revision` with `{}`. If the programme needs its first
+   terms, publish the agreed terms through `rattan.programme.publish`. The
+   [field example](../src/rattan/programme/index.ts) shows an affiliate bounty.
+   Keep the terms ID and the revision from the result. Use only agreed terms
+   and existing authority.
+3. Call `rattan.partner.invite`. Supply `data` with `id`, `partnerId`, `name`,
+   `email`, `role` (`sales` or `finance`), `termsId` and a future UTC
+   `expiresAt`. Set the top-level `revision` and a unique
+   `idempotency_key`. Use your own stable offer and partner IDs.
+4. The result's `delivery.url` opens the named offer. For a permitted delivery,
+   use the authorised channel and record the observed result by calling
+   `rattan.partner.invite` with the original `id`, `deliveryStatus` and
+   `evidence`. In an isolated trial open the URL in the recipient's own session
+   without delivering anything. Signed-out users sign in and return to the offer.
+5. Only the contracting party named in the offer can accept that exact version.
+   This is the reserved act, because the agent cannot provide another person's
+   assent. The agent can read the offer with `rattan.partner.read` and
+   `data.inviteId`. After assent, the recipient's agent can call
+   `rattan.partner.record_acceptance` with `data.inviteId` and `data.termsId`
+   under `rattan:partner:read`. This retrieves the native receipt. The owner can
+   read the offer with `rattan.partner.read` to see the accepted terms and receipt.
+   Recheck the scoped portal before continuing.
+
 ## Terms, membership and referrals
 
 1. Use `programme.preview` and `programme.publish` for dated terms. The two tracks can share a programme ID. Retain the exact accepted version for each partner. A fixed bounty with the full reversal rule reverses entirely on any reduction in eligible revenue. A prorated bounty follows the remaining share. Percentage fees round half up to USD cents on the remaining eligible basis. Distinguish a proposed change from an agreed amendment.
-2. Use `partner.set_membership` for historical membership with acceptance evidence. A prepared invitation requires delivery through an authorised channel. Only the partner can give new assent. The recipient’s agent can inspect an offer through `partner.read` using just `inviteId` or `applicationId`. Send the recipient to the installation’s `/partner/invitations` page with that query parameter. The contracting party must personally accept the displayed version. Afterward call `partner.record_acceptance` with that source ID and `termsId` to retrieve the verified receipt. The tool cannot create consent. Never infer contact permission from an account registration.
-3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. Preserve the actual submitter when recording an earlier event. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
+2. Use `partner.set_membership` for historical membership with acceptance evidence or to reconcile an authorised application with its verified identity evidence. A named applicant with an active installation session reads an approved application with `partner.read` and `data.applicationId`. The application URL uses `/partner/invitations?applicationId=…`. It follows the same native assent and receipt path as an invitation. Never infer contact permission from a registration.
+3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. A named sales contact can submit through its own signed `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. The owner can record prior evidence with the original submitter and owns milestone changes. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
 4. After qualification, deliver to the authorised CRM. Use `claim.link_crm` with the matching external and read-back references and distinct delivery and read-back evidence. A win is a milestone. A collected payment is separate.
 5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
 
@@ -20,7 +57,24 @@ Keep provider accounts and identity documents outside Rattan. Use IDs instead of
 
 Reconcile payments using the canonical collection reference. Inspect the underlying source before accepting a mapping. Review the account, offering, timing, evidence and applied precedence with `claim.explain` and `claim.resolve`. Run `commission.preview` before `commission.reconcile`. Inspect the basis and signed adjustments in the resulting statement. An unresolved claim belongs with the agent until evidence establishes credit.
 
-Prepare a batch from eligible unpaid entries. The finance system owns disbursement. Deliver only within current authority. Read actual item outcomes from the provider and use `payout.record_receipts` to record them. Preserve the external ID on retries. Reconcile any unknown outcome with that same provider before considering a replacement. Never treat a file, draft or request as payment. When a provider requires someone else to act, give that person the exact permitted step and reason, then independently read back the result and resume.
+Prepare a batch from eligible unpaid entries. The finance system owns disbursement. Deliver only within current authority. Read actual item outcomes from the provider and use `payout.record_receipts` to record them. Preserve the external ID on retries. A positive batch reserves the amount from preparation because it may already have been sent to finance. A late adjustment removes the amount available to submit while keeping the original reservation. Even after a refund, record the verified settlement against the original batch. Use the same evidence reference for updates to one unresolved attempt. Reconcile that attempt in finance before offering another batch. Record a verified failure with zero cents to close an unpaid remainder after finance establishes it will not settle. Partial receipts stay credited and the next batch applies the refund against what was actually settled. Never treat a file, draft or request as payment. When a provider requires someone else to act, give that person the exact permitted step and reason, then independently read back the result and resume.
+
+## Move an existing programme
+
+`/app/import` compares one historical sale. For an incumbent programme, use
+`rattan.migration.preview` with an authorised USD export and stable source
+references. Follow the [migration input examples](../src/rattan/migration/index.ts)
+for the source profile and rows. Supply independent period totals, partner
+balances and observed route evidence to `rattan.migration.reconcile`.
+Apply only a matching reconciliation with `rattan.migration.apply`. The
+result preserves historical facts as shadow and does not transfer funds.
+
+Before any authorised cutover, verify each URL and the actual system responsible
+for each payable balance. Pass that evidence to `rattan.migration.activate`.
+If the company authorises a rollback, restore its former routing through the
+permitted system, verify the served targets, and record the evidence with
+`rattan.migration.rollback`. These tools record the verified state and do not
+change hosted routing on their own.
 
 ## Restore
 

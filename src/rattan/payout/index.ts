@@ -168,12 +168,13 @@ function prepare(book: Book, input: Data, ctx: Context) {
   const amount = sum(rows.map(row => row.payableCents))
   const retire: Snapshot[] = []
   if (amount > 0) {
-    for (const [index, item] of history.entries()) {
+    for (const item of history) {
       const state = progress(item)
       if (item.snapshot.supersededBy || state.outstandingCents === 0) continue
       if (state.pending) throw new Error(`Payout ${item.batch.id} has an unresolved transfer`)
-      const stale = hasPayableChanges(changes(item.snapshot.rows, plan(book, item.batch, history.slice(0, index))))
-      if (state.last?.status !== 'failed' && !stale) throw new Error(`Payout ${item.batch.id} already reserves this balance`)
+      // A prepared positive batch already carries a payable reference. The
+      // finance system may have used it before any receipt reached Rattan.
+      if (state.last?.status !== 'failed') throw new Error(`Payout ${item.batch.id} already reserves this balance`)
       retire.push(item.snapshot)
     }
   }
@@ -260,9 +261,13 @@ function recordReceipt(book: Book, input: Data, ctx: Context) {
       throw new Error('Receipt amount conflicts with the pending transfer')
     }
   } else {
+    // A completed partial transfer can be followed by verified closure of
+    // the unpaid remainder on that same reference. It cannot settle twice.
+    const closingRemainder = status === 'failed' && amount === 0 && last?.status === 'settled' &&
+      last.evidence === evidence
+    if (attempts.length > 0 && !closingRemainder) throw new Error('Transfer evidence already has a terminal receipt')
     if (amount > outstandingCents) throw new Error('Receipt exceeds outstanding payout cents')
-    if (attempts.length > 0) throw new Error('Transfer evidence already has a terminal receipt')
-    if (hasPayableChanges(changes(item.snapshot.rows, plan(book, batch, earlier)))) {
+    if (status === 'submitted' && hasPayableChanges(changes(item.snapshot.rows, plan(book, batch, earlier)))) {
       throw new Error('Payout is stale. Export it to inspect the changed lines.')
     }
   }

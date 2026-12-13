@@ -1,8 +1,8 @@
 import type { ClassId, ClassAndFacts } from '../../modules/agent-door/index.ts'
-import type { Book, Data } from '../model.ts'
+import type { Book, Context, Data } from '../model.ts'
 
 const read = new Set(['workspace.revision','workspace.read','programme.read','programme.preview','partner.read','portal.preview',
-  'portal.read_partner_view','claim.explain','source.inspect','commission.explain','commission.preview',
+  'portal.read_partner_view','partner.record_acceptance','claim.explain','source.inspect','commission.explain','commission.preview',
   'report.run','report.export'])
 const groups:Record<string,number[]>={
   workspace:[11],programme:[1],partner:[2],portal:[3,11],tracking:[4],claim:[5,6],
@@ -10,7 +10,7 @@ const groups:Record<string,number[]>={
 }
 const additional:Record<string,ClassId[]>={
   'programme.publish':['money','commitment','live'], 'partner.invite':['external','access'],
-  'partner.set_membership':['access','commitment'], 'partner.record_acceptance':['commitment'],
+  'partner.set_membership':['access','commitment'],
   'portal.publish_material':['external','live'], 'tracking.inspect':['money','live'],'tracking.observe':['live'],'tracking.issue':['live'], 'tracking.map_code':['live'],
   'claim.record':['live','commitment'], 'claim.link_crm':['external','live'], 'claim.resolve':['money','live'],
   'claim.record_dispute':['live'], 'source.configure':['security','live'],
@@ -29,23 +29,31 @@ export function describe(name:string) {
   return {area,readOnly,classes,clauses:['PARTNER-AGENT-001',...groups[area].map(n=>'PARTNER-'+String(n).padStart(3,'0'))]}
 }
 
-export function facts(classes:ClassId[],data:Data,book:Book):ClassAndFacts[] {
-  const batch=book.batches.find(b=>b.id===data.batchId)
-  const totals=[...book.lines,...book.facts].filter(l=>!data.mode||l.mode===data.mode)
-  const amount=Number(batch?.cents??0)
-  const exposure=Array.isArray(data.facts)?[...totals,...data.facts]:totals
-  const exposureCents=exposure.reduce((sum:number,f)=>sum+Math.abs(Number(f?.cents??0)),0)
-  const cents=Math.max(Math.abs(amount),Math.abs(Number(data.cents??0)),Math.abs(Number(data.bounty??0)),exposureCents)
+export function facts(classes:ClassId[],data:Data,book:Book,context:Context):ClassAndFacts[] {
+  // Decision metadata is returned even on held and refused calls. A partner's
+  // read or referral cannot disclose company balances or the size of the roster.
+  const owner=context.role==='owner'
+  const measure=owner?ownerExposure(data,book):0
+  const records=owner?Math.max(1,book.partners.length):1
   return classes.map(risk=>{
     switch(risk){
-      case 'money':case 'commitment':return {class:risk,facts:{measure:cents,currency:'USD',counterparty:'known'}}
+      case 'money':case 'commitment':return {class:risk,facts:{measure,currency:'USD',counterparty:'known'}}
       case 'external':return {class:risk,facts:{measure:1,counterparty:'public'}}
       case 'gated':return {class:risk,facts:{measure:1,provider:'partner',step:'reserved contribution'}}
       case 'access':return {class:risk,facts:{measure:1,direction:'widens'}}
       case 'live':return {class:risk,facts:{measure:1,service:'partner programme'}}
       case 'security':return {class:risk,facts:{measure:1,setting:'billing source'}}
-      case 'sensitive':return {class:risk,facts:{measure:Math.max(1,book.partners.length),kind:'partner records'}}
+      case 'sensitive':return {class:risk,facts:{measure:records,kind:'partner records'}}
       default:return {class:risk,facts:{measure:1}}
     }
   })
+}
+
+function ownerExposure(data:Data,book:Book) {
+  const batch=book.batches.find(b=>b.id===data.batchId)
+  const totals=[...book.lines,...book.facts].filter(l=>!data.mode||l.mode===data.mode)
+  const amount=Number(batch?.cents??0)
+  const exposure=Array.isArray(data.facts)?[...totals,...data.facts]:totals
+  const exposureCents=exposure.reduce((sum:number,f)=>sum+Math.abs(Number(f?.cents??0)),0)
+  return Math.max(Math.abs(amount),Math.abs(Number(data.cents??0)),Math.abs(Number(data.bounty??0)),exposureCents)
 }

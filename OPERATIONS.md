@@ -2,44 +2,23 @@
 
 Use the signed-in [shadow close](/app/import) for a historical referral comparison. The [programme guide](docs/programme.md) covers staged evidence and source reconciliation. Keep company archives private.
 
-Start a fresh copy with one line: `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev just-every/run-rattan`
-(set up only: `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION setup just-every/run-rattan`; without
-Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-rattan`).
-It clones, installs, sets up a local owner and starts the app; to start it again
-later, run `cd run-rattan && npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev`. Run all other
-first-party operations from the composed, runnable edition checkout the same way
-(`rer VERB` below is `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION VERB`; a person may install a bare
-`rer` with `npx -y @runeditrun/rer cli install`). `VERSION` is one rer version for the whole session: the newest npm has listed for at least 10 minutes, which the first command in `RUN-LOCALLY.md` prints (`@latest` can name a version npm cannot install yet for minutes after each publish). The detailed flags and
-effects are in `RUN-LOCALLY.md` and `SEED-COMMAND-CONTRACT.md`.
-
-To install for a real owner instead, run the verbs yourself inside the checkout:
+Follow [Run it locally](RUN-LOCALLY.md) in the Rattan checkout. The repository
+lockfile pins rer. Use `pnpm exec rer` for the commands in this guide.
 
 ```sh
-rer install
-rer setup --owner-email you@example.com
-rer dev
+pnpm install --frozen-lockfile
+pnpm exec rer check --profile first-party
+MAIL_PROVIDER=none pnpm exec rer deploy --dry-run --json
 ```
 
-Supply the designated mailbox from company records through a private answers file or `--owner-email`. Open the printed `RER_OPEN` link to sign in as the owner. Development
-and demo mail is silently suppressed. Stop `dev` with
-`rer dev --stop` or Ctrl-C, and stop `preview` with
-`rer preview --stop` before build or verification.
+The plan builds the real Worker locally and lists the deployment resources and
+migrations. Expect `providerChecked: false` and `deployed: false`. This step
+requires no provider credentials. Hosting and remote sign-in require a separate
+authorised deployment and verification.
 
-In dev and demo, invite a person and choose **Sign in as <name>** in operator
-access or at `/signin`. The same one-click entry opens `/app` with their assigned
-role. Each local browser profile first opens `RER_OPEN` for the checkout key
-cookie. Mail is silently suppressed; there is no email-reading step.
-
-```sh
-rer build
-rer reset --yes
-rer deploy
-rer describe
-```
-
-Before a deploy, run the tests of the files you touched and `rer build`; add
-`rer deploy --dry-run` to validate the real target. `rer verify` is the whole
-suite and runs in CI, so do not run it locally before a deploy.
+Use the [first invitation steps](docs/programme.md#prepare-the-first-invitation)
+with the active Business roster and signed connection of the installation. The
+isolated test in the guide exercises that path with synthetic identities.
 
 To back up and restore this installation, use:
 
@@ -48,10 +27,9 @@ rer export --output exports/installation.rer
 rer import --input exports/installation.rer --yes
 ```
 
-These commands save and restore a supported installation archive. They do not
-use the reviewed import door or provide its plan, reconciliation and Undo.
-Archive restore requires an empty destination. Use
-the signed-in import door when bringing records in.
+These commands save and restore a supported installation archive. Archive restore requires an empty destination. For an incumbent programme,
+use the [migration tools](docs/programme.md#move-an-existing-programme).
+The signed-in shadow close compares one sale and refund.
 
 Use `rer describe` to inspect the checkout's actual
 capabilities. `rer check --profile first-party` validates the
@@ -66,10 +44,9 @@ sign-in uses the checkout’s private key; keep `RER_OPEN` private. Private
 settings are kept in `.dev.vars` with mode 0600 and are not copied into build output.
 
 Local export creates a private archive with an integrity receipt and explicit
-exclusions. The foundation has no product-domain tables or background jobs; an
-edition's archive contains the supported domain tables and resources that its
-adapter declares. Owner/auth, outbox, bookkeeping, private settings and
-transient runtime state are excluded. Archive restore validates and restores atomically
+exclusions. Rattan archives its programme revision ledger, alongside the durable authority
+records declared by its adapter. Local sessions, private settings and transient
+runtime state stay out of the archive. Archive restore validates and restores atomically
 into an empty destination; confirmed reset preserves export archives. Run setup
 after restore to establish a fresh owner. Each first-party seed verifies local
 export/import/export equivalence across its supported resources. Remote transfer
@@ -81,9 +58,7 @@ a forward migration and verified transition/recovery.
 
 ## Deployment
 
-`rer deploy --dry-run` validates the real owner-account
-deployment declaration and builds locally without provider requests. Real
-deployment requires privately supplied `CLOUDFLARE_ACCOUNT_ID` and
+The application dry run produces the offline plan above. Real deployment requires privately supplied `CLOUDFLARE_ACCOUNT_ID` and
 `CLOUDFLARE_API_TOKEN` and the declared owner/session/setup secrets.
 Choose outbound mail explicitly in an owned mode-0600 `--env-file`:
 `MAIL_PROVIDER=none` needs neither `MAIL_FROM` nor `MAIL_API_KEY`. The deploy
@@ -94,9 +69,8 @@ mail, set `MAIL_PROVIDER=resend` (or `sendgrid` or `cloudflare`), a real verifie
 `MAIL_FROM`, and `MAIL_API_KEY`. Cloudflare additionally needs a declared
 `MAIL_ACCOUNT_ID` binding. Missing enabled-provider inputs still refuse. Do not
 combine `none` with sending credentials. A missing provider never means off.
-Follow the owner-account deploy-kit
-instructions under `scripts/base-cli/modules/deploy-kit`; account scope,
-resource ownership, migrations, receipt and health checks are defined there.
+See the [deploy kit reference for the pinned release](https://github.com/runeditrun/base/blob/rer-v0.2.248/modules/deploy-kit/README.md#rer-deploy-inputs-the-hosted-owner-secret-changes-and-removal)
+for account scope, resource ownership, migration, receipt and health checks.
 Local validation does not prove hosted acceptance, provider delivery or remote
 health.
 
@@ -113,4 +87,11 @@ given, over the defaults the checkout ships, whether or not `deploy.json` lists
 them. A Worker already deployed keeps the mail settings it holds: change them
 with `rer deploy --env-file FILE --set-secret` and the names that change.
 
-— Codex, 2026-11-15T03:31:15Z
+## Programme size
+
+Each ledger revision retains the full programme as one D1 row. The row limit
+is 2,000,000 bytes. A synthetic close with 200 sale-and-refund pairs used
+1,003,319 bytes in the latest row. That mix reaches the ceiling near 398 pairs,
+with less room when source records or references are larger. Retained snapshots
+also accumulate across revisions. Use small trials and verify a storage migration
+and restore before onboarding a high-volume programme. [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)

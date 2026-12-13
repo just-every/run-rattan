@@ -45,7 +45,7 @@ export const prepare:Command=(book,input,ctx)=>{
 
 export const receipt:Command=(book,input,ctx)=>{
   const batch=book.batches.find(b=>b.id===input.batchId)
-  if(batch&&!book.receipts.some(r=>r.batchId===batch.id&&r.evidence===input.evidence))
+  if(input.status==='submitted'&&batch&&!book.receipts.some(r=>r.batchId===batch.id&&r.evidence===input.evidence))
     available(book,batch.partnerId,batch.mode)
   return statement(book,payout['payout.record_receipts'](book,input,ctx) as Data)
 }

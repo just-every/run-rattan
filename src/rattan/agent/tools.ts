@@ -7,6 +7,10 @@ import { scope } from '../access.ts'
 import type { Data, Commands } from '../model.ts'
 import { describe, facts } from './catalogue.ts'
 
+const partnerTools=new Set(['portal.read_partner_view','claim.record_dispute','claim.explain',
+  'commission.explain','partner.read','report.run','report.export'])
+const salesIntake=new Set(['claim.draft','claim.record'])
+
 export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:Fetcher):ToolDefinition[] {
   const sync=feed(source)
   const commands:Commands={...product,'handoff.sync':sync,'partner.record_acceptance':reconcileAcceptance}
@@ -32,7 +36,9 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         }
         const context=scope(book,person.email,person.role==='owner',data.partnerId,ctx.origin,now)
         if(context.role!=='owner'){
-          if(!['portal.read_partner_view','claim.record_dispute','claim.explain','commission.explain','partner.read','report.run','report.export'].includes(name))throw Error()
+          if(salesIntake.has(name)){
+            if(context.role!=='sales'||Object.hasOwn(data,'claimId'))throw Error()
+          }else if(!partnerTools.has(name))throw Error()
           if(['claim.record_dispute','claim.explain','commission.explain'].includes(name))delete data.partnerId
         }
         return {context,data,book,revision}
@@ -45,9 +51,9 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       inputSchema:{type:'object',properties:{data:{type:'object'},revision:{type:'integer',minimum:0}},required:readOnly?[]:['data','revision'],additionalProperties:false},
       outputSchema:{type:'object'},
       async classify(args,ctx,completed){
-        const {book,data}=await guard(args,ctx)
-        if(completed)return structuredClone([...completed])
-        return facts(classes,data,book)
+        const {book,data,context}=await guard(args,ctx)
+        if(completed&&context.role==='owner')return structuredClone([...completed])
+        return facts(classes,data,book,context)
       },
       async authority(args,ctx) {
         if(!classes.includes('access'))return null

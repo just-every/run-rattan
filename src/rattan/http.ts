@@ -5,7 +5,7 @@ import { type Bindings, operatorAuth } from '../auth.server.ts'
 import { createBusinessSettings } from '../modules/business-settings/index.ts'
 import branding from '../branding.json' with { type: 'json' }
 import { agentResponse } from './agent/index.ts'
-import { scope } from './access.ts'
+import { scope, activeMemberships } from './access.ts'
 import { current, execute, Conflict } from './store.ts'
 import { commands } from './commands.ts'
 import { shadow } from './shadow.ts'
@@ -35,7 +35,7 @@ export async function rattan(request:Request,env:Bindings) {
     try{return redirect(resolve(book,decodeURIComponent(path.slice(3)),now))}catch{return deny(404)}
   }
   const session=await operatorAuth(env).getSession(request)
-  if(!session)return redirect('/signin')
+  if(!session)return redirect('/signin?'+new URLSearchParams({returnTo:path+url.search}))
   if(session.operator.status!=='active')return deny(403)
   const {email,role}=session.operator
   const owner=role==='owner'
@@ -54,7 +54,7 @@ export async function rattan(request:Request,env:Bindings) {
     }
     if(path==='/app/import')return owner?frame(brand,form(revision),true):deny(403)
     if(path!=='/app')return deny(404)
-    const partner=url.searchParams.get('partner')??book.partners.find(p=>p.contacts.some(c=>c.email.toLowerCase()===email.toLowerCase()))?.id
+    const partner=url.searchParams.get('partner')??activeMemberships(book,email,now)[0]?.id
     try{return frame(brand,home(book,scope(book,email,owner,partner,url.origin,now),url,revision),owner)}
     catch{return deny(403)}
   }
@@ -66,9 +66,9 @@ export async function rattan(request:Request,env:Bindings) {
   if(Number(version)!==revision)return frame(brand,'<p>The statement changed. Reopen it before continuing.</p>',owner,409)
   try{
     if(invitation){
-      await execute(env.DB,commands,'partner.record_acceptance',{...offerId,termsId:input.termsId,
+      const {result}=await execute(env.DB,commands,'partner.record_acceptance',{...offerId,termsId:input.termsId,
         evidence:'native-session:'+session.operator.id+':'+now},recipient,true,revision)
-      return redirect('/app')
+      return redirect('/app?'+new URLSearchParams({partner:(result as {partnerId:string}).partnerId}))
     }
     const ctx=scope(book,email,owner,input.partnerId,url.origin,now)
     if(path==='/app/import'&&owner){

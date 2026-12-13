@@ -11,7 +11,7 @@ export function home(book:Book,ctx:Context,url:URL,revision:number) {
     <h1>Show every partner how they earned it.</h1>
     <p>Follow a sale from the first introduction to the last adjustment.</p></div>
     <div class="panel"><h2>Your first statement</h2><p>Bring an introduction, competing checkout code, collection and refund. Compare credit without moving money.</p><br>
-    <a class="button" href="/app/import">Start a shadow close</a></div></section>`
+    <a class="button" href="/app/import">Start a shadow close</a><p><a href="/docs/agents">Agent tools and partner invitations</a></p></div></section>`
   const selected=url.searchParams.get('partner')??partners[0].id
   const partner=partners.find(p=>p.id===selected)
   if(!partner)throw Error('Unknown membership')
