@@ -25,9 +25,8 @@
  */
 import type { Batch, Book, Commands, Context, Data, Receipt } from '../model.ts'
 import type { History, Row, Scope, Snapshot } from './ledger.ts'
-import { allocations, cents, changes, hasPayableChanges, plan, progress, sum, utc } from './ledger.ts'
+import { allocations, cents, changes, hasPayableChanges, plan, progress, snapshotsKey, sum, utc } from './ledger.ts'
 
-const BATCHES = 'payout.batches'
 const RECEIPTS = 'payout.receipts'
 type ReceiptRecord = { receiptId: string; recordedAt: string; recordedBy: string; feeCents: number | null }
 
@@ -53,7 +52,7 @@ function owner(ctx: Context) {
 }
 
 function historyFor(book: Book, scope: Pick<Scope, 'partnerId' | 'mode'>): History[] {
-  const snapshots = new Map((book.extra[BATCHES] as (Snapshot & Data)[] | undefined ?? [])
+  const snapshots = new Map((book.extra[snapshotsKey] as (Snapshot & Data)[] | undefined ?? [])
     .map(snapshot => [snapshot.batchId, snapshot]))
   const recorded = new Set((book.extra[RECEIPTS] as ReceiptRecord[] | undefined ?? [])
     .map(record => record.receiptId))
@@ -183,7 +182,7 @@ function prepare(book: Book, input: Data, ctx: Context) {
   const snapshot = { batchId: id, preparedAt: now, preparedBy: ctx.actor, rows, supersededBy: null }
   const result = statement(book, { batch, snapshot, receipts: [] }, history, now, true)
   for (const old of retire) old.supersededBy = id
-  const snapshots = book.extra[BATCHES] ??= []
+  const snapshots = book.extra[snapshotsKey] ??= []
   book.batches.push(batch)
   snapshots.push(snapshot)
   return result
@@ -244,7 +243,10 @@ function recordReceipt(book: Book, input: Data, ctx: Context) {
   if (item.snapshot.supersededBy || outstandingCents <= 0 || last?.status === 'failed') {
     throw new Error('Payout is closed to additional receipts')
   }
-  if (last && occurredAt < last.occurredAt) throw new Error('Receipt predates the last recorded transfer event')
+  const earlierDistinctSettlement = status === 'settled' && attempts.length === 0
+  if (last && occurredAt < last.occurredAt && !earlierDistinctSettlement) {
+    throw new Error('Receipt predates the last recorded transfer event')
+  }
   if (pending) {
     if (last?.evidence !== evidence) throw new Error('Reconcile the pending transfer before recording a replacement')
     if (attempts.some(row => row.status === status && row.cents === amount && row.occurredAt === occurredAt)) {

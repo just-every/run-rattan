@@ -3,7 +3,7 @@ import { partnerView } from '../portal/index.ts'
 import { esc, money, row } from './frame.ts'
 import type { Book, Context } from '../model.ts'
 
-export function memberHome(book:Book,ctx:Context,revision:number){
+export function memberHome(book:Book,ctx:Context,revision:string){
   if(ctx.role==='owner'||!ctx.partnerId)throw Error('Choose a membership')
   const view=partnerView(book,ctx.partnerId,ctx.role,ctx.now)
   const memberships=activeMemberships(book,ctx.actor,ctx.now)

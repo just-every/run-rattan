@@ -3,9 +3,9 @@ import type { Book, Context, Fact } from '../model.ts'
 import { statement } from './statement.ts'
 import { esc } from './frame.ts'
 
-export function home(book:Book,ctx:Context,url:URL,revision:number) {
+export function home(book:Book,ctx:Context,url:URL,revision:number|string) {
   const owner=ctx.role==='owner'
-  if(!owner)return memberHome(book,ctx,revision)
+  if(!owner)return memberHome(book,ctx,String(revision))
   const partners=book.partners
   if(!partners.length)return `<section class="hero"><div><div class="eyebrow">Partner programmes</div>
     <h1>Show every partner how they earned it.</h1>
@@ -22,7 +22,7 @@ export function home(book:Book,ctx:Context,url:URL,revision:number) {
     <select aria-label="Mode" name="mode">${options(['shadow','test','live'],mode)}</select><button>View</button></nav>
     ${owner?'<a href="/app/import">Reconcile another sale</a>':''}</form>`
   const claims=book.claims.filter(c=>c.partnerId===partner.id)
-  return choose+statement(book,partner,mode,ctx,revision)+
+  return choose+statement(book,partner,mode,ctx,Number(revision))+
     `<div class="bar"><h2>Referral history</h2></div>${claims.map(c=>`<details><summary>${esc(c.kind)} · ${esc(c.offering)} · ${esc(c.occurredAt.slice(0,10))}</summary>
     <div class="detail"><p>Claim ${esc(c.evidence)} · ${book.decisions.some(d=>d.claimId===c.id)?'Credited':'No recorded credit'}</p>
     </div></details>`).join('')}`

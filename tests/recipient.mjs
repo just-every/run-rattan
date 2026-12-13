@@ -33,3 +33,10 @@ export async function prepareOffer(state, terms = {}) {
   const draft=await tool('partner.invite',{data:offer,revision:publish.structuredContent.revision,idempotency_key:'offer'})
   return {revision:draft.structuredContent.revision,url:draft.structuredContent.result.delivery.url,offer,programme}
 }
+
+export async function offerFormRevision({request},cookie,address) {
+  const html=await (await request(new Request(new URL(address,origin),{headers:{cookie}}))).text()
+  const revision=html.match(/name="revision" value="([^"]+)"/)?.[1]
+  if(!revision)throw Error('The offer does not have an acceptance form')
+  return revision
+}

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {installation} from './installation.mjs'
-import {member,prepareOffer} from './recipient.mjs'
+import {member,prepareOffer,offerFormRevision} from './recipient.mjs'
 import {autonomousPolicy} from './agent-signing.mjs'
 import {origin,post} from './close.mjs'
 
@@ -13,17 +13,18 @@ test('A named recipient without membership accepts natively and their agent veri
   const {revision,url,offer}=await prepareOffer(state)
   const path=new URL(url).pathname+new URL(url).search
   const read=async (cookie,address=url)=>request(new Request(address,{headers:{cookie}}))
-  const respond=(cookie,termsId)=>request(post(path,cookie,{termsId,revision}))
+  const version=await offerFormRevision(state,person.cookie,url)
+  const respond=(cookie,termsId,formRevision=version)=>request(post(path,cookie,{termsId,revision:formRevision}))
   const lookup=token=>tool('partner.read',{data:{inviteId:offer.id}},token)
-  const confirm=(key,extra={})=>tool('partner.record_acceptance',{revision:key==='premature'?revision:revision+1,
-    data:{inviteId:offer.id,termsId:offer.termsId,...extra},idempotency_key:key},person.token)
+  const confirm=(extra={})=>tool('partner.record_acceptance',{
+    data:{inviteId:offer.id,termsId:offer.termsId,...extra}},person.token)
   assert.equal((await read(person.cookie,origin+'/app')).status,403)
   assert.equal((await read(other.cookie)).status,404)
   assert.equal((await respond(other.cookie,offer.termsId)).status,400)
   assert.equal((await respond(person.cookie,'stale-terms')).status,400)
   assert.equal((await lookup(other.token)).isError,true)
   assert.equal((await lookup(person.token)).structuredContent.result.status,'open')
-  assert.equal((await confirm('premature',{evidence:'invented'})).isError,true)
+  assert.equal((await confirm({evidence:'invented'})).isError,true)
   assert.equal((await tool('workspace.read')).structuredContent.result.partners.length,0)
   assert.equal((await read(person.cookie)).status,200)
   const accepted=await respond(person.cookie,offer.termsId)
@@ -31,9 +32,11 @@ test('A named recipient without membership accepts natively and their agent veri
   const home=await read(person.cookie,new URL(accepted.headers.get('location'),origin))
   assert.equal(home.status,200)
   assert.ok((await home.text()).includes(offer.name))
-  assert.equal((await confirm('wrong',{evidence:'invented'})).isError,true)
-  const receipt=(await confirm('verified')).structuredContent
-  assert.equal(receipt.revision,revision+1)
+  assert.equal((await confirm({evidence:'invented'})).isError,true)
+  const receipt=(await confirm()).structuredContent
+  assert.notEqual(receipt.revision,version)
+  assert.equal((await tool('workspace.revision')).structuredContent.revision,revision+1)
+  assert.equal((await respond(person.cookie,offer.termsId)).status,409)
   assert.equal(receipt.result.actor,person.token.email)
   assert.equal(receipt.result.termsId,offer.termsId)
   assert.equal((await lookup(person.token)).structuredContent.result.acceptedAt,receipt.result.at)
@@ -71,9 +74,9 @@ test('other memberships and revenue cannot change a recipient’s decision metad
   const blocked=await readOffer()
   assert.equal(blocked._meta?.['com.runeditrun/error']?.code,'policy_blocked')
   assert.deepEqual(measures(blocked),expected)
-  const current=shadow.structuredContent.revision
   await adopt(autonomousPolicy())
   const path=new URL(url)
+  const current=await offerFormRevision(state,person.cookie,url)
   assert.equal((await request(post(path.pathname+path.search,person.cookie,{termsId:offer.termsId,revision:current}))).status,303)
 
   const noNewCommitments=autonomousPolicy()
@@ -120,7 +123,9 @@ test('offer sign-in returns to the invitation, revoked offers hide assent, and a
   assert.doesNotMatch(await blocked.text(),/<form method="post"/)
   const approved={...application,applicationId:'reapply'}
   await write('partner.set_membership',approved)
-  const accepted=await request(post('/partner/invitations?applicationId=reapply',person.cookie,{termsId:approved.termsId,revision}))
+  const reapply='/partner/invitations?applicationId=reapply'
+  const version=await offerFormRevision(state,person.cookie,reapply)
+  const accepted=await request(post(reapply,person.cookie,{termsId:approved.termsId,revision:version}))
   assert.equal(accepted.headers.get('location'),'/app?partner=affiliate')
   const portal=await (await read(accepted.headers.get('location'),person.cookie)).text()
   assert.match(portal,/<h1>Stella Affiliate<\/h1>/)

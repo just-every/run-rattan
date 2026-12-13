@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { installation } from './installation.mjs'
-import { member, prepareOffer } from './recipient.mjs'
+import { member, prepareOffer, offerFormRevision } from './recipient.mjs'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { origin, post } from './close.mjs'
 
@@ -14,25 +14,35 @@ test('the signed door keeps a stale payable batch reserved and credits late evid
   const {offer, url, revision: offerRevision} = await prepareOffer(state, {holdDays:0, minimum:0})
   const path = new URL(url)
   assert.equal((await state.request(post(path.pathname+path.search, person.cookie, {
-    termsId:offer.termsId, revision:offerRevision,
+    termsId:offer.termsId, revision:await offerFormRevision(state,person.cookie,url),
   }))).status, 303)
 
   let revision = offerRevision+1
   let current = state
-  async function call(name,data,idempotency_key=crypto.randomUUID(),token) {
-    const reply = await current.tool(name, {data,revision,idempotency_key}, token)
+  async function call(name,data,idempotency_key=crypto.randomUUID()) {
+    const reply = await current.tool(name, {data,revision,idempotency_key})
     if (reply.structuredContent) revision = reply.structuredContent.revision
     return reply
   }
-  async function done(name,data,id,token) {
-    const reply = await call(name,data,id,token)
+  async function done(name,data,id) {
+    const reply = await call(name,data,id)
     assert.ok(reply.structuredContent, JSON.stringify(reply))
     return reply.structuredContent.result
   }
-  await done('claim.record', {
+  const memberBook=()=>state.tool('partner.read',{data:{partnerId:offer.partnerId}},person.token)
+  const scopeRevision=(await memberBook()).structuredContent.revision
+  const intro={
     id:'known-introduction',partnerId:offer.partnerId,customer:'account-1',offering:'Annual',
     kind:'introduction',occurredAt:new Date().toISOString(),actor:person.token.email,evidence:'CRM record 1',
-  }, undefined, person.token)
+  }
+  const submission={data:intro,revision:scopeRevision,idempotency_key:'intro'}
+  const submit=(args)=>state.tool('claim.record',args,person.token)
+  const accepted=await submit(submission)
+  assert.ok(accepted.structuredContent)
+  assert.notEqual(accepted.structuredContent.revision,scopeRevision)
+  assert.deepEqual((await submit(submission)).structuredContent,accepted.structuredContent)
+  assert.equal(errorCode(await submit({...submission,data:{...intro,id:'racing-claim'},idempotency_key:'stale'})),'revision_conflict')
+  revision++
   const sale = {id:'collection',saleId:'collection',mode:'live',customer:'account-1',offering:'Annual',
     kind:'sale',cents:10000,occurredAt:new Date().toISOString(),evidence:'Finance collection 1'}
   await done('source.reconcile',{facts:[sale]})

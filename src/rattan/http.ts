@@ -1,3 +1,4 @@
+import { membershipRevision, offerRevision } from './revision.ts'
 import { guide } from './view/guide.ts'
 import { stripe } from './billing/route.ts'
 import { invite } from './view/invite.ts'
@@ -49,13 +50,17 @@ export async function rattan(request:Request,env:Bindings) {
     if(invitation){
       try{
         const offer=await commands['partner.read'](book,offerId,recipient)
-        return frame(brand,invite(offer as Parameters<typeof invite>[0],revision),false)
+        return frame(brand,invite(offer as Parameters<typeof invite>[0],await offerRevision(book,offerId,recipient)),false)
       }catch{return deny(404)}
     }
     if(path==='/app/import')return owner?frame(brand,form(revision),true):deny(403)
     if(path!=='/app')return deny(404)
     const partner=url.searchParams.get('partner')??activeMemberships(book,email,now)[0]?.id
-    try{return frame(brand,home(book,scope(book,email,owner,partner,url.origin,now),url,revision),owner)}
+    try{
+      const ctx=scope(book,email,owner,partner,url.origin,now)
+      const visible=owner?revision:await membershipRevision(book,ctx)
+      return frame(brand,home(book,ctx,url,visible),owner)
+    }
     catch{return deny(403)}
   }
   if(request.method!=='POST')return deny(405)
@@ -63,15 +68,16 @@ export async function rattan(request:Request,env:Bindings) {
   if(!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded'))return deny(415)
   if(Number(request.headers.get('Content-Length')??Infinity)>16384)return deny(413)
   const {revision:version,...input}=Object.fromEntries(new URLSearchParams(await request.text()))
-  if(Number(version)!==revision)return frame(brand,'<p>The statement changed. Reopen it before continuing.</p>',owner,409)
   try{
     if(invitation){
+      if(version!==await offerRevision(book,offerId,recipient))throw new Conflict('The offer changed. Reopen it before continuing.')
       const {result}=await execute(env.DB,commands,'partner.record_acceptance',{...offerId,termsId:input.termsId,
         evidence:'native-session:'+session.operator.id+':'+now},recipient,true,revision)
       return redirect('/app?'+new URLSearchParams({partner:(result as {partnerId:string}).partnerId}))
     }
     const ctx=scope(book,email,owner,input.partnerId,url.origin,now)
     if(path==='/app/import'&&owner){
+      if(version!==String(revision))throw new Conflict('The statement changed. Reopen it before continuing.')
       const {result}=await execute(env.DB,{shadow},'shadow',input,ctx,true,revision)
       return redirect('/app?mode=shadow&partner='+encodeURIComponent((result as {partnerId:string}).partnerId))
     }
@@ -79,6 +85,7 @@ export async function rattan(request:Request,env:Bindings) {
       const claim=book.claims.find(c=>c.id===input.claimId&&c.partnerId===input.partnerId)
       if(!claim)return deny(404)
       if(owner||!book.decisions.some(d=>d.saleId===input.saleId&&d.considered.includes(claim.id)))return deny(403)
+      if(version!==await membershipRevision(book,ctx))throw new Conflict('The statement changed. Reopen it before continuing.')
       await execute(env.DB,commands,'claim.record_dispute',{claimId:claim.id,saleId:input.saleId,evidence:input.evidence},ctx,true,revision)
       return frame(brand,'<h1>Dispute recorded</h1><p>The evidence stays with the original claim.</p><a href="/app">Return to statements</a>',owner)
     }

@@ -1,7 +1,7 @@
 import type { Batch, Book, Line, Receipt } from '../model.ts'
 
 type Hold = 'immature' | 'after-cutoff' | 'missing-terms' | 'missing-source' |
-  'changed-scope' | 'pending-offset' | 'nonpositive-balance' | 'below-minimum'
+  'changed-scope' | 'collection-reserved' | 'pending-offset' | 'nonpositive-balance' | 'below-minimum'
 
 export interface Row {
   lineId: string
@@ -28,6 +28,8 @@ export interface Snapshot {
   rows: Row[]
   supersededBy: string | null
 }
+
+export const snapshotsKey = 'payout.batches'
 
 export interface History {
   batch: Batch
@@ -69,7 +71,8 @@ function receiptTotal(receipts: Receipt[]): number {
 }
 
 export function progress({ batch, receipts }: History) {
-  const last = receipts.at(-1)
+  const last = receipts.reduce<Receipt | undefined>((latest, receipt) =>
+    !latest || receipt.occurredAt >= latest.occurredAt ? receipt : latest, undefined)
   const settledCents = receiptTotal(receipts)
   const outstandingCents = batch.cents - settledCents
   const attempt = last ? receipts.filter(row => row.evidence === last.evidence) : []
@@ -143,8 +146,36 @@ function rowFor(
   }
 }
 
+// A credit correction replaces commission line IDs. Reservation follows the
+// canonical sale across partners, with test and shadow kept in their own modes.
+function reservedCollections(book: Book, scope: Scope): Set<string> {
+  const foreign = new Set<string>()
+  const snapshots = new Map((book.extra[snapshotsKey] as (Snapshot & Record<string, unknown>)[] | undefined ?? [])
+    .map(snapshot => [snapshot.batchId, snapshot]))
+  const saleByLine = new Map(book.lines.map(line => [line.id, line.saleId]))
+  for (const batch of book.batches) {
+    if (batch.mode !== scope.mode || batch.partnerId === scope.partnerId || batch.cents <= 0) continue
+    const snapshot = snapshots.get(batch.id)
+    if (!snapshot) {
+      for (const lineId of batch.lineIds) {
+        const saleId = saleByLine.get(lineId)
+        if (saleId) foreign.add(saleId)
+      }
+      continue
+    }
+    const receipts = book.receipts.filter(receipt => receipt.batchId === batch.id)
+    const state = progress({ batch, snapshot, receipts })
+    const unresolved = !snapshot.supersededBy && state.outstandingCents > 0 && state.last?.status !== 'failed'
+    for (const { row, settled } of allocations(snapshot.rows, state.settledCents)) {
+      if (settled > 0 || unresolved && row.payableCents > 0) foreign.add(row.saleId)
+    }
+  }
+  return foreign
+}
+
 export function plan(book: Book, scope: Scope, history: History[]): Row[] {
   const used = usedAmounts(history)
+  const reserved = reservedCollections(book, scope)
   const terms = new Map(book.terms.map(term => [term.id, term]))
   const facts = new Map(book.facts.map(fact => [fact.id, fact]))
   const otherScopeIds = new Set(book.batches
@@ -159,6 +190,7 @@ export function plan(book: Book, scope: Scope, history: History[]): Row[] {
     ids.add(line.id)
     const row = rowFor(line, scope, facts, terms, used.get(line.id) ?? 0, otherScopeIds.has(line.id))
     if (row.remainingCents === 0 || (row.hold === 'after-cutoff' && row.remainingCents > 0)) continue
+    if (row.hold === null && row.remainingCents > 0 && reserved.has(row.saleId)) row.hold = 'collection-reserved'
     rows.push(row)
   }
 

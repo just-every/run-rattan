@@ -1,3 +1,4 @@
+import { membershipRevision, offerRevision } from '../revision.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
 import { feed } from '../actions/feed.ts'
 import { ToolRefusal, type Person, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
@@ -22,6 +23,11 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
   }
   return Object.keys(commands).sort().map((name):ToolDefinition=>{
     const {readOnly,area,classes,clauses}=describe(name)
+    const readsOffer=name==='partner.read'||name==='partner.record_acceptance'
+    function offerInput(data:Data){
+      return readsOffer&&(data.inviteId!==undefined||data.applicationId!==undefined)
+        ? {inviteId:data.inviteId,applicationId:data.applicationId} : null
+    }
     async function guard(args:Data,ctx:ToolContext) {
       const person=await readPerson(ctx.person.id)
       if (!person?.active||person.id!==ctx.person.id) throw new ToolRefusal('forbidden')
@@ -29,26 +35,29 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       const {book,revision}=await current(ctx.db)
       try {
         const now=new Date(ctx.now()).toISOString()
-        if(name==='partner.record_acceptance'||name==='partner.read'&&person.role!=='owner'&&
-           (data.inviteId!==undefined||data.applicationId!==undefined)){
+        if(name==='partner.record_acceptance'||person.role!=='owner'&&offerInput(data)){
           const context=recipient(book,data,person.email,ctx.origin,now)
           return {context,data,book,revision}
         }
         const context=scope(book,person.email,person.role==='owner',data.partnerId,ctx.origin,now)
         if(context.role!=='owner'){
+          if(!readOnly&&typeof args.revision!=='string')throw new ToolRefusal('revision_conflict')
           if(salesIntake.has(name)){
             if(context.role!=='sales'||Object.hasOwn(data,'claimId'))throw Error()
           }else if(!partnerTools.has(name))throw Error()
           if(['claim.record_dispute','claim.explain','commission.explain'].includes(name))delete data.partnerId
         }
         return {context,data,book,revision}
-      } catch { throw new ToolRefusal('forbidden') }
+      } catch(error) {
+        if(error instanceof ToolRefusal)throw error
+        throw new ToolRefusal('forbidden')
+      }
     }
     const title=name.replace(/[._]/g,' ')
     return {
       name:'rattan.'+name,title,description:name==='workspace.revision'?'Check whether the saved revision changed without reading partner records.':title+'. Supply the operation fields in data. See the Rattan operating guide for the record format.',
       scope:'rattan:'+area+':'+(readOnly?'read':'manage'),classes,clauses,readOnly,untrusted:true,
-      inputSchema:{type:'object',properties:{data:{type:'object'},revision:{type:'integer',minimum:0}},required:readOnly?[]:['data','revision'],additionalProperties:false},
+      inputSchema:{type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},required:readOnly?[]:['data','revision'],additionalProperties:false},
       outputSchema:{type:'object'},
       async classify(args,ctx,completed){
         const {book,data,context}=await guard(args,ctx)
@@ -65,10 +74,13 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       },
       summary:args=>({items:[title],target:{id:String((args.data as Data)?.id??'programme')}}),
       async run(args,ctx){
-        const {context,data,revision}=await guard(args,ctx)
-        if (!readOnly && args.revision!==revision)throw new ToolRefusal('revision_conflict')
+        const {context,data,book,revision}=await guard(args,ctx)
+        const source=offerInput(data)
+        const scoped=context.role==='owner'?undefined:(snapshot:typeof book)=>
+          source?offerRevision(snapshot,source,context):membershipRevision(snapshot,context)
+        if(!readOnly&&args.revision!==(scoped?await scoped(book):revision))throw new ToolRefusal('revision_conflict')
         try {
-          const outcome=await execute(ctx.db,commands,name,data,context,!readOnly,revision)
+          const outcome=await execute(ctx.db,commands,name,data,context,!readOnly,revision,scoped)
           return {result:JSON.parse(JSON.stringify(outcome))}
         } catch (e) {
           if(e instanceof Conflict)throw new ToolRefusal('revision_conflict')

@@ -1,7 +1,7 @@
 import { row, esc, money } from './frame.ts'
 import type { Terms } from '../model.ts'
 
-export function invite(offer:{name:string;terms:Terms;status:string;expiresAt:string|null;acceptedAt:string|null},revision:number) {
+export function invite(offer:{name:string;terms:Terms;status:string;expiresAt:string|null;acceptedAt:string|null},revision:string) {
   const t=offer.terms
   const actionable=!offer.acceptedAt&&(offer.status==='open'||offer.status==='approved')
   const detail=offer.acceptedAt?'The acceptance receipt records the version you agreed to.':

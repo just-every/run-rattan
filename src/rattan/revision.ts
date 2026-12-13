@@ -1,0 +1,29 @@
+import { commands as membership } from './membership/index.ts'
+import type { Book, Context, Data } from './model.ts'
+
+async function token(value:unknown):Promise<string> {
+  const bytes=new TextEncoder().encode(JSON.stringify(value))
+  const hash=await crypto.subtle.digest('SHA-256',bytes)
+  return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')
+}
+
+// The offer form is bound to the recipient and the terms actually on display.
+export async function offerRevision(book:Book,source:Data,ctx:Context) {
+  const offer=await membership['partner.read'](book,source,ctx)
+  return token(['offer',ctx.origin,ctx.actor,source.inviteId??null,source.applicationId??null,offer])
+}
+
+export function membershipRevision(book:Book,ctx:Context) {
+  const partner=book.partners.find(row=>row.id===ctx.partnerId)
+  const claims=book.claims.filter(claim=>claim.partnerId===ctx.partnerId)
+  const ids=new Set(claims.map(claim=>claim.id))
+  const outcomes=book.decisions.flatMap(decision=>{
+    const considered=decision.considered.filter(id=>ids.has(id))
+    const credited=decision.claimId&&ids.has(decision.claimId)?decision.claimId:null
+    return considered.length||credited?[[decision.saleId,considered,credited]]:[]
+  })
+  const drafts=(book.extra['claims.drafts']??[]).filter(draft=>draft.partnerId===ctx.partnerId&&draft.actor===ctx.actor)
+  const disputes=(book.extra['decision.disputes']??[]).filter(row=>row.partnerId===ctx.partnerId&&row.actor===ctx.actor)
+  return token(['membership',ctx.origin,ctx.actor,ctx.role,ctx.partnerId,
+    partner?.termsId,partner?.acceptedAt,claims,outcomes,drafts,disputes])
+}
