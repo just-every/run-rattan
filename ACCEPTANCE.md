@@ -8,14 +8,31 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 4 | 9 | 0 | 13 |
+| Core | 5 | 9 | 0 | 14 |
 | Agent surface | 0 | 1 | 0 | 1 |
 | Later | 0 | 0 | 4 | 4 |
-| Full target | 4 | 10 | 4 | 18 |
+| Full target | 5 | 10 | 4 | 19 |
 
-Judged from the code and tests at commit `84a909c1175133c887acafb184de75993c58046f` (2026-12-13). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
+Judged from the code and tests at commit `788776c0987e907f3e5cf5aed70ab3564c3bcac8` (2026-12-13). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
 
 ## Core
+
+### Core · Historical reconciliation
+
+#### PARTNER-018 — Historical referral statement
+
+Core · published · **done** · From new · Cites BASE-ROLE-001
+
+**Requirement.** Compare one documented agency introduction and an overlapping affiliate code for a single historical USD collection and partial refund. The signed-in owner enters the original evidence under an agreed introduction-first rule and opens the resulting shadow statement.
+
+**Acceptance.**
+
+1. Under an accepted 20% agreement, a $100 eligible collection and a $25 partial refund show a $20 commission and a $5 reduction. The agency has $15 outstanding and the competing affiliate has zero.
+2. The owner can expand the sale to trace both claims, the terms and the receipt references. Repeating the same close leaves the original statement unchanged.
+3. The statement is separate from live obligations. The shadow batch offers zero for submission.
+
+**Evidence.** `tests/open.mjs`, `tests/agent.test.mjs`
+**Gap.** None.
 
 ### Core
 

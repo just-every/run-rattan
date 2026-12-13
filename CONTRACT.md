@@ -17,6 +17,22 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 
 [Base duties](BASELINE.md) govern sessions, authority, Pause, recovery and privacy. Agents research, prepare, execute, verify and follow up using existing authority. A missing connector calls for another permitted route. Skip banned promotion. Ask for only a specific permitted act reserved to a person by the provider or a genuine agent restriction, explain why, prepare everything allowed, then resume and verify. Where original human writing is mandatory, provide sources alone.
 
+## Published clauses
+
+- `PARTNER-018`: *Tier:* Core · *From:* new · *Cites:* BASE-ROLE-001
+
+### Core · Historical reconciliation
+
+#### PARTNER-018 — Historical referral statement
+
+**Requirement.** Compare one documented agency introduction and an overlapping affiliate code for a single historical USD collection and partial refund. The signed-in owner enters the original evidence under an agreed introduction-first rule and opens the resulting shadow statement.
+
+**Acceptance.**
+
+1. Under an accepted 20% agreement, a $100 eligible collection and a $25 partial refund show a $20 commission and a $5 reduction. The agency has $15 outstanding and the competing affiliate has zero.
+2. The owner can expand the sale to trace both claims, the terms and the receipt references. Repeating the same close leaves the original statement unchanged.
+3. The statement is separate from live obligations. The shadow batch offers zero for submission.
+
 ## Target clauses
 
 ### Core
@@ -279,16 +295,17 @@ No field outcomes are claimed. Partner evidence belongs in the installation.
 
 ## Status
 
-Judged from the code and tests at commit `84a909c1175133c887acafb184de75993c58046f` (2026-12-13).
+Judged from the code and tests at commit `788776c0987e907f3e5cf5aed70ab3564c3bcac8` (2026-12-13).
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Published | 0 | 0 | 0 | 0 |
+| Published | 1 | 0 | 0 | 1 |
 | Target and push further | 4 | 10 | 4 | 18 |
-| All | 4 | 10 | 4 | 18 |
+| All | 5 | 10 | 4 | 19 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
+| `PARTNER-018` | Historical referral statement | published | done | `tests/open.mjs`, `tests/agent.test.mjs` | |
 | `PARTNER-001` | Programme terms | target | partial | `tests/programme.test.mjs` | Check amendments across a migrated cohort. |
 | `PARTNER-002` | Partner enrolment | target | partial | `tests/membership.test.mjs`, `tests/recipient.test.mjs` | Validate an authorised delivery and read-back with a named partner. |
 | `PARTNER-003` | Partner portal and materials | target | partial | `tests/portal.test.mjs` | Check published materials and revocation across a connected agency. |
