@@ -1947,12 +1947,16 @@
       "sha256": "a73b5310f9b9a819dfedc70e149f814b01058825a8efacfc7f806ececf87f42a",
       "executable": false
     },
+    "src/rattan/agent/authority.ts": {
+      "sha256": "25b396e178b52415954c588b274a95a52eaec9ec9cb89899cf9223c0043d61b2",
+      "executable": false
+    },
     "src/rattan/agent/catalogue.ts": {
       "sha256": "6c8074fb517ed6e5cf134c0035a91443dcda81253b043a5684fb00ad8a14e23f",
       "executable": false
     },
     "src/rattan/agent/index.ts": {
-      "sha256": "a8f2f44feb56d0c6912415ebe5915b06bef915a3a373ed699214ea6383eb708f",
+      "sha256": "77e08ae5d6390fa1043b39a2365626b9182744297543de4814bdf270ee141fce",
       "executable": false
     },
     "src/rattan/agent/recipient.ts": {
@@ -1960,7 +1964,7 @@
       "executable": false
     },
     "src/rattan/agent/tools.ts": {
-      "sha256": "00cc91f5baae302358e541550e2ba050e1cf33b58cf1699af1aa007690451ec8",
+      "sha256": "fe06c1637cec8fb962c42123474143cdf94eace6c4bef974958cf81dc1b741eb",
       "executable": false
     },
     "src/rattan/billing/index.ts": {
@@ -2120,7 +2124,7 @@
       "executable": false
     },
     "src/rattan/store.ts": {
-      "sha256": "bbcd97ab7ee6e75b2fec5625d546a71f588b81b97c773073b05bbec22fdb7398",
+      "sha256": "ba95d687ec9e4f7715eb4acb6475361d6aa87eb4df0c3314aee6172986745a43",
       "executable": false
     },
     "src/rattan/tracking/evidence.ts": {

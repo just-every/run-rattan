@@ -55,7 +55,7 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   })
   return createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
-    people, tools: agentTools(people.person,env.RATTAN_ACTIONS), capabilities, prompts,
+    people, tools: agentTools(people.person,env.RATTAN_ACTIONS,people.businessMember), capabilities, prompts,
     instructions: 'Use the programme terms and verified source evidence. Act within the current role and policy. Skip banned promotion. Request only the permitted act a person must perform, explain the restriction, then verify and resume.',
   }).handle(request)
 }

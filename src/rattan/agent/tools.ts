@@ -1,9 +1,10 @@
 import { membershipRevision, offerRevision } from '../revision.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
 import { feed } from '../actions/feed.ts'
-import { ToolRefusal, type Person, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
+import { ToolRefusal, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { commands as product } from '../commands.ts'
-import { Conflict, current, execute } from '../store.ts'
+import { writeAuthority } from './authority.ts'
+import { AuthorityChanged, Conflict, current, execute } from '../store.ts'
 import { scope } from '../access.ts'
 import type { Data, Commands } from '../model.ts'
 import { describe, facts } from './catalogue.ts'
@@ -12,7 +13,8 @@ const partnerTools=new Set(['portal.read_partner_view','claim.record_dispute','c
   'commission.explain','partner.read','report.run','report.export'])
 const salesIntake=new Set(['claim.draft','claim.record'])
 
-export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:Fetcher):ToolDefinition[] {
+export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:Fetcher,
+                           businessMember?:PeopleAdapter['businessMember']):ToolDefinition[] {
   const sync=feed(source)
   const commands:Commands={...product,'handoff.sync':sync,'partner.record_acceptance':reconcileAcceptance}
   // An assignment can release a dispatch packet. Re-read the installation's
@@ -30,7 +32,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     }
     async function guard(args:Data,ctx:ToolContext) {
       const person=await readPerson(ctx.person.id)
-      if (!person?.active||person.id!==ctx.person.id) throw new ToolRefusal('forbidden')
+      if (!person?.active||person.id!==ctx.person.id||person.role!==ctx.person.role||person.email!==ctx.person.email) throw new ToolRefusal('forbidden')
       const data={...(args.data??{})} as Data
       const {book,revision}=await current(ctx.db)
       try {
@@ -79,10 +81,13 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         const scoped=context.role==='owner'?undefined:(snapshot:typeof book)=>
           source?offerRevision(snapshot,source,context):membershipRevision(snapshot,context)
         if(!readOnly&&args.revision!==(scoped?await scoped(book):revision))throw new ToolRefusal('revision_conflict')
+        const subject=!readOnly&&ctx.consent?await businessMember?.(ctx.person):null
+        const admission=readOnly?undefined:writeAuthority(ctx,subject?.id??null)
         try {
-          const outcome=await execute(ctx.db,commands,name,data,context,!readOnly,revision,scoped)
+          const outcome=await execute(ctx.db,commands,name,data,context,!readOnly,revision,scoped,admission)
           return {result:JSON.parse(JSON.stringify(outcome))}
         } catch (e) {
+          if(e instanceof AuthorityChanged)throw new ToolRefusal('forbidden')
           if(e instanceof Conflict)throw new ToolRefusal('revision_conflict')
           throw new ToolRefusal('invalid_arguments')
         }
