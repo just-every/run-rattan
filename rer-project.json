@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "projectId": "just-every/run-rattan",
+  "name": "Rattan",
+  "sourceRepository": "https://github.com/just-every/run-rattan",
+  "license": "MIT",
+  "deployment": {
+    "target": "cloudflare-workers",
+    "artifactFile": "rer-worker-artifact.json"
+  },
+  "operations": {
+    "setup": "pnpm install --frozen-lockfile && pnpm exec rer install",
+    "build": "pnpm run build",
+    "verify": "pnpm exec rer check --profile first-party && pnpm check:deployment-spec && pnpm run verify",
+    "artifact": "node scripts/delivery/base/cli.mjs artifact --config packaging.json",
+    "recovery": "Pause writes and retain prior source and private settings. Export with rer export, import into empty resources with rer import and compare entitlements, receipts and balances before resuming. Keep access revocations in force."
+  },
+  "setup": {
+    "path": "rer-setup.json",
+    "sha256": "8c66c72fe860958922f92e2318a31466aa4aac72d77407b6657c6d737ec687ba"
+  }
+}

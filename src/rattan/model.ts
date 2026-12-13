@@ -1,0 +1,52 @@
+// Each installation has one company. Dates are ISO UTC. Amounts are integer USD cents.
+export type Data = Record<string, unknown>
+export interface Terms {
+  id: string; programme: string; track: 'agency' | 'affiliate'; offering: string
+  effectiveAt: string; windowDays: number; holdDays: number; renewalDays: number
+  rateBps: number; bounty: number; minimum: number; disclosure: string
+  precedence: 'introduction' | 'code' | 'first'; bountyRefund: 'full' | 'prorate'
+}
+export interface Partner {
+  id: string; name: string; termsId: string; acceptedAt: string; evidence: string
+  contacts: { email: string; role: 'sales' | 'finance' }[]; endedAt?: string
+}
+export interface Claim {
+  id: string; partnerId: string; customer: string; offering: string
+  kind: 'introduction' | 'code' | 'link' | 'registration'
+  occurredAt: string; evidence: string; actor: string; termsId: string
+}
+export interface Fact {
+  id: string; saleId: string; customer: string; offering: string; occurredAt: string
+  kind: 'sale' | 'refund' | 'dispute' | 'won' | 'lost'
+  cents: number; evidence: string; mode: 'shadow' | 'test' | 'live'
+}
+export interface Decision {
+  saleId: string; claimId: string | null; considered: string[]; reason: string
+}
+export interface Line {
+  id: string; saleId: string; factId: string; partnerId: string; claimId: string; termsId: string
+  mode: Fact['mode']; basis: number; cents: number; occurredAt: string; maturesAt: string; reason: string
+}
+export interface Batch {
+  id: string; partnerId: string; mode: Fact['mode']; lineIds: string[]; cents: number; cutoff: string
+}
+export interface Receipt {
+  id: string; batchId: string; status: 'submitted' | 'settled' | 'failed' | 'unknown'
+  cents: number; evidence: string; occurredAt: string
+}
+export interface Book {
+  terms: Terms[]; partners: Partner[]; claims: Claim[]; facts: Fact[]; decisions: Decision[]
+  lines: Line[]; batches: Batch[]; receipts: Receipt[]
+  // Additional module records keyed by namespace, e.g. extra['tracking'].
+  extra: Record<string, Data[]>
+}
+export interface Context {
+  actor: string; now: string; origin: string; partnerId?: string; role: 'owner' | 'sales' | 'finance'
+}
+// Commands work on a private copy. Throw Error to reject. The host checks authority,
+// atomically saves all changes against the original revision and retains prior versions.
+export type Command = (book: Book, input: Data, ctx: Context) => unknown
+export type Commands = Record<string, Command>
+export function emptyBook(): Book {
+  return { terms: [], partners: [], claims: [], facts: [], decisions: [], lines: [], batches: [], receipts: [], extra: {} }
+}
