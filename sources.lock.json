@@ -60,7 +60,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "151617d1a1e3d126e712d17fdad40f0c153cb90cec2fa856aac04fc95e8dfa0d",
+      "sha256": "e1ce3747b7a4c986e1cb270e2978d7bcbe8f3befa887e3b8d90e7948ba4a6c8a",
       "executable": false
     },
     "base-copies.json": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "a1a7bf62bf5dd739e47a7c4b05431534eeb72b94caf6b1c2648438089b6fd15c",
+      "sha256": "7ca50951953109424651e67a3af640f8349ce947f12116a4330815134a8e871f",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
