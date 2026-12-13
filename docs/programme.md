@@ -45,6 +45,10 @@ publish terms, invite partners or initiate a settlement while drafting.
 
 ## Historical inputs and shared scopes
 
+The top-level `importScopes` array in [seed.json](../seed.json) lists the grants
+below. Check all the work a scope allows before requesting it. For example,
+`migration.preview` saves a snapshot, while `programme.preview` only reads.
+
 | Scope | Historical input | Other work using the same scope |
 | --- | --- | --- |
 | `rattan:claim:manage` | Shadow close and prior introductions with actor and date | Drafts of individual claims, CRM links, disputes and credit decisions |

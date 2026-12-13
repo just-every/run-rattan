@@ -29,6 +29,13 @@
       ]
     }
   ],
+  "importScopes": [
+    "rattan:claim:manage",
+    "rattan:migration:manage",
+    "rattan:partner:manage",
+    "rattan:source:manage",
+    "rattan:tracking:manage"
+  ],
   "nonGoals": [
     "Holding funds",
     "Initiating a transfer",
