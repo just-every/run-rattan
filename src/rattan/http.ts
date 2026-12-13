@@ -41,13 +41,14 @@ export async function rattan(request:Request,env:Bindings) {
   const owner=role==='owner'
   const {book,revision}=await current(env.DB)
   const brand=(await business.publicBrand()).displayName??branding.name
-  const inviteId=url.searchParams.get('inviteId')
+  const offerId=Object.fromEntries(['inviteId','applicationId'].filter(key=>url.searchParams.has(key))
+    .map(key=>[key,url.searchParams.get(key)]))
   const recipient={actor:email,origin:url.origin,now,role:'sales' as const}
   if(request.method==='GET'){
     if(path==='/docs/agents')return owner?guide(brand):deny(403)
     if(invitation){
       try{
-        const offer=await commands['partner.read'](book,{inviteId},recipient)
+        const offer=await commands['partner.read'](book,offerId,recipient)
         return frame(brand,invite(offer as Parameters<typeof invite>[0],revision),false)
       }catch{return deny(404)}
     }
@@ -65,7 +66,7 @@ export async function rattan(request:Request,env:Bindings) {
   if(Number(version)!==revision)return frame(brand,'<p>The statement changed. Reopen it before continuing.</p>',owner,409)
   try{
     if(invitation){
-      await execute(env.DB,commands,'partner.record_acceptance',{inviteId,termsId:input.termsId,
+      await execute(env.DB,commands,'partner.record_acceptance',{...offerId,termsId:input.termsId,
         evidence:'native-session:'+session.operator.id+':'+now},recipient,true,revision)
       return redirect('/app')
     }

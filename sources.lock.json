@@ -92,7 +92,7 @@
       "executable": false
     },
     "docs/programme.md": {
-      "sha256": "a07b32f85ceb035fc9a7919520fee0211c80ff384d45fb48dd5efa3aa8f2abd7",
+      "sha256": "6e8217865e61e09a7e1ece7f6207fcdd95afacbdea19a32593f41b70d90c754e",
       "executable": false
     },
     "edition.json": {
@@ -1955,8 +1955,12 @@
       "sha256": "a8f2f44feb56d0c6912415ebe5915b06bef915a3a373ed699214ea6383eb708f",
       "executable": false
     },
+    "src/rattan/agent/recipient.ts": {
+      "sha256": "e94ad21cca55fbe094577dd4fb89c893d5bce5b391e66b9ac185875a35ba94b5",
+      "executable": false
+    },
     "src/rattan/agent/tools.ts": {
-      "sha256": "e152b730dd3dc67502868470e33261f05dd0b1c8810a740e593d0f500a4c73d6",
+      "sha256": "f5305931732595d17c55fb2efb6a9ff55267d59d805d2f4d39f336e141f5ba44",
       "executable": false
     },
     "src/rattan/billing/index.ts": {
@@ -2016,7 +2020,7 @@
       "executable": false
     },
     "src/rattan/http.ts": {
-      "sha256": "641cf0698ad7e7049cd2eb2cfffada73ad01066f6245c287b360583bd1a20a9f",
+      "sha256": "be5b0f7b0dcdcc667c1d4bbe40e4fddf171d74737b548e70b957a532399c034a",
       "executable": false
     },
     "src/rattan/membership/index.ts": {
@@ -2140,7 +2144,7 @@
       "executable": false
     },
     "src/rattan/view/invite.ts": {
-      "sha256": "520ec9e016baf06ba497d5aa340b75a70f16e5b5383d1be97e7491f9314bcd71",
+      "sha256": "d778c75875e2582e253c12d84188953c6528adbaa838e1429cc6b9448669d5a9",
       "executable": false
     },
     "src/rattan/view/kit.ts": {
@@ -2245,6 +2249,14 @@
     },
     "tests/programme.test.mjs": {
       "sha256": "171b681e7e173ce6d5158087f8db4a9bb55166c12eee7240ef9d0638a8891858",
+      "executable": false
+    },
+    "tests/recipient.mjs": {
+      "sha256": "b59069a5f7434fd679c105c4322fae4f67cd694733d57d74801ef1229293bac5",
+      "executable": false
+    },
+    "tests/recipient.test.mjs": {
+      "sha256": "b4fcd79bb97a2d32713a13e3b70eaa37d83c702c5987b3cf90bf6d23228e0cd1",
       "executable": false
     },
     "tests/report.test.mjs": {

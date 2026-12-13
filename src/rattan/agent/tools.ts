@@ -1,3 +1,4 @@
+import { recipient, reconcileAcceptance } from './recipient.ts'
 import { feed } from '../actions/feed.ts'
 import { ToolRefusal, type Person, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { commands as product } from '../commands.ts'
@@ -8,7 +9,7 @@ import { describe, facts } from './catalogue.ts'
 
 export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:Fetcher):ToolDefinition[] {
   const sync=feed(source)
-  const commands:Commands={...product,'handoff.sync':sync}
+  const commands:Commands={...product,'handoff.sync':sync,'partner.record_acceptance':reconcileAcceptance}
   // An assignment can release a dispatch packet. Re-read the installation's
   // current contact permission and restrictions before reserving an attempt.
   commands['handoff.assign']=async(book,data,ctx)=>{
@@ -23,7 +24,13 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       const data={...(args.data??{})} as Data
       const {book,revision}=await current(ctx.db)
       try {
-        const context=scope(book,person.email,person.role==='owner',data.partnerId,ctx.origin,new Date(ctx.now()).toISOString())
+        const now=new Date(ctx.now()).toISOString()
+        if(name==='partner.record_acceptance'||name==='partner.read'&&person.role!=='owner'&&
+           (data.inviteId!==undefined||data.applicationId!==undefined)){
+          const context=recipient(book,data,person.email,ctx.origin,now)
+          return {context,data,book,revision}
+        }
+        const context=scope(book,person.email,person.role==='owner',data.partnerId,ctx.origin,now)
         if(context.role!=='owner'){
           if(!['portal.read_partner_view','claim.record_dispute','claim.explain','commission.explain','partner.read','report.run','report.export'].includes(name))throw Error()
           if(['claim.record_dispute','claim.explain','commission.explain'].includes(name))delete data.partnerId
