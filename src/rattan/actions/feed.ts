@@ -9,7 +9,7 @@ export function feed(source:{fetch(request:Request):Promise<Response>}|undefined
     if(ctx.role!=='owner'||!source)throw Error('Connect the company action source first')
     const caseId=text(input,'caseId')
     if(!/^[a-zA-Z0-9_-]{1,100}$/.test(caseId))throw Error('Invalid case ID')
-    const response=await source.fetch(new Request('https://actions.invalid/cases/'+caseId,{redirect:'error'}))
+    const response=await source.fetch(new Request('https://actions.invalid/cases/'+caseId,{redirect:'manual'}))
     if(response.status!==200)throw Error('Action source unavailable')
     const payload=object(await response.json())
     const plan=object(payload.plan)
