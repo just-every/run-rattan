@@ -4,7 +4,7 @@ import { esc, money, row } from './frame.ts'
 const total=(items:{cents:number}[])=>items.reduce((n,l)=>n+l.cents,0)
 const day=(value:string)=>new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value))
 
-export function statement(book:Book,partner:Partner,mode:Fact['mode'],ctx:Context,revision:number) {
+export function statement(book:Book,partner:Partner,mode:Fact['mode'],ctx:Context,revision:number,heading:string) {
   const owner=ctx.role==='owner'
   const lines=book.lines.filter(l=>l.partnerId===partner.id&&l.mode===mode)
   const sales=[...new Set(lines.map(l=>l.saleId))]
@@ -28,7 +28,7 @@ export function statement(book:Book,partner:Partner,mode:Fact['mode'],ctx:Contex
         '<p><small>'+esc(owner?l.reason+' · '+(book.facts.find(f=>f.id===l.factId)?.evidence??l.factId):'Matures '+day(l.maturesAt))+'</small></p>').join('')}
     </div></details>`
   }).join('')
-  return `<section class="hero"><div><div class="eyebrow">${esc(mode)} · Partner statement</div><h1>${esc(partner.name)}</h1>
+  return `<section class="hero"><div><div class="eyebrow">${esc(mode)} · Partner statement</div><h1>${esc(heading)}</h1>
     <p>${esc(period)}</p><p>${sales.length} credited ${sales.length===1?'sale':'sales'} · USD</p>
     <br><small>${mode==='live'?'Only evidenced receipts reduce the balance.':'This balance is separate from live obligations. No money moves.'}</small></div>
     <div class="panel"><div class="eyebrow">Outstanding balance</div><div class="amount" data-cents="${earned-paid}">${money(earned-paid)}</div>

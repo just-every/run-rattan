@@ -76,7 +76,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "072d0a0cc1679664fa4a2fd53ed2bc5a153440f523d30b95f586edf7bc089952",
+      "sha256": "b8f41385795c6249c047c5a5a417c97a0231d22c30aff0d4a8647db5354532c7",
       "executable": false
     },
     "CONTRACT.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "f0c7691c32e455a76c6526c31f6aa28da3f0d6c025dd744dd333482c8661aa74",
+      "sha256": "0eb7290e7ea6cc7898211d94cfb7fce51418f57dc9825428d5e8dcf376d4a8d3",
       "executable": false
     },
     "packaging.json": {
@@ -272,7 +272,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "af626bad9a81f8165e898fae641adb9444134f99d7d595dd0dbea977c8a69f46",
+      "sha256": "94070c27eee1f6ecf034b0b62d055943559bcf4b62dec1d35d44675c3a9e6498",
       "executable": false
     },
     "rer-project.json": {
@@ -448,7 +448,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "2bbab99abceefc875665a4019b1119eba912a0a71f86bfe60a648ee73b25d5ad",
+      "sha256": "88778c2eabf6ecadf4bce4a6657304ddb6cd40013fbb0903bf2edf7c754765c5",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -2172,7 +2172,7 @@
       "executable": false
     },
     "src/rattan/view/home.ts": {
-      "sha256": "c0eb45a17805885ccc9b560104d58dcd8e90c41415ab7ba060e2b894215418c9",
+      "sha256": "aad5b708126cb5b0f1d993f07d6f8c2ceca9fa0d2b72f9e8234bd7f1ad1aef6a",
       "executable": false
     },
     "src/rattan/view/import.ts": {
@@ -2200,11 +2200,11 @@
       "executable": false
     },
     "src/rattan/view/statement.ts": {
-      "sha256": "bb85a081e39f36b5d2174cd5b4cb8aa4a0287c5c28152dc4fe699ace8300c116",
+      "sha256": "41169347a6646d11ab1c09e713e0311b1b54912973acd42e66a4fd155347a0ff",
       "executable": false
     },
     "src/rattan/view/style.ts": {
-      "sha256": "96bad171302c0912fe994a058fd46e427c8e5a36af500ec53a5c11fd2965d061",
+      "sha256": "4a36377022b908065ce13bc75cbe4afaa7fed153288b0637e57ae2af850df139",
       "executable": false
     },
     "src/router.tsx": {

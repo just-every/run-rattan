@@ -1,5 +1,9 @@
 # Rattan changes
 
+## 0.1.3 · 2026-12-14
+
+When partners share a name, choose the membership ID in Statements and check that the same ID appears in the heading. Partners with unique names still appear by name alone.
+
 ## Run site · Unreleased
 
 The homepage explains why an introduction earned credit over a checkout code and how a $25 refund reduced commission from $20 to $15. A separate statement shows how held earnings count toward the outstanding balance. Use Run Rattan to open the installation choices.

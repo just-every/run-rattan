@@ -19,6 +19,9 @@ summary span{float:right}.detail{padding:0 22px 16px}.detail p{margin-bottom:12p
 button,.button{display:inline-block;background:#29296c;color:white;text-decoration:none;border:0;font:inherit;font-weight:500;cursor:pointer;border-radius:10px;padding:11px 18px}
 select,input,textarea{font:inherit;color:#1d2145;border:1px solid #bcbdd6;background:white;border-radius:9px;padding:10px 12px;max-width:100%;min-width:0}
 select{max-width:220px}input,textarea{display:block;width:100%;margin-top:5px}
+.statement-picker{max-width:100%;justify-content:flex-start}
+.statement-picker select[name=partner]{max-width:min(100%,32rem)}
+@media(max-width:720px){.statement-picker{gap:8px}.statement-picker select{padding-inline:8px}}
 label{display:block;font-weight:500;font-size:15px}label small{display:block;font-weight:400}
 fieldset{margin:20px 0;padding:16px 24px 24px}legend{font-size:20px;font-weight:550}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}

@@ -1,7 +1,7 @@
 {
-  "version": "0.1.2",
-  "previousVersion": "0.1.1",
-  "publicReleaseNotes": "Compare saved programme proposals from Statements. Open each source in Programme drafts to see which terms were missing, which were supplied as zero and why a value needs review. Amounts with an unsupported currency stay in their original form.",
+  "version": "0.1.3",
+  "previousVersion": "0.1.2",
+  "publicReleaseNotes": "When partners share a name, choose the membership ID in Statements and check that the same ID appears in the heading. Partners with unique names still appear by name alone.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -29,5 +29,5 @@
     "0030_business_retired.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve the existing installation and revision history. No new migration is required. Check owner access and read back any saved draft by ID. Keep publication separate and never repeat an uncertain settlement."
+  "agentUpdateInstructions": "Keep the existing installation, grants and statement history. No new migration is required. Match the membership ID and sale reference before relying on a balance. If either is uncertain, leave it unresolved. Never repeat an uncertain settlement."
 }
