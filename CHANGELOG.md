@@ -1,5 +1,11 @@
 # Rattan changes
 
+## 0.1.2 · 2026-12-14
+
+Open Programme drafts from Statements to compare hold periods and payment schedules. Each proposal shows its first unresolved term. Open its source to see every saved reason, including missing amounts behind a missing hold period.
+
+A missing bounty or minimum is now distinct from a supplied zero. If the currency was rejected, the original inputs remain visible without a USD interpretation. Ask for a fresh preview and save changes under a new ID to keep the original proposal.
+
 ## 0.1.1
 
 Save a private partner programme proposal before agreeing terms. Reopen it by ID or review assumptions and unresolved terms in Programme drafts. Agent writes recheck current authority when saving each revision.

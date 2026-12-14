@@ -1,7 +1,7 @@
 {
-  "version": "0.1.1",
-  "previousVersion": "0.1.0",
-  "publicReleaseNotes": "Save a private partner programme proposal before agreeing terms. Reopen it by ID or review assumptions and unresolved terms in Programme drafts. Agent writes recheck current authority when saving each revision.",
+  "version": "0.1.2",
+  "previousVersion": "0.1.1",
+  "publicReleaseNotes": "Compare saved programme proposals from Statements. Open each source in Programme drafts to see which terms were missing, which were supplied as zero and why a value needs review. Amounts with an unsupported currency stay in their original form.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",

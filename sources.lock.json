@@ -72,7 +72,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2e7a375f51f8017b956d26194812d96bcc4ac38d1e27e59dd81435ec14afb3d8",
+      "sha256": "ecb188321c7323b3675fd1a0872f808772fe6c4114c6fded9cce963e32ba74a8",
       "executable": false
     },
     "CONTRACT.md": {
@@ -220,7 +220,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "6387849cfbb7ca19167d0e9f7fc6c0b91d929377a8b1eaa5e58d7aa435bb0f0b",
+      "sha256": "f0c7691c32e455a76c6526c31f6aa28da3f0d6c025dd744dd333482c8661aa74",
       "executable": false
     },
     "packaging.json": {
@@ -268,7 +268,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "73c561d8abe8a3ce292864099ed567015ad257626e7d49c127544700329c9ac0",
+      "sha256": "af626bad9a81f8165e898fae641adb9444134f99d7d595dd0dbea977c8a69f46",
       "executable": false
     },
     "rer-project.json": {
@@ -444,7 +444,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "01455809570688402c8c646ef510419ca51815fe87811303ab4779b07207e010",
+      "sha256": "2bbab99abceefc875665a4019b1119eba912a0a71f86bfe60a648ee73b25d5ad",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -2024,7 +2024,7 @@
       "executable": false
     },
     "src/rattan/http.ts": {
-      "sha256": "d55f1bd4fdd686767721b0253854d65a4fee22efe0e1f0c7a2a7416474f6af40",
+      "sha256": "e70c1afe06c52b6ff49ac7453c7ee518f6021a7827fca1070ca099dac1bedcd6",
       "executable": false
     },
     "src/rattan/membership/index.ts": {
@@ -2139,12 +2139,28 @@
       "sha256": "6fbc1d4c52f712d5a439bd7988c37a91ba02496559e0b28ff4c554f2ce04c1cb",
       "executable": false
     },
+    "src/rattan/view/draft-economics.ts": {
+      "sha256": "9b45d46c20794a13914bd53d625f92ae2ebecbfc41f2a6cb8a360a2b6557c61b",
+      "executable": false
+    },
+    "src/rattan/view/draft-fields.ts": {
+      "sha256": "ae18173094a1d994f13db866044ee07f01e0cf83fa18f604e658e46031ec4145",
+      "executable": false
+    },
+    "src/rattan/view/draft-guidance.ts": {
+      "sha256": "dc05ad1b305c188b58dc6a3438b4e74040d250cf57bdd10b21417931487c2c34",
+      "executable": false
+    },
+    "src/rattan/view/draft-style.ts": {
+      "sha256": "c2430cec40757c611025ed5c9c43605c7a909e996060ea232aa7f40c67071f29",
+      "executable": false
+    },
     "src/rattan/view/drafts.ts": {
-      "sha256": "0b1d6c45a2e41ad81fd0a5a075fc48c2a97ec73b89fbddbc3f6baf2a53ff93a1",
+      "sha256": "2c63913c5cbfc360f2602cb9be5f6216dffe0e55aa964abe76221c6b1ea74b97",
       "executable": false
     },
     "src/rattan/view/frame.ts": {
-      "sha256": "c59d517725113866854e65730b25e4848784724a34768716860cc4fb2dc56dc9",
+      "sha256": "9ea87fb33920195cbbaca434de2d7012e043c8027f2d8052383fa49d31fb8043",
       "executable": false
     },
     "src/rattan/view/guide.ts": {
@@ -2152,11 +2168,11 @@
       "executable": false
     },
     "src/rattan/view/home.ts": {
-      "sha256": "76533ded38416386e110787b866df85ed64ee5773715b62bf03f1d9331eaffa9",
+      "sha256": "c0eb45a17805885ccc9b560104d58dcd8e90c41415ab7ba060e2b894215418c9",
       "executable": false
     },
     "src/rattan/view/import.ts": {
-      "sha256": "19f3f5d7d461418b1f45bb4f9370a1ee659dd53dac248e13ce5029822ad24746",
+      "sha256": "419f78ff543d89c1cbb40c7ffcd7d8999e36e9fe8289c8e4d03a6d73314b5a0d",
       "executable": false
     },
     "src/rattan/view/invite.ts": {
@@ -2165,6 +2181,18 @@
     },
     "src/rattan/view/kit.ts": {
       "sha256": "979e354ce8da379ce4e84ba8da43b2e9e3099cad15e77d1ef6d8df7b8ae03026",
+      "executable": false
+    },
+    "src/rattan/view/owner-style.ts": {
+      "sha256": "e7ec9850ff53f21b1bae7825a94ad5ea9f89e4ae7b54e8bbc5302c4b8248f66b",
+      "executable": false
+    },
+    "src/rattan/view/planning-style.ts": {
+      "sha256": "1891b30bdd2214820066cd8aecbef6003b7433e01b1f2180283be28045e93888",
+      "executable": false
+    },
+    "src/rattan/view/planning.ts": {
+      "sha256": "3ebfd2c9ce648ff77c66e83acd8c606ac7cff2309b3470b3a316bbe597cf3a90",
       "executable": false
     },
     "src/rattan/view/statement.ts": {

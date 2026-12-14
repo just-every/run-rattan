@@ -2,8 +2,10 @@ const field=(name:string,title:string,attrs='',hint='')=>`<label>${title}${hint?
 const date='type="date"'
 const dollars='type="number" step=".01" min="0.01" max="100000000"'
 export function form(revision:number) {
-  return `<section class="narrow"><div class="eyebrow">Shadow close</div><h1>Reconcile a referral</h1>
-  <p>Compare one earlier introduction with an overlapping referral code. Use historical evidence from a programme where the first documented introduction takes precedence. This comparison stays out of live balances.</p>
+  return `<section class="narrow intake"><div class="eyebrow">Shadow close</div><h1>Reconcile a referral</h1>
+  <p>Compare a past sale under accepted terms that give the first documented introduction priority. Bring the introduction, competing checkout code, collection and refund. Live balances stay unchanged.</p>
+  <div class="note">This calculation uses the same first-sale percentage on both tracks. It excludes renewals, hold periods and payout minimums. For other terms use the programme tools.<br>
+    <a href="/app/drafts">Review programme drafts</a></div>
   <form method="post" action="/app/import"><input type="hidden" name="revision" value="${revision}">
   <fieldset><legend>Programme terms</legend><div class="fields">
   ${field('programme','Programme reference')}${field('offering','Offering')}
@@ -22,6 +24,5 @@ export function form(revision:number) {
   ${field('refund','Refund reference')}${field('returned','Refunded on',date)}
   ${field('offset','Eligible refund (USD)',dollars)}
   </div></fieldset>
-  <p class="note">This calculation uses the same first-sale percentage on both tracks. It excludes renewals, hold periods and payout minimums. For other terms use the programme tools.</p>
   <button>Reconcile statement</button></form></section>`
 }

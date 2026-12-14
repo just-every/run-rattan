@@ -47,7 +47,7 @@ export async function rattan(request:Request,env:Bindings) {
     .map(key=>[key,url.searchParams.get(key)]))
   const recipient={actor:email,origin:url.origin,now,role:'sales' as const}
   if(request.method==='GET'){
-    if(path==='/app/drafts')return owner?frame(brand,draftView(book),true):deny(403)
+    if(path==='/app/drafts')return owner?frame(brand,draftView(book),true,200,'Programme drafts'):deny(403)
     if(path==='/docs/agents')return owner?guide(brand):deny(403)
     if(invitation){
       try{
@@ -55,13 +55,13 @@ export async function rattan(request:Request,env:Bindings) {
         return frame(brand,invite(offer as Parameters<typeof invite>[0],await offerRevision(book,offerId,recipient)),false)
       }catch{return deny(404)}
     }
-    if(path==='/app/import')return owner?frame(brand,form(revision),true):deny(403)
+    if(path==='/app/import')return owner?frame(brand,form(revision),true,200,'Shadow close'):deny(403)
     if(path!=='/app')return deny(404)
     const partner=url.searchParams.get('partner')??activeMemberships(book,email,now)[0]?.id
     try{
       const ctx=scope(book,email,owner,partner,url.origin,now)
       const visible=owner?revision:await membershipRevision(book,ctx)
-      return frame(brand,home(book,ctx,url,visible),owner)
+      return frame(brand,home(book,ctx,url,visible),owner,200,owner&&!book.partners.length?'Statements':undefined)
     }
     catch{return deny(403)}
   }

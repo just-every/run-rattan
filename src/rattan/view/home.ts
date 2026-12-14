@@ -1,3 +1,4 @@
+import { planning } from './planning.ts'
 import { programmeDrafts } from '../programme/drafts.ts'
 import { memberHome } from './kit.ts'
 import type { Book, Context, Fact } from '../model.ts'
@@ -7,14 +8,10 @@ import { esc } from './frame.ts'
 export function home(book:Book,ctx:Context,url:URL,revision:number|string) {
   const owner=ctx.role==='owner'
   if(!owner)return memberHome(book,ctx,String(revision))
-  const count=programmeDrafts(book).length
-  const drafts=`<div class="bar"><a href="/app/drafts">Programme drafts (${count})</a><small>Private to owners</small></div>`
   const partners=book.partners
-  if(!partners.length)return drafts+`<section class="hero"><div><div class="eyebrow">Partner programmes</div>
-    <h1>Show every partner how they earned it.</h1>
-    <p>Follow a sale from the first introduction to the last adjustment.</p></div>
-    <div class="panel"><h2>Your first statement</h2><p>Bring an introduction, competing checkout code, collection and refund. Compare credit without moving money.</p><br>
-    <a class="button" href="/app/import">Start a shadow close</a><p><a href="/docs/agents">Agent tools and partner invitations</a></p></div></section>`
+  const proposals=programmeDrafts(book)
+  if(!partners.length)return planning(proposals.slice().reverse())
+  const drafts=`<div class="bar"><a href="/app/drafts">Programme drafts (${proposals.length})</a><small>Private to owners</small></div>`
   const selected=url.searchParams.get('partner')??partners[0].id
   const partner=partners.find(p=>p.id===selected)
   if(!partner)throw Error('Unknown membership')
