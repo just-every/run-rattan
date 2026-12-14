@@ -1,6 +1,6 @@
 # Rattan: agent instructions
 
-Rattan is a Run Edit Run seed at just-every/run-rattan with the run site run-rattan.example: a product its company runs or
+Rattan is a Run Edit Run seed at just-every/run-rattan with the run site run-rattan.com: a product its company runs or
 changes to fit. Run `pnpm exec rer VERB` from the checkout after a frozen install.
 
 ## Launch for review

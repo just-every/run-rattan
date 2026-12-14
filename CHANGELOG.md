@@ -1,5 +1,9 @@
 # Rattan changes
 
+## Run site · Unreleased
+
+The homepage explains why an introduction earned credit over a checkout code and how a $25 refund reduced commission from $20 to $15. A separate statement shows how held earnings count toward the outstanding balance. Use Run Rattan to open the installation choices.
+
 ## 0.1.2 · 2026-12-14
 
 Open Programme drafts from Statements to compare hold periods and payment schedules. Each proposal shows its first unresolved term. Open its source to see every saved reason, including missing amounts behind a missing hold period.

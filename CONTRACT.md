@@ -31,7 +31,7 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 
 1. Under an accepted 20% agreement, a $100 eligible collection and a $25 partial refund show a $20 commission and a $5 reduction. The agency has $15 outstanding and the competing affiliate has zero.
 2. The owner can expand the sale to trace both claims, the terms and the receipt references. Repeating the same close leaves the original statement unchanged.
-3. The statement is separate from live obligations. The shadow batch offers zero for submission.
+3. The statement is separate from live obligations. The shadow batch offers zero for submission. A visitor can follow the example on the public homepage and open the Run choices without signing in.
 
 ## Target clauses
 
@@ -293,11 +293,11 @@ No field outcomes are claimed. Partner evidence belongs in the installation.
 
 | Claim | Clauses |
 | --- | --- |
-| Run affiliate sales and agency referrals in one partner programme. | PARTNER-001, PARTNER-002, PARTNER-004, PARTNER-005, PARTNER-006 |
-| Give each partner their own links, deal progress and statements. | PARTNER-003, PARTNER-004, PARTNER-005, PARTNER-010, PARTNER-011 |
-| See why a commission was earned, adjusted or paid. | PARTNER-007, PARTNER-008, PARTNER-009, PARTNER-010 |
-| Bring over your existing programme and compare the balances before you switch. | PARTNER-012 |
-| Have your agent carry referrals and competing claims through to evidenced outcomes within your programme terms. | PARTNER-005, PARTNER-006, PARTNER-013 |
+| Trace both claims and see why the agreement credits the introduction. | PARTNER-018, PARTNER-006 |
+| Recalculate commission on the remaining sale after a partial refund. | PARTNER-018, PARTNER-008, PARTNER-009 |
+| Compare a past sale without changing live balances or moving money. | PARTNER-018 |
+| See which earnings are on hold within a partner’s outstanding balance and which payments are confirmed. | PARTNER-003, PARTNER-010 |
+| Distinguish an unspecified hold from zero days in a private proposal. | PARTNER-001 |
 
 ## Status
 

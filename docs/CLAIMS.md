@@ -6,10 +6,10 @@ A product claim is done when every clause behind it is done, missing when every 
 
 | # | Claim | Clauses | Status |
 | --- | --- | --- | --- |
-| 1 | Run affiliate sales and agency referrals in one partner programme. | `PARTNER-001` partial; `PARTNER-002` partial; `PARTNER-004` partial; `PARTNER-005` partial; `PARTNER-006` done | partial |
-| 2 | Give each partner their own links, deal progress and statements. | `PARTNER-003` partial; `PARTNER-004` partial; `PARTNER-005` partial; `PARTNER-010` partial; `PARTNER-011` done | partial |
-| 3 | See why a commission was earned, adjusted or paid. | `PARTNER-007` partial; `PARTNER-008` done; `PARTNER-009` done; `PARTNER-010` partial | partial |
-| 4 | Bring over your existing programme and compare the balances before you switch. | `PARTNER-012` partial | partial |
-| 5 | Have your agent carry referrals and competing claims through to evidenced outcomes within your programme terms. | `PARTNER-005` partial; `PARTNER-006` done; `PARTNER-013` partial | partial |
+| 1 | Trace both claims and see why the agreement credits the introduction. | `PARTNER-018` done; `PARTNER-006` done | done |
+| 2 | Recalculate commission on the remaining sale after a partial refund. | `PARTNER-018` done; `PARTNER-008` done; `PARTNER-009` done | done |
+| 3 | Compare a past sale without changing live balances or moving money. | `PARTNER-018` done | done |
+| 4 | See which earnings are on hold within a partner’s outstanding balance and which payments are confirmed. | `PARTNER-003` partial; `PARTNER-010` partial | partial |
+| 5 | Distinguish an unspecified hold from zero days in a private proposal. | `PARTNER-001` partial | partial |
 
-Claims: 5; 0 done, 5 partial, 0 missing.
+Claims: 5; 3 done, 2 partial, 0 missing.

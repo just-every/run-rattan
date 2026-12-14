@@ -43,6 +43,10 @@
       "sha256": "7f5f61b7c2548b27e2fc5c3e7b10bd874bb1de2232a98531c97b09dcd4043d73",
       "executable": false
     },
+    ".github/workflows/run-site.yml": {
+      "sha256": "1466e0cc78eeee30a85f1602c0b4bbb74f053fc9f1aa723635c5f0fc5a0f19b0",
+      "executable": false
+    },
     ".github/workflows/verify.yml": {
       "sha256": "13db4bf6d75a5cd1263256c00ce9462420094bf8762c742515f84b94f1dd3e4e",
       "executable": false
@@ -56,11 +60,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c4c9385719143d19cbebfb76fefb810dd4cb32e2bdda0bafbf8899f73e72573f",
+      "sha256": "6ce070785593abfeb7f372f2523232ba8a6c5e10ac65ba25bfa3bd8f5f3b1b4f",
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "e12091f4b2d50bd774958e841adbf8b0c53cb0d1aea4d36406a0b988a517b060",
+      "sha256": "1647982ae5922ce710ee5af1ec3faddcd31bc2bec5a8faddffbdf39e10900cc8",
       "executable": false
     },
     "base-copies.json": {
@@ -72,15 +76,15 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "ecb188321c7323b3675fd1a0872f808772fe6c4114c6fded9cce963e32ba74a8",
+      "sha256": "072d0a0cc1679664fa4a2fd53ed2bc5a153440f523d30b95f586edf7bc089952",
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0a3c7b7754b996cc2488c2c84b4f250e977b29e97f4a573f2785e40c2fb4a8b4",
+      "sha256": "205a5108c0971e6f933d354c30ebdb8a237613efe8711d29566a819634ba3c21",
       "executable": false
     },
     "deploy-site.json": {
-      "sha256": "5e73ed9297e0c55093778984dd7498c5c6fdeb282b3f9ba89226e91b879d4d78",
+      "sha256": "c08b951d25d2c8b00225ced87e3c537f1a27c5787f9e93b4931462a94f9ebcf1",
       "executable": false
     },
     "deploy.json": {
@@ -88,7 +92,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "5bba509ec7054f03010fac6eb3b6f871e2a9ff3650eedef6a64299f3cda5e905",
+      "sha256": "f58c50731f3bc47a2ce930a8494c9cb07ea79f3c186c1fd62ec31cfb65eb3a7b",
       "executable": false
     },
     "docs/programme.md": {
@@ -2223,12 +2227,24 @@
       "sha256": "1de8cb63bacfb54b2bebf0ad1b1c590e376a2600cafdd8ffba9ed4e85fb05037",
       "executable": false
     },
+    "src/site/home.css": {
+      "sha256": "7e3123f42ae33b16d4a2d0be7df35998d7988f04e16998e47c485af4761f9f23",
+      "executable": false
+    },
+    "src/site/home.ts": {
+      "sha256": "17d2566203c98625708076a64145f91469508846faf5f7adb9c45d1b18af63e3",
+      "executable": false
+    },
     "src/site/pages.ts": {
-      "sha256": "b258e15a4172988338800dd4e405970ac93777dcad8afeaed070a5f42ada122e",
+      "sha256": "d0ddd10bd8ea14d56a7d43a95cf8cd5fa5ed8a52a32ffc5faa9ad1b6b025d4f0",
       "executable": false
     },
     "src/site/run.json": {
       "sha256": "345c752f3ed127c432c41592e059e4c51b253eafe30206815efa445a91a51900",
+      "executable": false
+    },
+    "src/site/story.ts": {
+      "sha256": "1be219b16aaee1e8ccd776815f0cfebed9d0259f79323fe5a6454268c8c95489",
       "executable": false
     },
     "tests/actions.test.mjs": {

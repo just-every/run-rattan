@@ -29,7 +29,7 @@ Core · published · **done** · From new · Cites BASE-ROLE-001
 
 1. Under an accepted 20% agreement, a $100 eligible collection and a $25 partial refund show a $20 commission and a $5 reduction. The agency has $15 outstanding and the competing affiliate has zero.
 2. The owner can expand the sale to trace both claims, the terms and the receipt references. Repeating the same close leaves the original statement unchanged.
-3. The statement is separate from live obligations. The shadow batch offers zero for submission.
+3. The statement is separate from live obligations. The shadow batch offers zero for submission. A visitor can follow the example on the public homepage and open the Run choices without signing in.
 
 **Evidence.** `tests/open.mjs`, `tests/agent.test.mjs`
 **Gap.** None.
