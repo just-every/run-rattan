@@ -1,5 +1,9 @@
 # Rattan changes
 
+## 0.1.4 · 2026-12-14
+
+In Statements, see which introduction earned a commission and whether refunds reduced it or offset it in full. Expand the sale to check each amount and reference.
+
 ## 0.1.3 · 2026-12-14
 
 When partners share a name, choose the membership ID in Statements and check that the same ID appears in the heading. Partners with unique names still appear by name alone.

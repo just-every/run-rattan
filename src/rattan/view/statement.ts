@@ -1,8 +1,25 @@
-import type { Book, Context, Fact, Partner } from '../model.ts'
+import type { Book, Context, Fact, Line, Partner } from '../model.ts'
 import { esc, money, row } from './frame.ts'
 
 const total=(items:{cents:number}[])=>items.reduce((n,l)=>n+l.cents,0)
 const day=(value:string)=>new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value))
+
+function commissionNote(entries:Line[],facts:Fact[]) {
+  const credits=entries.filter(l=>l.factId===l.saleId)
+  if(credits.length!==1)return ''
+  const credit=credits[0]
+  if(entries.length===1)return credit.cents===0?'No commission earned':''
+  const offsets=entries.filter(l=>l!==credit)
+  // Only describe a refund offset when the entire reduction traces to refund facts.
+  if(credit.cents<=0||offsets.some(l=>l.cents>=0||l.claimId!==credit.claimId||l.termsId!==credit.termsId))return ''
+  const refunds=offsets.every(l=>facts.some(f=>f.id===l.factId&&f.saleId===l.saleId&&f.mode===l.mode&&f.kind==='refund'))
+  if(!refunds)return offsets.length===1?offsets[0].reason+' · '+money(offsets[0].cents):''
+  const count=new Set(offsets.map(l=>l.factId)).size
+  const subject=count===1?'Refund':count+' refunds'
+  const reduction=-total(offsets)
+  if(reduction===credit.cents)return subject+' fully offset the '+money(credit.cents)+' commission'
+  return subject+' reduced the '+money(credit.cents)+' commission by '+money(reduction)
+}
 
 export function statement(book:Book,partner:Partner,mode:Fact['mode'],ctx:Context,revision:number,heading:string) {
   const owner=ctx.role==='owner'
@@ -20,7 +37,9 @@ export function statement(book:Book,partner:Partner,mode:Fact['mode'],ctx:Contex
     const decision=book.decisions.find(d=>d.saleId===id)
     const claims=book.claims.filter(c=>decision?.considered.includes(c.id)&&(owner||c.partnerId===partner.id))
     const terms=book.terms.find(t=>t.id===entries[0].termsId)
-    return `<details><summary><span>${money(total(entries))}</span>${esc(sale?.offering??'Sale')} · ${esc(owner?sale?.evidence??id:id)}</summary><div class="detail">
+    const intro=claims.find(c=>c.id===decision?.claimId&&c.partnerId===partner.id&&c.kind==='introduction'&&entries.every(l=>l.claimId===c.id))
+    const note=owner?[intro&&'Introduction '+intro.evidence,commissionNote(entries,book.facts)].filter(Boolean).join(' · '):''
+    return `<details><summary><span>${money(total(entries))}</span>${esc(sale?.offering??'Sale')} · ${esc(owner?sale?.evidence??id:id)}${note?'<br><small>'+esc(note)+'</small>':''}</summary><div class="detail">
       ${owner&&decision?'<p>'+esc(decision.reason)+'</p>':''}
       ${claims.map(c=>row((c.id===decision?.claimId?'Credited ':'Considered ')+c.kind,(owner?book.partners.find(p=>p.id===c.partnerId)?.name+' · ':'')+day(c.occurredAt)+(owner?' · '+c.evidence:''))).join('')}
       ${terms?row('Terms '+(mode==='shadow'?partner.evidence:terms.id),terms.rateBps?terms.rateBps/100+'% of net collections':money(terms.bounty)+' first sale'):''}
