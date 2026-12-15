@@ -1,7 +1,7 @@
 {
-  "version": "0.1.4",
-  "previousVersion": "0.1.3",
-  "publicReleaseNotes": "In Statements, see which introduction earned a commission and whether refunds reduced it or offset it in full. Expand the sale to check each amount and reference.",
+  "version": "0.1.5",
+  "previousVersion": "0.1.4",
+  "publicReleaseNotes": "Trace each sale from the first claim through refunds and recorded settlements. Search statements, compare claims, preview the partner view and download a CSV. New guides cover shadow closes, payouts and moving a programme.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",

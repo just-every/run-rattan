@@ -1,0 +1,65 @@
+.balance .figure{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;text-decoration:none;color:inherit;font-size:18px}
+.balance .figure strong{font-weight:550;text-align:right}
+.balance a.figure:hover{text-decoration:underline}
+.balance .gross,.balance .due{border-top:1px solid var(--line);padding-top:18px;margin-top:14px}
+.balance .due,.balance .due strong{font-weight:800;font-size:22px;letter-spacing:-.025em}
+.balance .due strong{font-size:30px}
+.action{margin-top:18px;gap:10px}
+.action>button,.action>.button{min-height:50px;font-size:18px}
+.action>:first-child{flex:1}
+.modes{margin:16px 0;font-size:14px;text-transform:capitalize}
+.modes a{padding:7px 16px}
+.sale{border:0;margin:0}
+.sale>summary{border-radius:10px;padding:16px 18px;background:var(--grey);margin:10px 0}
+.sale>summary strong{float:right;margin-left:10px}
+.sale>summary small{margin-top:4px}
+.sale>.bar{color:var(--muted);font-size:14px;padding-right:16px}
+.timeline{list-style:none;padding:0;margin:0;--date:150px;--gap:22px}
+.timeline>li{display:grid;grid-template-columns:var(--date) minmax(0,1fr);column-gap:calc(var(--gap)*2);align-items:center;position:relative;margin:0 0 14px}
+.timeline>li:before,.timeline>li:after{content:'';position:absolute;left:calc(var(--date) + var(--gap));background:var(--iris);transform:translateX(-50%)}
+.timeline>li:before{top:50%;height:calc(100% + 14px);width:2px;background:#bbb5d4}
+.timeline>li:after{width:12px;height:12px;border:2px solid var(--iris);border-radius:50%;top:calc(50% - 8px)}
+.timeline>.hollow:after{background:white}
+.timeline>li:last-child:before{display:none}
+.timeline>li>time,.timeline>li>span{font-weight:540;font-size:15px}
+.timeline time:before{content:attr(data-week)}
+.timeline .fold details{grid-column:1/-1;position:relative;z-index:1;padding-inline:10px;margin:0}
+.timeline .fold .timeline{margin-top:14px}
+.event{display:flex;align-items:center;gap:12px;padding:13px 17px;min-height:70px;flex-wrap:wrap}
+.event>div{flex:1 1 200px}
+.event p{font-size:15px;margin-top:3px}
+.event strong{text-align:right;font-size:18px;margin-left:auto}
+h1 .tag{letter-spacing:normal;vertical-align:middle}
+.tag{display:inline-block;border-radius:6px;background:#eeedf2;font-size:14px;font-weight:630;line-height:1.35;padding:3px 8px;color:var(--ink)}
+.lemon{background:#fddb48}.pink{background:#ffb8de}
+.steps{--date:0px;--gap:24px;margin:24px 0}
+.steps>li>*{grid-column:2}
+.steps>li:before{top:34px}
+.steps>li:after{top:26px}
+fieldset{padding:10px 22px 24px}
+legend{font-weight:760;font-size:20px;padding:0 8px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:16px}
+.compare .fields{align-items:start}
+.paper{margin-top:22px}
+.paper .row:last-of-type{font-weight:700}
+@media(max-width:1220px){.timeline:not(.steps){--date:115px;--gap:17px}.balance .due{flex-wrap:wrap}}
+@media(max-width:660px){
+  .balance{padding:14px 16px;background:#f9f8ff}
+  .balance h2{font-size:20px;margin-bottom:5px}
+  .balance .figure,.balance .due{font-size:15px;padding:3px 0;margin:0}.balance .gross{border:0}.balance .due{font-size:16px;margin-top:5px;padding-top:5px}.balance .due strong{font-size:22px}
+  .action .tip:after{top:auto;bottom:105%}
+  .timeline:not(.steps),.steps{--date:0px;--gap:12px}
+  .timeline>li{padding-left:28px;display:block}
+  .timeline>li:after,.steps>li:after{top:4px;left:8px}
+  .timeline>li:before,.steps>li:before{top:10px;left:8px}
+  .timeline>li>time,.timeline>li>span{display:block;margin-bottom:5px;font-size:14px;color:var(--muted)}
+  .event{padding:12px;gap:7px}.event>div{flex-basis:100%}.event strong{text-align:left;margin:0}.event strong small{display:inline;margin-left:10px}.event p{font-size:14px}
+  .fields{grid-template-columns:1fr}.steps>li:after{top:22px}.steps>li:before{top:25px}
+  .sale>summary{padding:13px 12px}.sale>summary small{clear:right}.tag{font-size:13px}
+}
+.compare{border:0;height:100dvh;max-height:none;margin:0 0 0 auto;width:min(680px,100%);max-width:100%;padding:24px;color:inherit;overflow-wrap:anywhere}
+.compare::backdrop{background:#100d2555}
+.compare form{text-align:right}
+.compare .fields{padding-inline:0}
+.unavailable .row{color:var(--muted);background:var(--grey)}
+.brand img{display:block}

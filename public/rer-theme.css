@@ -1,24 +1,23 @@
-/* This edition's declared theme. The installer, sign-in, confirmation, /setup
-   read these --rer-* tokens; the app serves this file and its fonts.
-   Buttons and every --rer-accent take the colour chosen at setup
-   (src/branding.json primaryColor); never declare the accent here. */
-@font-face {
-  font-family: Outfit;
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url('/fonts/outfit/outfit-latin-wght-normal.woff2') format('woff2');
-}
+@font-face{font-family:Outfit;font-weight:100 900;font-display:swap;src:url('/fonts/outfit/outfit-latin-wght-normal.woff2') format('woff2')}
+@font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url('/fonts/archivo/archivo-latin-standard-normal.woff2') format('woff2')}
+@font-face{font-family:Kalam;font-weight:700;font-display:swap;src:url('/fonts/kalam/kalam-latin-700-normal.woff2') format('woff2')}
 :root {
   --rer-font-body: Outfit, Arial, sans-serif;
-  --rer-font-heading: Outfit, Arial, sans-serif;
-  --rer-page: #f4f6f5;
+  --rer-font-heading: Archivo, Arial, sans-serif;
+  --rer-page: #fffdfa;
   --rer-surface: #ffffff;
-  --rer-text: #1b2724;
-  --rer-muted: #4a5a55;
-  --rer-border: #6b7c76;
-  --rer-focus: #1b2724;
-  --rer-link: #1f5f52;
-  --rer-radius: 12px;
-  --rer-logo: url('/brand/mark.svg');
+  --rer-text: #100d25;
+  --rer-muted: #514c60;
+  --rer-border: #787584;
+  --rer-focus: #4122c4;
+  --rer-link: #4931c6;
+  --rer-radius: 6px;
+  --rer-logo: url('/brand/mark-32.svg');
 }
+html.rer-themed body:has(form[action="/setup"]){
+  background:linear-gradient(transparent 58%,#fddd40 95%),radial-gradient(circle,#e6aa31 20%,transparent 22%) 0 0/18px 18px,#fddd40
+}
+html.rer-themed body main:has(form[action="/setup"]){border:3px solid var(--rer-text);box-shadow:7px 7px var(--rer-text);background:white;padding:clamp(20px,4vw,42px);border-radius:3px}
+html.rer-themed body main>p.rer-brand{font:900 32px/1 Archivo,sans-serif;letter-spacing:-.04em;color:var(--rer-text)}
+html.rer-themed body main>p.rer-brand img[src="/brand/mark.svg"]{content:url('/brand/mark-32.svg')}
+html.rer-themed body main>p.rer-brand+h1{font:900 clamp(34px,5vw,48px)/1 Archivo,sans-serif;letter-spacing:-.05em}

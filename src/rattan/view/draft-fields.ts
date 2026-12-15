@@ -1,6 +1,6 @@
 import type { programmeDrafts } from '../programme/drafts.ts'
 import { termFields, nonnegative } from '../programme/terms.ts'
-import { esc } from './frame.ts'
+import { esc, money } from './frame.ts'
 
 export type Draft = ReturnType<typeof programmeDrafts>[number]
 
@@ -49,8 +49,13 @@ export function savedTerms(draft:Draft) {
   const {terms,unresolved}=draft
   return termFields.filter(name=>Object.hasOwn(terms,name)||name==='holdDays').map(name=>{
     const invalid=unresolved.some(issue=>issue.field===name)
-    return `<div class="row${name==='holdDays'?' hold':''}"><span>${fieldLabel(draft,name)}</span>
-      <strong>${esc(supplied(terms[name],invalid))}</strong></div>`
+    const number=nonnegative(terms[name])
+    const human=number!==undefined&&!invalid&&!unresolved.some(i=>i.field==='currency')&&isAmount(name)
+    const percent=number!==undefined&&!invalid&&name==='rateBps'
+    const label=human?labels[name]+' (USD)':percent?'Rate':fieldLabel(draft,name)
+    const value=human?money(number!):percent?number!/100+'%':supplied(terms[name],invalid)
+    return `<div class="row${name==='holdDays'?' hold':''}"><span>${label}</span>
+      <strong>${esc(value)}</strong></div>`
   }).join('')
 }
 

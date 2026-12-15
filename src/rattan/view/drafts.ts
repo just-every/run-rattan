@@ -4,7 +4,7 @@ import { programmeDrafts } from '../programme/drafts.ts'
 import { esc } from './frame.ts'
 import { type Draft, days, issueDetail, question, savedTerms, status } from './draft-fields.ts'
 import { commonOffering, economics, illustrations, sameProposalTerms } from './draft-economics.ts'
-import { draftStyle } from './draft-style.ts'
+
 
 const date=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
 const stamp=(at:string)=>`<time datetime="${esc(at)}">${date.format(new Date(at))} · ${esc(at.slice(11,16))} UTC</time>`
@@ -12,17 +12,17 @@ const sign='<span class="sign" aria-hidden="true"></span>'
 
 function summary(d:Draft,i:number,showOffering:boolean) {
   const interval=(label:string,key:string)=>`<span class="${key==='holdDays'?'hold':''}"><span>${label}</span><b>${esc(days(d.terms[key]))}</b></span>`
-  return `<details id="draft-${i}" class="draft${d.unresolved.length?' unresolved':''}"${i===0?' open':''}>
+  return `<details id="draft-${i}" class="draft" data-draft="${i}" data-state="${d.unresolved.length?' unresolved':''}"${i===0?' open':''}>
     <summary aria-controls="reading-${i} record-${i}">
       <span class="identity">${showOffering?`<span>${esc(d.terms.offering??'Offering not set')}</span>`:''}
-        <b>${esc(d.id)}</b><span>${status(d)}</span><small>Saved ${stamp(d.savedAt)}</small></span>
+        <b>${esc(d.id)}</b><span>${d.unresolved.length?d.unresolved.length+' unresolved':'Complete proposal'} · ${status(d)}</span><small>Saved ${stamp(d.savedAt)}</small></span>
       <span class="times">${interval('Referral window','windowDays')}${interval('Hold period','holdDays')}${interval('Renewals','renewalDays')}</span>
       ${sign}
     </summary></details>`
 }
 
 function record(d:Draft,i:number) {
-  return `<details class="record" id="record-${i}">
+  return `<details class="record" data-read="${i}" id="record-${i}">
     <summary><span>${esc(d.id)} · Source, assumptions and saved terms</span>${sign}</summary>
     <div class="saved">
       <small>Saved by ${esc(d.savedBy)} · ${stamp(d.savedAt)}</small>
@@ -38,7 +38,7 @@ function record(d:Draft,i:number) {
 function reading(d:Draft,i:number,shared:boolean) {
   const count=d.unresolved.length
   const label=count===0?'Examples at save time':count===1?'One open question':count+' open questions'
-  return `<section id="reading-${i}">
+  return `<section data-read="${i}" id="reading-${i}">
     <div class="eyebrow"><span>${esc(d.id)}</span> · ${label}</div>
     ${count?question(d):illustrations(d)}
     ${nextStep(d)}
@@ -55,9 +55,9 @@ export function draftView(book:Book) {
   if(!drafts.length)return `<section class="narrow empty">${crumb}<div class="eyebrow">Private to owners</div>
     <h1>No drafts yet</h1><p>${firstRequest}</p>
     <p>${saving}</p>${guide}</section>`
-  return `<style>${draftStyle(drafts.length)}</style>
+  return `<section class="proposals">
     ${crumb}<h1>${esc(offering??'Programme drafts')}</h1>
-    <p class="privacy"><b>Private to owners.</b> ${saving} A complete draft grants no approval.</p>
+    <p class="privacy"><b>Private to owners.</b> Review the proposal and open questions before agreeing terms. ${saving} A complete draft grants no approval.</p>
     ${drafts.map((d,i)=>summary(d,i,!offering)).join('')}
     <div class="readings">
       ${drafts.map((d,i)=>reading(d,i,shared)).join('')}
@@ -65,5 +65,5 @@ export function draftView(book:Book) {
     </div>
     <div class="help">${guide}
       <small>For changes, ask your paired agent for a fresh preview and a new private draft ID.</small></div>
-    <div class="records">${drafts.map(record).join('')}</div>`
+    <div class="records">${drafts.map(record).join('')}</div></section>`
 }

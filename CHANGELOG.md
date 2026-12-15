@@ -1,5 +1,9 @@
 # Rattan changes
 
+## 0.1.5 · 2026-12-15
+
+Trace each sale from the first claim through refunds and recorded settlements. Search statements, compare claims, preview the partner view and download a CSV. New guides cover shadow closes, payouts and moving a programme.
+
 ## 0.1.4 · 2026-12-14
 
 In Statements, see which introduction earned a commission and whether refunds reduced it or offset it in full. Expand the sale to check each amount and reference.

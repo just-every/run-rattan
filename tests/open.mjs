@@ -17,7 +17,7 @@ try {
   await page.waitForURL(url=>url.pathname==='/app')
   await page.getByRole('link',{name:'Start a shadow close'}).click()
   for (const [key,value] of Object.entries(example)) await page.locator('[name="'+key+'"]').fill(value)
-  await page.getByRole('button',{name:'Reconcile statement'}).click()
+  await page.getByRole('button',{name:'Run shadow close'}).click()
   await page.waitForSelector('[data-cents="1500"]')
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:930})

@@ -14,3 +14,7 @@ at weights 400, 500 and 700. Ascent, descent and line gap match Outfit's
 1000, -260 and 0 per 1000 units, divided by each scale. Matching metrics reduces
 layout movement; different glyph designs cannot have identical widths in every
 piece of text. Recalculate the fallback and preload when changing the brand font.
+
+Archivo Variable and Kalam Bold are self-hosted Latin WOFF2 subsets from
+Fontsource. Their SIL Open Font License 1.1 files are in `archivo/LICENSE`
+and `kalam/LICENSE`. The theme loads them locally.

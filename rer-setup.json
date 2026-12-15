@@ -26,7 +26,7 @@
       "label": "Brand color",
       "kind": "colour",
       "required": true,
-      "default": "#29296C",
+      "default": "#5944DE",
       "group": "application"
     },
     {

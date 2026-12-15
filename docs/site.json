@@ -1,0 +1,16 @@
+{
+  "sections": [
+    {"title":"Start here","pages":[
+      {"slug":"","label":"Overview","source":"overview.md"},
+      {"slug":"getting-started","label":"Your first shadow close","source":"getting-started.md"}
+    ]},
+    {"title":"Follow a sale","pages":[
+      {"slug":"statements","label":"Statements and refunds","source":"statements.md"},
+      {"slug":"payouts","label":"Payouts and reports","source":"payouts.md"}
+    ]},
+    {"title":"Run a programme","pages":[
+      {"slug":"move-in","label":"Move an existing programme","source":"move-in.md"},
+      {"slug":"programme","label":"Agent tools and terms","source":"programme.md"}
+    ]}
+  ]
+}

@@ -26,6 +26,9 @@ test('One credited agency, net refund, Pause, competing batches and a replayed r
   const statement=()=>request(new Request(new URL(result.headers.get('location'),origin),{headers:{cookie}}))
   const balance=async()=>Number((await (await statement()).text()).match(/data-cents="(-?\d+)"/)?.[1])
   assert.equal(await balance(),1500)
+  const preview=await (await request(new Request(new URL(result.headers.get('location')+'&preview=1',origin),{headers:{cookie}}))).text()
+  assert.ok(preview.includes(example.sale)&&preview.includes(example.refund))
+  assert.ok(!preview.includes(example.affiliate)&&!preview.includes(example.code))
   const state=()=>doneState(tool)
   const book=(await state()).result
   assert.equal(book.unresolved.length,0)

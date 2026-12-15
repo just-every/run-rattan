@@ -1,4 +1,6 @@
 import { membershipRevision, offerRevision } from './revision.ts'
+import { partners, programme, payouts } from './view/management.ts'
+import { download, reports } from './view/reports.ts'
 import { draftView } from './view/drafts.ts'
 import { guide } from './view/guide.ts'
 import { stripe } from './billing/route.ts'
@@ -47,6 +49,19 @@ export async function rattan(request:Request,env:Bindings) {
     .map(key=>[key,url.searchParams.get(key)]))
   const recipient={actor:email,origin:url.origin,now,role:'sales' as const}
   if(request.method==='GET'){
+    if(['/app/partners','/app/programme','/app/payouts','/app/reports','/app/report.csv'].includes(path)){
+      if(!owner)return deny(403)
+      const ctx=scope(book,email,true,undefined,url.origin,now)
+      if(path==='/app/partners')return frame(brand,partners(book,ctx),true,200,'Partners')
+      if(path==='/app/programme')return frame(brand,programme(book,url.searchParams),true,200,'Programme')
+      if(path==='/app/payouts')return frame(brand,payouts(book,ctx,url.searchParams),true,200,'Payouts')
+      try{
+        if(path==='/app/report.csv')return download(book,ctx,url.searchParams)
+        return frame(brand,reports(book,ctx,url.searchParams),true,200,'Reports')
+      }catch{
+        return frame(brand,'<h1>Check the report filters</h1><a href="/app/reports">Return to Reports</a>',true,400,'Reports')
+      }
+    }
     if(path==='/app/drafts')return owner?frame(brand,draftView(book),true,200,'Programme drafts'):deny(403)
     if(path==='/docs/agents')return owner?guide(brand):deny(403)
     if(invitation){
@@ -80,8 +95,8 @@ export async function rattan(request:Request,env:Bindings) {
     const ctx=scope(book,email,owner,input.partnerId,url.origin,now)
     if(path==='/app/import'&&owner){
       if(version!==String(revision))throw new Conflict('The statement changed. Reopen it before continuing.')
-      const {result}=await execute(env.DB,{shadow},'shadow',input,ctx,true,revision)
-      return redirect('/app?mode=shadow&partner='+encodeURIComponent((result as {partnerId:string}).partnerId))
+      const {result,revision:after}=await execute(env.DB,{shadow},'shadow',input,ctx,true,revision)
+      return redirect('/app?mode=shadow&partner='+encodeURIComponent((result as {partnerId:string}).partnerId)+(after===revision?'&unchanged='+revision:''))
     }
     if(path==='/app/dispute'){
       const claim=book.claims.find(c=>c.id===input.claimId&&c.partnerId===input.partnerId)

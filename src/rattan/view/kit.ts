@@ -10,30 +10,38 @@ export function memberHome(book:Book,ctx:Context,revision:string){
   const chooser=memberships.length>1?`<form class="bar" action="/app" method="get"><nav><select aria-label="Programme membership" name="partner">
     ${memberships.map(member=>`<option value="${esc(member.id)}"${member.id===ctx.partnerId?' selected':''}>${esc(member.name)} · ${esc(book.terms.find(term=>term.id===member.termsId)?.programme??'')}</option>`).join('')}
     </select><button>View programme</button></nav></form>`:''
-  const finance=view.finance
-  const available=finance?finance.earnings.accruedCents-finance.statements.flatMap(s=>s.receipts)
-    .filter(r=>r.status==='settled').reduce((sum,r)=>sum+r.cents,0):0
   const claims=view.claims.map(c=>{
     const decisions=book.decisions.filter(d=>d.considered.includes(c.id)&&book.facts.some(f=>f.id===d.saleId&&f.mode==='live'))
-    return `<details><summary>${esc(c.offering)} · ${esc(c.status.replaceAll('_',' '))}</summary><div class="detail">
-    ${row(c.kind,c.occurredAt.slice(0,10))}
+    return `<details><summary>${esc(c.offering)} · ${esc(c.status.replaceAll('_',' '))}
+    <small>${esc(c.kind)} · ${esc(c.occurredAt.slice(0,10))}</small></summary><div class="detail">
     ${decisions.map(d=>`<form method="post" action="/app/dispute">
     <input type="hidden" name="revision" value="${revision}"><input type="hidden" name="partnerId" value="${esc(view.partnerId)}">
     <input type="hidden" name="saleId" value="${esc(d.saleId)}"><input type="hidden" name="claimId" value="${esc(c.id)}">
     <label>Evidence for a correction<input name="evidence" required maxlength="250"></label><br><button>Record dispute</button></form>`).join('')}</div></details>`
   })
-  return chooser+`<section class="hero"><div><div class="eyebrow">Partner programme</div><h1>${esc(view.partnerName)}</h1>
-    <p>${esc(view.terms?.programme??'')} · ${esc(view.terms?.offering??'')}</p></div>
-    <div class="panel">${finance?`<div class="eyebrow">Outstanding · USD</div><div class="amount">${money(available)}</div>
-      ${row('Earned',money(finance.earnings.accruedCents))}${row('On hold',money(finance.earnings.heldCents))}`:
-      '<h2>Sales access</h2><p>Follow your submissions and see current materials.</p>'}</div></section>
-    ${finance?`<h2>Statement</h2><div class="panel">${finance.items.map(line=>row(line.occurredAt.slice(0,10)+
-      ('saleId' in line?' · '+line.saleId+' · '+money(line.basis!)+' basis':''),money(line.cents))).join('')||'<p>No earnings yet.</p>'}
-      ${finance.statements.flatMap(batch=>batch.receipts.map(r=>row(r.status+' · '+r.occurredAt.slice(0,10),money(r.cents)))).join('')}</div>`:''}
-    <div class="bar"><h2>Referrals</h2></div>${claims.join('')||'<p>No referrals yet.</p>'}
+  return chooser+paper(view)+`    <div class="bar"><h2>Referrals</h2></div>${claims.join('')||'<p>No referrals yet.</p>'}
     <div class="bar"><h2>Links and materials</h2></div>
     <div class="panel"><h3>Required disclosure</h3><p>${esc(view.terms?.disclosure??'Terms unavailable')}</p>
     ${view.links.map(link=>row(link.code??'Referral link',ctx.origin+'/r/'+encodeURIComponent(link.id))).join('')}
     ${view.materials.map(m=>`<h3>${esc(m.title)}</h3><p>${esc(m.issues.length?m.issues.join(', '):'text' in m?m.text:m.url)}</p><small>${esc(m.source)}</small>`).join('')}
     ${view.dispute?row('Questions',view.dispute.email):''}</div>`
+}
+
+// The preview and the portal take the same scoped projection. No owner records enter this renderer.
+export function paper(view:ReturnType<typeof partnerView>){
+  const finance=view.finance
+  const header=`<div class="eyebrow">Partner programme</div><h1>${esc(view.partnerName)}</h1>
+    <p class="lead">${esc(view.terms?.programme??'')} · ${esc(view.terms?.offering??'')}</p>`
+  if(!finance)return header+'<h2>Sales access</h2><p>Follow your submissions and see current materials.</p>'
+  const receipts=finance.statements.flatMap(s=>s.receipts)
+  const paid=receipts.filter(r=>r.status==='settled').reduce((n,r)=>n+r.cents,0)
+  const {accruedCents,heldCents}=finance.earnings
+  return `<article class="panel paper">${header}
+    <h2>Statement</h2>${finance.items.map(l=>row(l.occurredAt.slice(0,10)+
+      ('saleId' in l?' · '+l.saleId+' · '+money(l.basis!)+' basis · '+(l.reason??'Adjustment'):''),money(l.cents))).join('')||'<p>No earnings yet.</p>'}
+    ${row('Earned',money(accruedCents))}${row('On hold',money(heldCents))}
+    ${row('Recorded settlements',money(paid))}${row('Outstanding · USD',money(accruedCents-paid))}
+    <h3>Settlement history</h3>${finance.statements.map(s=>row('Prepared · '+s.cutoff.slice(0,10),money(s.cents))+
+      s.receipts.map(r=>row((r.status==='unknown'?'Outcome unknown':r.status)+' · '+r.occurredAt.slice(0,10),money(r.cents))).join('')).join('')||
+        '<p>No batches prepared. A statement alone does not show payment.</p>'}</article>`
 }

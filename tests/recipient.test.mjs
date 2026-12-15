@@ -127,6 +127,9 @@ test('offer sign-in returns to the invitation, revoked offers hide assent, and a
   const version=await offerFormRevision(state,person.cookie,reapply)
   const accepted=await request(post(reapply,person.cookie,{termsId:approved.termsId,revision:version}))
   assert.equal(accepted.headers.get('location'),'/app?partner=affiliate')
+  for(const path of ['/app/reports','/app/payouts','/app/partners','/app/programme','/app/report.csv?mode=shadow']){
+    assert.equal((await read(path,person.cookie)).status,403)
+  }
   const portal=await (await read(accepted.headers.get('location'),person.cookie)).text()
   assert.match(portal,/<h1>Stella Affiliate<\/h1>/)
   assert.match(portal,/value="stella-media"/)

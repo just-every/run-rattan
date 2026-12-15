@@ -1,0 +1,67 @@
+.columns,.entry summary{display:grid;grid-template-columns:2fr .9fr .55fr 1.1fr 1.1fr;gap:12px;align-items:center;padding:16px 44px;font-size:15px}
+.index{padding:0}.columns{font-size:14px;color:var(--muted);font-weight:650}
+.entry{position:relative;border-top:1px solid var(--line)}
+.entry details{border:0;padding:0;margin:0}
+.entry summary{list-style:none;position:relative;font-weight:500}
+.entry summary::-webkit-details-marker,.draft summary::-webkit-details-marker{display:none}
+.entry summary:before{position:absolute;left:18px;content:'›';font-size:24px;line-height:1}
+.entry details[open] summary:before{transform:rotate(90deg)}
+.entry summary>span:first-child{font-weight:730}
+.entry>.tip{position:absolute;right:4px;top:7px;display:grid;place-content:center;height:42px;width:36px;font-size:24px;text-decoration:none}
+.entry summary>span:last-child{justify-self:start}
+.sales{padding:0 20px 12px}
+.sales a{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:12px;color:inherit;text-decoration:none;font-size:14px}
+.sales a>span:first-child{flex:1 1 200px}
+.sales a>span:last-child{color:var(--link)}
+.sales a:hover,.sales a:focus-visible{background:var(--wash);border-radius:8px}
+.progress>span{display:flex;gap:6px;margin:3px 0 6px}
+.progress i{width:10px;height:10px;border-radius:50%;border:1px solid var(--iris)}
+.progress span i:after{content:attr(data-tip)}
+.progress i.filled{background:var(--iris)}
+.pages{border-top:1px solid var(--line);padding:12px 20px;color:var(--muted);justify-content:flex-end}
+.phone{display:none}
+.filter{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;margin:22px 0}
+.filter input[type=search]{flex:1 1 200px}
+.filter summary{padding:11px 16px}
+.filter details{margin:0}
+.filter details[open]{flex-basis:100%}
+.filter .bar{padding:0 16px;align-items:end}
+.filter>a{align-self:center}
+.index>p{padding:20px}
+.choice{display:block;margin-top:12px;text-decoration:none;color:inherit}
+.choice small,.choice p{margin-top:4px}
+.privacy{margin-bottom:24px}
+.crumb{margin-bottom:18px}
+.draft summary,.record summary,.calc{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.draft[open] summary{background:var(--wash);border-radius:11px}
+.draft .identity,.times>span{display:grid;gap:4px;font-weight:450}
+.draft b{font-size:21px}
+.times{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:58%}
+.times>span{padding:10px;border-radius:8px}
+.hold{background:#f6f3ff}
+.row.hold{padding:10px;border-radius:8px;border:0}
+.sign:after{content:'+';font-size:22px}
+details[open]>summary .sign:after{content:'−'}
+.readings,.records{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px;align-items:start}
+.readings>section{padding:18px}
+.readings h2{margin-top:0}
+.shared{order:-1}.calc{padding-block:9px}
+.help a{display:block;margin-bottom:8px}
+.saved{padding:20px}.saved h3,.saved p{margin-block:12px}
+@media(max-width:800px){
+.columns{display:none}.phone{display:inline}
+.entry summary{grid-template-columns:1fr 1fr;padding:14px 35px;gap:6px;font-size:14px}
+.entry summary:before{left:12px;top:13px}
+.entry summary>span:first-child{grid-column:1/-1;font-size:16px}
+.entry summary>span:nth-child(odd):not(:first-child){justify-self:end}
+.sales{padding:0 10px 10px}.sales a{gap:8px;background:var(--grey);margin-bottom:8px}
+.sales a>span:first-child,.progress{flex-basis:100%}.sales a>span:last-child{margin-left:auto}
+.progress i:after{left:0;right:auto}.pages{font-size:14px;gap:6px;padding:10px;justify-content:center}
+.draft summary{display:block}.times{width:100%;gap:6px;margin-top:12px;font-size:14px}.draft b{font-size:17px}.times>span{padding:4px}
+.draft .sign{display:none}.readings,.records{gap:10px}
+}
+.member-cols,.membership summary{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:18px;padding-inline:20px}
+.member-cols{font-size:14px;color:var(--muted)}
+.membership summary>span:first-child:before{content:"› ";color:var(--iris)}
+.membership[open] summary>span:first-child:before{content:"⌄ "}
+@media(max-width:660px){.member-cols{display:none}.membership summary{grid-template-columns:1fr 1fr;gap:10px}.membership summary span:first-child{grid-column:1/-1}}
