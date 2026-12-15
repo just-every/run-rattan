@@ -16,5 +16,5 @@ layout movement; different glyph designs cannot have identical widths in every
 piece of text. Recalculate the fallback and preload when changing the brand font.
 
 Archivo Variable and Kalam Bold are self-hosted Latin WOFF2 subsets from
-Fontsource. Their SIL Open Font License 1.1 files are in `archivo/LICENSE`
-and `kalam/LICENSE`. The theme loads them locally.
+Fontsource. Their SIL Open Font License 1.1 files are in `archivo/LICENSE.txt`
+and `kalam/LICENSE.txt`. The theme loads them locally.

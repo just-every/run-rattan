@@ -327,7 +327,7 @@
       "sha256": "e3a28eade21a900c7155a247757f4b2834c07bb7ef07ad7efa55cebaac1e8f5e",
       "executable": false
     },
-    "public/fonts/archivo/LICENSE": {
+    "public/fonts/archivo/LICENSE.txt": {
       "sha256": "c3c8402eec0e31dc9a76851235b1c02a0bb821488b2db8e35bcc2ab60ca8fc2b",
       "executable": false
     },
@@ -339,7 +339,7 @@
       "sha256": "252063af6ade8b9a744cde4ddad0fc21ea53b8ba711eed121a0c2e8610ea9c93",
       "executable": false
     },
-    "public/fonts/kalam/LICENSE": {
+    "public/fonts/kalam/LICENSE.txt": {
       "sha256": "b2028be7f17101212ece61b1204058e720514dadfec4d271c54503619a51fcf3",
       "executable": false
     },
@@ -356,7 +356,7 @@
       "executable": false
     },
     "public/fonts/README.md": {
-      "sha256": "054dd161b95cbe023b1e7754ebaae1bbd25ba33cd037b63dc69053479f1d567c",
+      "sha256": "3c895150440fea3dd46fd183284753b28bae6588e2397069ae22009dda574e03",
       "executable": false
     },
     "public/guides.js": {
