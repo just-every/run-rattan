@@ -1,5 +1,11 @@
 # Rattan changes
 
+## 0.1.7 · 2026-12-20
+
+Reports and CSV exports now count consented referral clicks and qualified claims for each partner. Agents can record verified clicks before checkout. Refusals explain what happened and how to proceed.
+
+No new migration. Keep the programme book, grants and settlement history. To put back, return to 0.1.6 on the same stores. Earlier reports ignore the new click records. Never repeat an uncertain settlement.
+
 ## 0.1.6 · 2026-12-20
 
 An agent can run an introduction against an affiliate code to a ruling that gives the losing claim's reason, with commission, refund, one batch and a partner statement showing settled and outstanding balances; owner refusals carry the reason.
