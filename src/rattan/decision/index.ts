@@ -19,7 +19,7 @@
  * The host saves changes atomically and calls commission.reconcile.
  */
 import type { Book, Commands, Context, Data, Decision, Fact } from '../model.ts'
-import { evaluatePolicy, findSale, hasEvidence } from './policy.ts'
+import { candidateOutcome, evaluatePolicy, findSale, hasEvidence } from './policy.ts'
 
 interface Correction {
   claimId: string | null
@@ -138,7 +138,11 @@ function explain(book: Book, input: Data, ctx: Context) {
     const { firstSale, decision, candidates, flags, correction } = evaluate(book, sale)
     return structuredClone({
       sale, firstSale, current: book.decisions.find(row => row.saleId === saleId) ?? null,
-      evaluated: decision, candidates, flags, correction: correction ?? null,
+      evaluated: decision, flags, correction: correction ?? null,
+      candidates: candidates.map(candidate => {
+        const { outcome, reason } = candidateOutcome(candidate, decision, candidates)
+        return { ...candidate, outcome, reason }
+      }),
       history: (book.extra.decision ?? []).filter(row => row.saleId === saleId),
       disputes,
     })
@@ -146,6 +150,11 @@ function explain(book: Book, input: Data, ctx: Context) {
 
   const { sale, current, claims } = partnerOutcome(book, saleId, ctx)
   const evaluation = evaluate(book, sale)
+  const ranked = (claimId: string) => {
+    const candidate = evaluation.candidates.find(row => row.claim.id === claimId)
+    return sameDecision(current, evaluation.decision) && candidate
+      ? candidateOutcome(candidate, evaluation.decision, evaluation.candidates).ranking : null
+  }
   return {
     saleId,
     claims: claims.map(claim => {
@@ -158,7 +167,7 @@ function explain(book: Book, input: Data, ctx: Context) {
         outcome,
         reason: outcome === 'credited' ? 'The recorded decision credited this claim.'
           : check && check.status !== 'eligible' ? check.reason
-          : 'The recorded attribution policy did not award credit to this claim.',
+          : ranked(claim.id) ?? 'The recorded attribution policy did not award credit to this claim.',
       }
     }),
     disputes: disputes.filter(row => row.partnerId === ctx.partnerId && row.actor === ctx.actor

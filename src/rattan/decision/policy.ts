@@ -171,3 +171,24 @@ export function evaluatePolicy(book: Book, sale: Fact) {
   }
   return result
 }
+
+// Why one considered claim did or did not earn the entitlement. Partner-facing
+// wording names only the kind of claim that ranked ahead, never its record.
+export function candidateOutcome(candidate: Candidate, decision: Decision, candidates: Candidate[]) {
+  const { claim, check } = candidate
+  if (decision.claimId === claim.id) return { outcome: 'credited' as const, reason: decision.reason, ranking: null }
+  if (check.status !== 'eligible') return { outcome: 'not_credited' as const, reason: check.reason, ranking: null }
+  const winner = candidates.find(row => row.claim.id === decision.claimId)
+  if (!winner) return { outcome: 'unresolved' as const, reason: decision.reason, ranking: null }
+  const precedence = check.terms.precedence
+  const ranking = precedence === 'introduction' && isNamed(winner.claim) && !isNamed(claim)
+    ? 'A named introduction ranks ahead of link and code claims under these terms.'
+    : precedence === 'code' && !isNamed(winner.claim) && isNamed(claim)
+      ? 'A link or code claim ranks ahead of a named introduction under these terms.'
+      : 'An earlier eligible claim ranks ahead under these terms.'
+  return {
+    outcome: 'not_credited' as const,
+    reason: `${ranking} Credited claim ${winner.claim.id} (${winner.claim.kind}, ${winner.claim.occurredAt}, terms ${winner.claim.termsId}).`,
+    ranking,
+  }
+}

@@ -94,7 +94,10 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         } catch (e) {
           if(e instanceof AuthorityChanged)throw new ToolRefusal('forbidden')
           if(e instanceof Conflict)throw new ToolRefusal('revision_conflict')
-          throw new ToolRefusal('invalid_arguments')
+          // The owner's agent reads the command's own sentence and can correct the call.
+          // A partner's reason stays withheld: it could name another partner's record.
+          const reason=context.role==='owner'&&e instanceof Error?e.message:undefined
+          throw new ToolRefusal('invalid_arguments','invalid_arguments',reason?{reason}:{})
         }
       }
     }

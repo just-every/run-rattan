@@ -1,4 +1,4 @@
-import type { Book, Fact } from '../model.ts'
+import type { Book, Fact, Line } from '../model.ts'
 import { millis } from './validation.ts'
 
 function sumCents(amounts: number[]): number {
@@ -22,6 +22,13 @@ export function financeView(book: Book, partnerId: string, sharing: 'summary' | 
 
   const lines = book.lines.filter(line =>
     line.partnerId === partnerId && line.mode === 'live' && millis(line.occurredAt) <= now)
+  // An adjustment names the partner's own commission entry it changes, so a refund
+  // after settlement reads as a separate entry against the original.
+  const isAdjustment = (line: Line) => !(line.factId === line.saleId && line.cents >= 0)
+  const adjusts = (line: Line) => isAdjustment(line)
+    ? lines.find(other => other !== line && other.saleId === line.saleId && other.claimId === line.claimId &&
+        !isAdjustment(other) && other.cents > 0)?.id ?? null
+    : null
   const items = lines.map(line => {
     const fact = facts.get(line.factId)
     const reason = fact?.saleId === line.saleId &&
@@ -32,6 +39,7 @@ export function financeView(book: Book, partnerId: string, sharing: 'summary' | 
       cents: line.cents,
       occurredAt: line.occurredAt,
       maturesAt: line.maturesAt,
+      adjusts: adjusts(line),
       ...(sharing === 'detail' ? { saleId: line.saleId, basis: line.basis, reason } : {}),
     }
   })
@@ -71,9 +79,21 @@ export function financeView(book: Book, partnerId: string, sharing: 'summary' | 
     })),
   }))
 
+  const settled = statements.flatMap(statement => statement.receipts)
+    .filter(receipt => receipt.status === 'settled').map(receipt => receipt.cents)
+  const inStatement = new Set(statements.flatMap(statement => statement.items.map(item => item?.id)))
+  const accrued = sumCents(lines.map(line => line.cents))
   return {
+    balance: {
+      commissionCents: sumCents(lines.filter(line => !isAdjustment(line)).map(line => line.cents)),
+      adjustmentCents: sumCents(lines.filter(isAdjustment).map(line => line.cents)),
+      settledCents: sumCents(settled),
+      outstandingCents: accrued - sumCents(settled),
+      // Entries no statement has carried yet, such as a refund after settlement.
+      unstatedItemIds: items.filter(item => !inStatement.has(item.id)).map(item => item.id),
+    },
     earnings: {
-      accruedCents: sumCents(lines.map(line => line.cents)),
+      accruedCents: accrued,
       maturedCents: sumCents(lines.filter(line => millis(line.maturesAt) <= now).map(line => line.cents)),
       heldCents: sumCents(lines.filter(line => millis(line.maturesAt) > now).map(line => line.cents)),
     },
