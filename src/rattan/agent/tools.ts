@@ -1,4 +1,5 @@
 import { membershipRevision, offerRevision } from '../revision.ts'
+import { stale } from './answers.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
 import { feed } from '../actions/feed.ts'
 import { ToolRefusal, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
@@ -17,6 +18,8 @@ const descriptions:Record<string,string>={
 const partnerTools=new Set(['portal.read_partner_view','claim.record_dispute','claim.explain',
   'commission.explain','partner.read','report.run','report.export'])
 const salesIntake=new Set(['claim.draft','claim.record'])
+const listed=(names:Set<string>)=>[...names].map(name=>'rattan.'+name).join(', ')
+const roleTools=`A partner's agent can use ${listed(partnerTools)}; a sales contact's agent can use ${listed(salesIntake)}.`
 
 export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:Fetcher,
                            businessMember?:PeopleAdapter['businessMember']):ToolDefinition[] {
@@ -37,7 +40,9 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     }
     async function guard(args:Data,ctx:ToolContext) {
       const person=await readPerson(ctx.person.id)
-      if (!person?.active||person.id!==ctx.person.id||person.role!==ctx.person.role||person.email!==ctx.person.email) throw new ToolRefusal('forbidden')
+      if (!person?.active||person.id!==ctx.person.id||person.role!==ctx.person.role||person.email!==ctx.person.email) throw new ToolRefusal('forbidden',
+        `rattan.${name} did not run: the person this agent acts for is no longer active here, or their role or email changed after this call was admitted.`,
+        {next:'Nothing ran, so send the call again with the same idempotency_key; it is decided under the person\'s current access, and the door names the reason if they can no longer act here.'})
       const data={...(args.data??{})} as Data
       const {book,revision}=await current(ctx.db)
       try {
@@ -48,16 +53,18 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         }
         const context=scope(book,person.email,person.role==='owner',data.partnerId,ctx.origin,now)
         if(context.role!=='owner'){
-          if(!readOnly&&typeof args.revision!=='string')throw new ToolRefusal('revision_conflict')
           if(salesIntake.has(name)){
             if(context.role!=='sales'||Object.hasOwn(data,'claimId'))throw Error()
           }else if(!partnerTools.has(name))throw Error()
+          // A partner or sales write carries the revision string of its own records, never the programme's number.
+          if(!readOnly&&typeof args.revision!=='string')throw stale(await membershipRevision(book,context))
           if(['claim.record_dispute','claim.explain','commission.explain'].includes(name))delete data.partnerId
         }
         return {context,data,book,revision}
       } catch(error) {
         if(error instanceof ToolRefusal)throw error
-        throw new ToolRefusal('forbidden')
+        throw new ToolRefusal('forbidden',`The person this agent acts for has no role here that allows rattan.${name} on these records. Nothing ran.`,
+          {next:`${roleTools} Use one of those for your own records; the programme owner does the rest in the app.`})
       }
     }
     const title=name.replace(/[._]/g,' ')
@@ -76,7 +83,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         const {data}=await guard(args,ctx)
         const raw=JSON.stringify(data).toLowerCase()
         if ([ctx.person.email,ctx.person.id,ctx.agent.id].some(id=>raw.includes(JSON.stringify(id.toLowerCase()))))
-          throw new ToolRefusal('self_escalation')
+          throw new ToolRefusal('self_escalation',`rattan.${name} would widen the access of the person this agent acts for, or of this agent. Nothing ran.`)
         return {subject:String(data.id??data.partnerId??'partner'),widens:true}
       },
       summary:args=>({items:[title],target:{id:String((args.data as Data)?.id??'programme')}}),
@@ -85,19 +92,27 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         const source=offerInput(data)
         const scoped=context.role==='owner'?undefined:(snapshot:typeof book)=>
           source?offerRevision(snapshot,source,context):membershipRevision(snapshot,context)
-        if(!readOnly&&args.revision!==(scoped?await scoped(book):revision))throw new ToolRefusal('revision_conflict')
+        const visible=scoped?await scoped(book):revision
+        if(!readOnly&&args.revision!==visible)throw stale(visible)
         const subject=!readOnly&&ctx.consent?await businessMember?.(ctx.person):null
         const admission=readOnly?undefined:writeAuthority(ctx,subject?.id??null)
         try {
           const outcome=await execute(ctx.db,commands,name,data,context,!readOnly,revision,scoped,admission)
           return {result:JSON.parse(JSON.stringify(outcome))}
         } catch (e) {
-          if(e instanceof AuthorityChanged)throw new ToolRefusal('forbidden')
-          if(e instanceof Conflict)throw new ToolRefusal('revision_conflict')
+          if(e instanceof AuthorityChanged)throw new ToolRefusal('forbidden',
+            `This agent's access changed while rattan.${name} ran (a pause, a revoked agent or consent, a changed role or a new policy revision), so nothing was saved.`,
+            {next:'Send the call again with the same idempotency_key; the door checks current access and names the reason if it still does not hold.'})
+          if(e instanceof Conflict){
+            const latest=await current(ctx.db)
+            throw stale(scoped?await scoped(latest.book):latest.revision)
+          }
           // The owner's agent reads the command's own sentence and can correct the call.
           // A partner's reason stays withheld: it could name another partner's record.
           const reason=context.role==='owner'&&e instanceof Error?e.message:undefined
-          throw new ToolRefusal('invalid_arguments','invalid_arguments',reason?{reason}:{})
+          throw new ToolRefusal('invalid_arguments',reason?`rattan.${name} refused the data: ${reason}`
+            :`rattan.${name} refused the data. The reason is withheld because it could name another partner's record.`,
+            {...reason?{reason}:{},next:`Correct data to rattan.${name}'s record format (its description and the operating guide) and send it again with the same idempotency_key.`})
         }
       }
     }

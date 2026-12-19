@@ -4,6 +4,7 @@ import { createAgentDoor, INSTALLER_GRANT_PATH, operatorAuthPeople, type Trust }
 import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
 import { CORE_CAPABILITIES } from '../../modules/agent-door/index.ts'
 import { agentTools } from './tools.ts'
+import { answers } from './answers.ts'
 
 export const seed='rattan'
 export const specialist='partnerships'
@@ -55,10 +56,10 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   })
   return createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
-    people, tools: agentTools(people.person,env.RATTAN_ACTIONS,people.businessMember), capabilities, prompts,
+    people, tools: agentTools(people.person,env.RATTAN_ACTIONS,people.businessMember), capabilities, prompts, answers,
     instructions: 'For a new programme, cite an offering on the company’s own site and label assumptions. Leave unknown terms out. ' +
       'With an owner sponsor, preview flat terms under data via rattan.programme.preview (read only). Use its revision to save a private rattan.draft.save with data {id, proposal, source?, assumptions?, terms?} and a unique idempotency_key. ' +
-      'Read back via rattan.draft.read with data {id}. Return the ID, assumptions, example or unresolved terms for the owner’s decision. On insufficient_scope, request that scope once, quote the refusal and resume with the same idempotency_key. ' +
+      'Read back via rattan.draft.read with data {id}. Return the ID, assumptions, example or unresolved terms for the owner’s decision. A refused call answers with message (what happened) and next (how to proceed); follow next. On insufficient_scope, request that scope once, quote the refusal and resume with the same idempotency_key. ' +
       'Drafting grants no financial approval. Do not publish or invite during drafting. ' +
       'Use the programme terms and verified source evidence. Act within the current role and policy. Skip banned promotion. When an act needs a person (disbursement in the finance system, a role only the owner can grant), name the act, the record ID and the refusal code, keep working on the rest, then read the result back and resume.',
   }).handle(request)
