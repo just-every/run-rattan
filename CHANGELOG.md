@@ -1,5 +1,9 @@
 # Rattan changes
 
+## 0.1.6 · 2026-12-20
+
+An agent can run an introduction against an affiliate code to a ruling that gives the losing claim's reason, with commission, refund, one batch and a partner statement showing settled and outstanding balances; owner refusals carry the reason.
+
 ## 0.1.5 · 2026-12-15
 
 Trace each sale from the first claim through refunds and recorded settlements. Search statements, compare claims, preview the partner view and download a CSV. New guides cover shadow closes, payouts and moving a programme.
