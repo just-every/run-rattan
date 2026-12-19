@@ -11,6 +11,10 @@ import type { Data, Commands } from '../model.ts'
 import { describe, facts } from './catalogue.ts'
 
 const descriptions:Record<string,string>={
+  'tracking.observe':'Record verified destination, code, click or checkout evidence in data. For a consented click use kind "click", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind "checkout", id, saleId, linkId, linkSource "click", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect.',
+  'claim.record':'Record an evidenced introduction or registration in data. To qualify a recorded enquiry as owner, supply a new event id, claimId, status "qualified", occurredAt (UTC) and evidence.',
+  'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Finance must include its own partnerId. Follow sales[].saleId to claim.explain for credit and source.',
+  'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope.',
   'workspace.revision':'Check whether the saved revision changed without reading partner records.',
   'draft.save':'Save an owner-only programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
   'draft.read':'Read a private programme proposal by data.id, including assumptions and terms unresolved at save time. Owner sponsor required.',

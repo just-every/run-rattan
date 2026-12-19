@@ -13,7 +13,7 @@ const columns = [
   'attributedGrossBasisCents', 'attributedBasisAdjustmentsCents', 'netBasisCents',
   'grossCommissionCents', 'commissionAdjustmentsCents', 'netCommissionCents',
   'recordedSettledCents', 'reconciledSettledCents', 'settledCents', 'saleCount', 'claimCount',
-  'clickCount', 'influencedSaleCount', 'influencedCollectedCents', 'metric', 'value',
+  'clickCount', 'qualifiedCount', 'influencedSaleCount', 'influencedCollectedCents', 'metric', 'value',
 ]
 
 function cell(value: Cell): string {

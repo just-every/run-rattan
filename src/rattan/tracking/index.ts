@@ -106,7 +106,7 @@ function insideLinkWindow(link: Data, time: number): boolean {
   return instant(link.issuedAt, 'link issuance') <= time && time < instant(link.expiresAt, 'link expiry')
 }
 
-export function resolve(book: Book, id: string, now: string): string {
+export function activeLink(book: Book, id: string, now: string) {
   required(id, 'id')
   const time = instant(now, 'now')
   const link = records(book, 'tracking').find(record => record.id === id)
@@ -114,7 +114,11 @@ export function resolve(book: Book, id: string, now: string): string {
   if (!insideLinkWindow(link, time)) throw new Error('Tracking link is inactive or expired')
   const partner = book.partners.find(entry => entry.id === link.partnerId)
   if (!partner || !active(partner, time)) throw new Error('Inactive partner membership')
-  return allowedUrl(book, link.url)
+  return { url: allowedUrl(book, link.url), partnerId: partner.id, termsId: required(link.termsId, 'link terms') }
+}
+
+export function resolve(book: Book, id: string, now: string): string {
+  return activeLink(book, id, now).url
 }
 
 const issue: Commands[string] = (book, input, ctx) => {

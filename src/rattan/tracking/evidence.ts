@@ -1,3 +1,5 @@
+import { activeLink } from './index.ts'
+import { choice, observedAt } from '../claims/input.ts'
 import type { Command, Data } from '../model.ts'
 
 export const observe:Command=(book,input,ctx)=>{
@@ -8,7 +10,7 @@ export const observe:Command=(book,input,ctx)=>{
     return value.trim()
   }
   const evidence=string('evidence')
-  function retain(group:string,identity:string,data:Data){
+  function retain(group:string,identity:string,data:Data):Data{
     const rows=book.extra[group]??=[]
     const prior=rows.find(r=>r[identity]===data[identity])
     if(prior){
@@ -26,6 +28,18 @@ export const observe:Command=(book,input,ctx)=>{
       return retain('tracking.targets','url',{url:url.href,evidence})
     }
     case 'code':return retain('tracking.codes','code',{code:string('code'),evidence})
+    case 'click':{
+      if(input.consent!==true)throw Error('Click evidence requires verified consent')
+      const linkId=string('linkId')
+      const occurredAt=new Date(observedAt(input,'occurredAt',ctx.now)).toISOString()
+      const mode=choice(input,'mode',['live','shadow','test'])
+      const {partnerId,termsId}=activeLink(book,linkId,occurredAt)
+      const row=retain('tracking.clicks','id',{
+        id:string('id'),linkId,partnerId,termsId,occurredAt,mode,consent:true,evidence,
+      })
+      row.observationId??=crypto.randomUUID()
+      return {id:row.id,observationId:row.observationId,partnerId,termsId,occurredAt,mode}
+    }
     case 'checkout':{
       const saleId=string('saleId')
       const sale=book.facts.find(f=>f.id===saleId&&f.kind==='sale')
@@ -45,6 +59,6 @@ export const observe:Command=(book,input,ctx)=>{
       }
       return retain('tracking.checkouts','saleId',checkout)
     }
-    default:throw Error('Use destination, code or checkout evidence')
+    default:throw Error('Use destination, code, click or checkout evidence')
   }
 }

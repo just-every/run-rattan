@@ -1,3 +1,4 @@
+import { funnel } from './funnel.ts'
 import type { Book, Claim, Fact } from '../model.ts'
 import { nonblank, sum, utc } from './filters.ts'
 import type { Filters } from './filters.ts'
@@ -14,8 +15,7 @@ export function observations(
   const coverage = []
   let invalidObservationCount = 0
   const seen = new Set<string>()
-  const stored = book.extra.report
-  for (const row of Array.isArray(stored) ? stored : []) {
+  for (const row of funnel(book, filters, claims)) {
     if (!row || typeof row !== 'object' || row.mode !== filters.mode || !filters.asOf(row.occurredAt)) continue
     const partnerId = row.partnerId
     if (partnerId === undefined) {
@@ -27,7 +27,8 @@ export function observations(
       if (filters.inPeriod(row.occurredAt)) invalidObservationCount++
       continue
     }
-    if (seen.has(row.id)) continue
+    const key = JSON.stringify([partnerId, row.type, row.sourceId ?? row.id])
+    if (seen.has(key)) continue
 
     const occurredAt = utc(row.occurredAt)!
     const entry = { id: row.id, occurredAt, ...(filters.partnerId === null && { evidence: row.evidence }) }
@@ -39,20 +40,20 @@ export function observations(
         if ((!filters.start || end >= filters.start) && start <= filters.cutoff) {
           coverage.push({ ...entry, partnerId: nonblank(partnerId) ? partnerId : null, source: row.source, start, end })
         }
-        seen.add(row.id)
+        seen.add(key)
         continue
       }
     } else if (nonblank(partnerId)) {
       if (row.type === 'click') {
         if (filters.inPeriod(occurredAt)) clicks.push({ ...entry, partnerId })
-        seen.add(row.id)
+        seen.add(key)
         continue
       }
       const claim = nonblank(row.claimId) ? claims.get(row.claimId) : undefined
       if (claim && claim.partnerId === partnerId && utc(claim.occurredAt)! <= occurredAt) {
         if (row.type === 'stage' && typeof row.stage === 'string' && claimStages.includes(row.stage)) {
           milestones.push({ ...entry, partnerId, claimId: claim.id, stage: row.stage })
-          seen.add(row.id)
+          seen.add(key)
           continue
         }
         if (row.type === 'influence' && nonblank(row.saleId)) {
@@ -63,7 +64,7 @@ export function observations(
               influence.push({ ...entry, partnerId, claimId: claim.id, saleId: sale.id,
                 saleOccurredAt: sale.occurredAt, collectedCents: sale.cents })
             }
-            seen.add(row.id)
+            seen.add(key)
             continue
           }
         }

@@ -148,13 +148,15 @@ function runReport(book: Book, input: Data, ctx: Context) {
     })
   }
 
+  const qualified = new Map(milestones.filter(row => row.stage === 'qualified').map(row => [row.claimId, row]))
+  const qualifiedByPartner = groupBy([...qualified.values()], row => row.partnerId)
   const periodLines = lines.filter(row => row.inPeriod)
   const periodClaims = claims.filter(row => row.inPeriod)
   const periodReceipts = receipts.filter(row => row.inPeriod)
   const balances = balanceTotals(lines, receipts)
   const totals = {
     ...basisTotals(sales), ...commissionTotals(periodLines), ...receiptTotals(periodReceipts),
-    claimCount: periodClaims.length, clickCount: clicks.length, influencedSaleCount, influencedCollectedCents,
+    claimCount: periodClaims.length, clickCount: clicks.length, qualifiedCount: qualified.size, influencedSaleCount, influencedCollectedCents,
   }
   const salesByPartner = groupBy(sales, row => row.partnerId)
   const linesByPartner = groupBy(lines, row => row.partnerId)
@@ -173,6 +175,7 @@ function runReport(book: Book, input: Data, ctx: Context) {
       ...commissionTotals(partnerLines.filter(row => row.inPeriod)),
       ...receiptTotals(partnerReceipts.filter(row => row.inPeriod)),
       claimCount: claimsByPartner.get(id)?.length ?? 0,
+      qualifiedCount: qualifiedByPartner.get(id)?.length ?? 0,
       clickCount: clicksByPartner.get(id)?.length ?? 0,
       influencedSaleCount: partnerInfluencedSales.size,
       influencedCollectedCents: sum(partnerInfluencedSales.values()),

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {member} from './recipient.mjs'
 import {installation} from './installation.mjs'
 import {autonomousPolicy} from './agent-signing.mjs'
 
@@ -33,15 +34,16 @@ const terms={programme:'partners',offering:'studio-annual',effectiveAt:'2026-01-
   promotion:'Use the published product facts.',disclosure:'I may earn a commission.'}
 
 async function programme(t){
-  const {adopt,tool}=await installation(t)
+  const state=await installation(t)
+  const {adopt,tool}=state
   await adopt(autonomousPolicy())
   const a=agent(tool)
   await a.write('programme.publish',{...terms,id:'agency-v3',track:'agency'})
   await a.write('programme.publish',{...terms,id:'affiliate-v3',track:'affiliate'})
   await a.write('partner.set_membership',{id:'sage',name:'Sage & Finch',termsId:'agency-v3',acceptedAt:'2026-02-01T00:00:00Z',
-    evidence:'agreement/sage',ownerEmail:'lead@sage.test',contacts:[{email:'rep@sage.test',role:'sales'},{email:'books@sage.test',role:'finance'}]})
+    evidence:'agreement/sage',ownerEmail:'lead@sage.test',contacts:[{email:'rep@sage.test',role:'sales'},{email:'sage@example.test',role:'finance'}]})
   await a.write('partner.set_membership',{id:'stella',name:'Stella Media',termsId:'affiliate-v3',acceptedAt:'2026-02-01T00:00:00Z',
-    evidence:'agreement/stella',ownerEmail:'lead@stella.test',contacts:[{email:'rep@stella.test',role:'sales'}]})
+    evidence:'agreement/stella',ownerEmail:'lead@stella.test',contacts:[{email:'rep@stella.test',role:'sales'},{email:'stella@example.test',role:'finance'}]})
   await a.write('portal.publish_material',{kind:'settings',version:'v1',brandName:'Studio partners',disputeEmail:'partners@studio.test',statementSharing:'detail'})
   await a.write('tracking.observe',{kind:'destination',url:'https://studio.example.test/pricing',evidence:'site/pricing'})
   const link=await a.write('tracking.issue',{partnerId:'stella',url:'https://studio.example.test/pricing',expiresAt:'2030-01-01T00:00:00Z',requestId:'stella-link'})
@@ -67,7 +69,7 @@ async function programme(t){
     prepare:id=>a.call('payout.prepare',{id,partnerId:'sage',mode:'live',cutoff:iso(Date.now())}),
     statement:()=>a.read('portal.read_partner_view',{partnerId:'sage',role:'finance'}),
   }
-  return {...a,step}
+  return {...a,step,state,link,at}
 }
 const net=lines=>lines.filter(l=>l.partnerId==='sage').reduce((sum,l)=>sum+l.cents,0)
 const privateToSage=['stella','Stella','STELLA-10','cs_408','promo_stella']
@@ -147,4 +149,29 @@ test('Reversed-order evidence converges and a refund after settlement stays a se
   assert.deepEqual(view.finance.balance,{commissionCents:2000,adjustmentCents:-500,settledCents:2000,outstandingCents:-500,unstatedItemIds:[adjustment.id]})
   assert.equal(view.finance.items.find(item=>item.id===adjustment.id).adjusts,'commission:1')
   assert.deepEqual(view.finance.statements[0].receipts.map(r=>[r.status,r.cents]),[['settled',2000]])
+})
+
+
+test('A consented click and a qualified introduction reach only their own finance reports',async t=>{
+  const {step,state,link,at,write,read,call}=await programme(t)
+  const click={kind:'click',id:'visit',linkId:link.id,consent:true,mode:'live',occurredAt:iso(at-20),evidence:'site/visit'}
+  assert.equal(error(await call('tracking.observe',{...click,consent:false})).code,'invalid_arguments')
+  await step.intro()
+  await write('claim.record',{id:'private-event',claimId:'CRM-672',status:'qualified',occurredAt:iso(at-5),evidence:'crm/qualification'})
+  await step.sale()
+  await write('tracking.observe',{kind:'checkout',id:'cs_408',saleId:'payment-408',occurredAt:iso(at-10),
+    linkId:link.id,linkSource:'click',clickedAt:click.occurredAt,consent:true,evidence:'stripe/cs_408'})
+  await write('tracking.inspect',{saleId:'payment-408'})
+  await step.resolve();await step.commission();await step.refund();await step.commission()
+  const totals=r=>[r.totals.clickCount,r.totals.qualifiedCount,r.totals.saleCount,r.totals.netCommissionCents]
+  assert.deepEqual(totals(await read('report.run')),[1,1,1,1500])
+  const observed=await write('tracking.observe',click)
+  assert.deepEqual(await write('tracking.observe',click),observed)
+  for(const [partnerId,expected,hidden] of [['sage',[0,1,1,1500],/stella/],['stella',[1,0,0,0],/sage|CRM-672/]]){
+    const {token}=await member(state,partnerId)
+    const report=await agent((name,args)=>state.tool(name,args,token)).read('report.run',{partnerId})
+    assert.deepEqual(totals(report),expected)
+    assert.doesNotMatch(JSON.stringify(report),hidden)
+    assert.doesNotMatch(JSON.stringify(report),/private-event|site\/visit|crm\/qualification|cs_408|account-841/)
+  }
 })
