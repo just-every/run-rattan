@@ -1,5 +1,11 @@
 # Rattan changes
 
+## 0.1.9 · 2026-12-20
+
+Partner statements now link each credit correction to the entry it reverses, even when a refund came first. Reports and CSV exports check fully withheld batches against the ledger at preparation time. Later refunds leave valid holds intact. Missing or inconsistent evidence flags the batch for review, and unsupported receipts add nothing to settled balances.
+
+No new migration. To undo, return to 0.1.8 on the same stores. Keep the programme book, retained revisions, migration ledger, grants and original settlement receipts. Earlier reports may flag valid holds. Never repeat a settlement.
+
 ## 0.1.8 · 2026-12-20
 
 Partner finance contacts with detailed statements can find the sale behind their own unsuccessful claim and dispute it. After an owner corrects the decision, each partner can see how the correction affected their balance. A settled collection stays reserved and cannot fund another payout.
