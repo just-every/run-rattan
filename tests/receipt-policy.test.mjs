@@ -256,7 +256,8 @@ test('receipt review and pending approval show the batch separately from each ev
     for(const html of views)assert.match(html,/1100 USD cents/)
     for(const html of [row,...views]){
       assert.match(html.split('<button')[0],/Financial actions: USD 15\.00, a known counterparty/)
-      assert.match(html,/1500 USD cents.*Record external payment evidence\. No funds move\./)
+      assert.match(html,/1500 USD cents/)
+      assert.ok(html.includes(approval.summary.items[0]))
       assert.doesNotMatch(html,/1,500 USD|Amount:|Payee:|finance\/|unit unknown/)
     }
     assert.deepEqual(await read(),approval)

@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.15 · 2026-12-20
+
+An agent with a separate rattan:payout:inspect grant can privately inspect one verified payout statement. Three inspections of a USD 15 batch use three sensitive records, even with sending and money movement blocked. Inspection sends nothing, moves no funds and leaves settlement unchanged. Approvals and reviews now show 1500 USD cents as USD 15.00.
+
+Access change. Business signs for the owner today. Existing rattan:payout:manage grants still cover preparation and receipt recording but cannot export. Grant inspection explicitly only where authorised. Call rattan.payout.export with the original batch ID, current revision and a fresh key. Check mode, evidence revision and receipts. Replay the identical call only for a lost reply. Earlier decisions retain their policy facts and usage. Reconcile outstanding approvals and request fresh decisions. No migration.
+
+Before reverting, pause exports, enable Business Stop and isolate agent traffic. Revoke inspection grants and reconcile old management grants and pending decisions. Restore the complete v0.1.14 Worker with current keys and the latest store. Preserve revisions, receipts, grants, revocations, policy, decisions, audit, replay and usage. Keep exports paused. Management grants again permit export under sensitive, external and full batch money rules. Old captions can show 1,500 USD for USD 15.00. Verify statements and attempts in finance before reopening on the corrected build. Never repeat a transfer.
+
 ## 0.1.14 · 2026-12-20
 
 An authorised company agent can export instructions for one verified payout batch. A USD 15 batch counts as 1500 cents even after an unrelated USD 120 sale. Export sends nothing, moves no money and leaves paid status unchanged.

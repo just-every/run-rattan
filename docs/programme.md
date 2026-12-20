@@ -415,19 +415,20 @@ RATTAN_BUILT_WORKER=1 RATTAN_BASE_WORKER=/path/to/v0.1.14/server \
   node --test tests/export-policy.test.mjs tests/receipt-policy.test.mjs tests/owner-evidence.test.mjs
 ```
 
-To undo only the display fix, restore the preceding private inspection Worker
-with the same store. The separate inspection grant still applies. Its old
-captions can show `1,500 USD` for 1500 cents. Check the original statement
-before acting. No data conversion or decision reversal is needed.
+**Return to v0.1.14.** Pause exports, enable Business Stop and isolate agent
+traffic. Revoke new inspection grants. Reconcile management grants (including
+delegations), prior usage and pending decisions. Decline obsolete requests
+and check outstanding attempts against finance before switching builds.
 
-To undo private inspection itself, enable Business Stop and isolate agent traffic. Restore
-the complete v0.1.14 Worker with the latest store and existing keys. Retain
-all revisions, receipts, grants, revocations, decisions, audit, replay and
-daily usage records. Keep exports paused on that build because management
-grants again cover export and each fresh call counts as sending and moving
-money. Verify statements and outstanding attempts against
-finance. Restore the corrected build and recheck policy, access and pending
-work before lifting Stop. Never repeat a transfer as part of rollback.
+Restore the complete v0.1.14 Worker with the current keys and latest store.
+Keep revisions, receipts, policy, grants, revocations, approvals, reviews,
+audit, replay and daily usage. This restores export under management grants
+and the old policy measures for partner records, one external recipient and
+the full verified batch in USD cents. It restores the old captions too.
+A display of `1,500 USD` can mean USD 15.00. No export sends instructions,
+moves money or settles a balance. Keep exports paused until the corrected
+build is back and authority and evidence have been checked again. Never
+rewind data or repeat a transfer.
 
 ### Record an external payout receipt
 

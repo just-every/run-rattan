@@ -217,7 +217,8 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 | `claim.explain`, `claim.resolve`, `claim.record_dispute` | Inspect overlap, record a decision or correction, register a partner's evidenced dispute | PARTNER-006, PARTNER-009 | standard, money, commitment, sensitive, live |
 | `source.inspect`, `source.configure`, `source.reconcile` | Inspect connection and receipt state, configure an already authorized source, reconcile or replay a scoped batch | PARTNER-004, PARTNER-005, PARTNER-007 | standard, accounts, access, security, external, sensitive, live |
 | `commission.explain`, `commission.preview`, `commission.reconcile` | Reproduce a given amount under its versioned rule, preview the run and reconcile sourced adjustments | PARTNER-008, PARTNER-009 | standard, money, sensitive, live |
-| `payout.prepare`, `payout.export`, `payout.record_receipts` | Prepare a payable batch and statement, deliver instructions into the authorised external finance workflow and reconcile settlement receipts | PARTNER-010 | standard, money, external, commitment, sensitive, live |
+| `payout.prepare`, `payout.record_receipts` | Prepare a payable batch and reconcile verified external receipts | PARTNER-010 | money, sensitive |
+| `payout.export` | Privately inspect one verified statement with a separate `rattan:payout:inspect` grant. Each new inspection counts one sensitive record and leaves payment status unchanged. | PARTNER-010 | sensitive |
 | `report.run`, `report.export` | Inspect programme and partner performance with supported breakdowns and coverage | PARTNER-011 | standard, sensitive |
 | `migration.preview`, `migration.reconcile`, `migration.apply`, `migration.activate`, `migration.rollback` | Map files, compute differences, retain provenance, set the live cutoff and restore prior routing where the company controls it | PARTNER-012 | standard, sensitive, live, money, external, destructive |
 | `handoff.sync`, `handoff.prepare`, `handoff.assign`, `handoff.record_outcome` | Run the action case, route an expressly reserved contribution to its actual actor and record the verified outcome | PARTNER-005, PARTNER-010, PARTNER-013 | standard, external, gated, commitment, sensitive |
@@ -324,7 +325,7 @@ Judged from the code and tests at commit `788776c0987e907f3e5cf5aed70ab3564c3bca
 | `PARTNER-007` | Paid revenue evidence | target | partial | `tests/billing.test.mjs` | Verify endpoint coverage with an authorised billing installation. |
 | `PARTNER-008` | Commission calculation | target | done | `tests/commission.test.mjs`, `tests/agent.test.mjs` |  |
 | `PARTNER-009` | Refunds, disputes and reversals | target | done | `tests/commission.test.mjs`, `tests/agent.test.mjs`, `tests/payout.test.mjs` |  |
-| `PARTNER-010` | Payout reconciliation | target | partial | `tests/payout.test.mjs`, `tests/settlement.test.mjs`, `tests/agent.test.mjs`, `tests/receipt-policy.test.mjs`, `tests/export-policy.test.mjs` | Verify a permitted external finance workflow and its item receipts. |
+| `PARTNER-010` | Payout reconciliation | target | partial | `tests/payout.test.mjs`, `tests/settlement.test.mjs`, `tests/agent.test.mjs`, `tests/receipt-policy.test.mjs`, `tests/export-policy.test.mjs`, `tests/owner-evidence.test.mjs` | Verify a permitted external finance workflow and its item receipts. |
 | `PARTNER-011` | Programme reporting | target | done | `tests/report.test.mjs` |  |
 | `PARTNER-012` | Move-in and continuity | target | partial | `tests/migration.test.mjs` | Compare a full incumbent export and verify routing at cutover. |
 | `PARTNER-013` | Complete and verify partner actions | target | partial | `tests/actions.test.mjs` | Verify a permitted delivery with an authorised company action source. |

@@ -185,7 +185,7 @@ Core · target · **partial**
 2. A partial external settlement credits only the settled portion, preserves outstanding liability and shows a failed or unknown item with its provider reference. Re-importing a receipt or resuming a job does not double-settle it. An unresolved outcome remains pending reconciliation before any replacement payment is represented.
 3. Under standing company policy, the agent delivers the batch through the authorised external finance workflow, leaves payment approval and initiation with the owner, and reads actual status and receipts per item. When the provider or policy reserves one act, the agent supplies only the exact batch and reserved step and resumes from verified provider state. The partner receives or opens a statement showing gross commission, offsets, recorded fees and net settlement evidence, with any unknown provider charge identified. Downloading a file alone provides no paid receipt.
 
-**Evidence.** `tests/payout.test.mjs`, `tests/settlement.test.mjs`, `tests/agent.test.mjs`, `tests/receipt-policy.test.mjs`, `tests/export-policy.test.mjs`
+**Evidence.** `tests/payout.test.mjs`, `tests/settlement.test.mjs`, `tests/agent.test.mjs`, `tests/receipt-policy.test.mjs`, `tests/export-policy.test.mjs`, `tests/owner-evidence.test.mjs`
 **Gap.** Verify a permitted external finance workflow and its item receipts.
 
 #### PARTNER-011 — Programme reporting
@@ -257,7 +257,8 @@ Agent surface · target · **partial**
 | `claim.explain`, `claim.resolve`, `claim.record_dispute` | Inspect overlap, record a decision or correction, register a partner's evidenced dispute | PARTNER-006, PARTNER-009 | standard, money, commitment, sensitive, live |
 | `source.inspect`, `source.configure`, `source.reconcile` | Inspect connection and receipt state, configure an already authorized source, reconcile or replay a scoped batch | PARTNER-004, PARTNER-005, PARTNER-007 | standard, accounts, access, security, external, sensitive, live |
 | `commission.explain`, `commission.preview`, `commission.reconcile` | Reproduce a given amount under its versioned rule, preview the run and reconcile sourced adjustments | PARTNER-008, PARTNER-009 | standard, money, sensitive, live |
-| `payout.prepare`, `payout.export`, `payout.record_receipts` | Prepare a payable batch and statement, deliver instructions into the authorised external finance workflow and reconcile settlement receipts | PARTNER-010 | standard, money, external, commitment, sensitive, live |
+| `payout.prepare`, `payout.record_receipts` | Prepare a payable batch and reconcile verified external receipts | PARTNER-010 | money, sensitive |
+| `payout.export` | Privately inspect one verified statement with a separate `rattan:payout:inspect` grant. Each new inspection counts one sensitive record and leaves payment status unchanged. | PARTNER-010 | sensitive |
 | `report.run`, `report.export` | Inspect programme and partner performance with supported breakdowns and coverage | PARTNER-011 | standard, sensitive |
 | `migration.preview`, `migration.reconcile`, `migration.apply`, `migration.activate`, `migration.rollback` | Map files, compute differences, retain provenance, set the live cutoff and restore prior routing where the company controls it | PARTNER-012 | standard, sensitive, live, money, external, destructive |
 | `handoff.sync`, `handoff.prepare`, `handoff.assign`, `handoff.record_outcome` | Run the action case, route an expressly reserved contribution to its actual actor and record the verified outcome | PARTNER-005, PARTNER-010, PARTNER-013 | standard, external, gated, commitment, sensitive |
