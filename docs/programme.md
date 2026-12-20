@@ -80,6 +80,7 @@ keep only `_meta` in `params` and omit `Mcp-Name`.
 | Record or qualify a claim | `rattan:claim:manage` | `rattan:company:claim.record` |
 | Prepare, link, withdraw or correct | `rattan:claim:manage` | `rattan:company:claim.link_crm` |
 | Inspect disputes and competing evidence | `rattan:claim:read` | `rattan:company:claim.explain` |
+| Read invitations and first introductions | `rattan:report:recruitment` | `rattan:company:report.recruitment` |
 | Read cohort outcomes | `rattan:report:read` | `rattan:company:report.run` |
 | Export report rows | `rattan:report:read` | `rattan:company:report.export` |
 | Explain a commission | `rattan:commission:read` | `rattan:company:commission.explain` |
@@ -280,6 +281,89 @@ this sequence with disposable Business authority and synthetic identities.
    under `rattan:partner:read`. This retrieves the native receipt. The company can
    read the offer with `rattan.partner.read` to see the accepted terms and receipt.
    Recheck the scoped portal before continuing.
+
+## Which partners have we invited since Monday?
+
+Use the signed company read `rattan.report.recruitment` with
+`rattan:report:recruitment`. Business currently signs only for the owner.
+[Company delegation](#company-delegation) explains the separate issuer and
+roster requirements for an admin. Partner sales and finance cannot use this
+read. Existing report, partner and workspace grants give no access to it.
+
+Use `tools/list` to check the grant. These are exact `tools/call` parameters
+for the synthetic week starting Monday 14 December 2026 UTC. Add the protocol
+metadata shown above. No prior lookup, invitation ID or write key is needed.
+
+```json
+{"name":"rattan.report.recruitment","arguments":{"data":{"start":"2026-12-14"}}}
+```
+
+Read `structuredContent.result`. The inclusive UTC bounds select **offer
+creation** by `offeredAt`. Supply a day or a timestamp ending in Z. Optional
+`end` includes the whole day when given as a date. The effective `cutoff` is
+at most the read time. Follow-up and membership reflect `asOf`, even for a
+past offer window.
+
+| Question | Evidence to read |
+| --- | --- |
+| Which offers? | Count each `inviteId` once. Check `resendOf`, `termsId`, track, expiry and current status. A prepared offer can still be open. |
+| What delivery evidence exists? | `delivery` gives the latest recorded status, its recording time and the number of records. Prepared means no outcome recorded. A recorded send proves neither arrival nor assent. |
+| Who accepted? | Count non-null `assent` receipts. Their source and source ID identify the exact invitation, with the recipient's terms version and time. An application, an imported agreement or another invitation cannot supply this receipt. |
+| Which partners? | Join on `partnerId`. A receipt identifies the resolved membership. Otherwise use the ID on the offer. `offeredPartnerId` preserves the original offer. IDs starting with `~` are stable comparison references for IDs that could contain private text. |
+| Who still has access? | Check the partner's current `membership` and its terms and end date. Null means no matching membership. `recipientHasOfferedRole` checks the current grant on that membership. It cannot establish sign-in access or assent. |
+| Who made a first introduction? | Read each partner's `firstIntroduction` and compare its occurrence to the window and receipt. `firstClaim` can be a registration. Neither establishes permission for outreach. |
+
+Firsts use the earliest evidenced `claim.record` submission matching agency
+terms and offering across retained versions, ordered by occurrence then claim
+ID. Check `recordedAt` for late entries. Drafts, tracking, shadow closes and
+milestones do not count. A first can predate a repeat offer. Missing records
+leave earlier activity unknown. Do not attribute activity to an invitation.
+
+### Check the counts in the local lab
+
+Run from a frozen checkout with the pinned toolchain. The test creates a
+disposable installation, signs the calls and uses the named recipient’s native
+form. Mail is disabled. It prints the UTC Monday for the run.
+
+```sh
+corepack pnpm@10.12.4 run build:app
+RATTAN_BUILT_WORKER=1 node --experimental-strip-types --test --test-concurrency=1 tests/recruitment.test.mjs tests/recruitment-policy.test.mjs
+```
+
+- **Original offer** `offer-au` to `stella-media` failed. The resend superseded it. There is no receipt for the original offer.
+- **Resend** `again` to `stella-media` went from unknown to sent. The recipient accepted `terms-v1`. The partner registered `reg`, then made introduction `intro`. Membership later ended.
+- **Pending offer** `pending` to `iris` is prepared. There is no delivery outcome, receipt, membership or claim.
+
+The three offers cover two partners. One offer has a receipt, one partner
+accepted and one made a first introduction in the window. The earlier
+registration and a later introduction add no firsts. Ending membership keeps
+the receipt and introduction visible.
+
+To check pagination on that same fixture, use the two calls below. Pass
+the first response's `revision` and `nextOffset` to continue. On a revision
+conflict restart at the first page. Keep the same filters until `nextOffset`
+is null. The default limit is 50 and the maximum is 100.
+
+```json
+{"name":"rattan.report.recruitment","arguments":{"data":{"start":"2026-12-14","limit":2}}}
+```
+
+```json
+{"name":"rattan.report.recruitment","arguments":{"data":{"start":"2026-12-14","limit":2,"offset":2},"revision":13}}
+```
+
+`pageTotals` covers only the returned offers. Deduplicate partner IDs across
+pages, including when counting accepted partners. A fresh read counts one
+sensitive record per offer, including resends and pending offers. These pages
+measure two and one. An empty page measures zero. Each fresh call uses the
+daily allowance. Respect policy refusals. A resumed approval rechecks current
+access and policy and cannot admit more offers on the old charge.
+
+To exercise rollback, set `RATTAN_BASE_WORKER` to the absolute path of a saved
+pre-change `dist/server` directory for the Worker tests. The lab reopens the
+same store on that build, checks the original receipt and tool list, then
+reopens it on the new build. Switching back removes the new read. Keep the
+store, policy decisions and usage history intact. No data migration is needed.
 
 ## Terms, membership and referrals
 

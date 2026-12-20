@@ -36,7 +36,7 @@ function invitations(book: Book): Invite[] {
   return records(book).filter(entry => entry.kind === 'invite')
 }
 
-function deliveryHistory(book: Book, id: string): Delivery[] {
+export function deliveryHistory(book: Book, id: string): Delivery[] {
   return records(book).filter((entry): entry is Delivery =>
     entry.kind === 'delivery' && entry.inviteId === id)
 }
@@ -73,7 +73,7 @@ function eligibility(book: Book, source: Invite | Application) {
   return { blocked, id, member, grant }
 }
 
-function inviteStatus(book: Book, invite: Invite, now: string) {
+export function inviteStatus(book: Book, invite: Invite, now: string) {
   if (acceptanceFor(book, 'invite', invite.id)) return 'accepted'
   if (invitations(book).some(entry => entry.resendOf === invite.id)) return 'superseded'
   if (Date.parse(invite.expiresAt) <= Date.parse(now)) return 'expired'

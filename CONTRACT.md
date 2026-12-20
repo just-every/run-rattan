@@ -172,6 +172,7 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 3. A partner obtains its own readable report and CSV, and finance can reconcile a broader export without exposing other agencies or prospect contacts to that partner.
 4. A manager can follow dated introductions and registrations through a later cutoff. The report and CSV distinguish CRM wins, first paying customers across offerings, repeat collections and partial or full refunds. Partner finance cannot see company firsts.
 5. After credit returns to an agency, a USD 100 collection less a USD 25 refund at 20% reconciles to one sale, USD 75 basis and USD 15 commission. A full refund preserves the first buyer. Unresolved postings remain distinguishable from a verified zero.
+6. With separate company permission, a manager can find invitations in a UTC period without knowing their IDs. The answer counts repeat offers and distinct partners separately. It shows recorded delivery, each recipient’s assent to the offered terms, current membership and the earliest evidenced named claim and introduction for each partner. Delivery, registration and prior agreements cannot establish fresh assent. Contact details and invitation links stay private.
 
 #### PARTNER-012 — Move-in and continuity
 
@@ -223,6 +224,7 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 | `payout.prepare`, `payout.record_receipts` | Prepare a payable batch and reconcile verified external receipts | PARTNER-010 | money, sensitive |
 | `payout.export` | Privately inspect one verified statement with a separate `rattan:payout:inspect` grant. Each new inspection counts one sensitive record and leaves payment status unchanged. | PARTNER-010 | sensitive |
 | `report.run` | Inspect period activity, reconciled basis and commission, referral cohorts, first customers, refunds and coverage | PARTNER-011 | sensitive |
+| `report.recruitment` | Find invitations by date with a separate `rattan:report:recruitment` grant. Each returned offer counts as one sensitive record. | PARTNER-002, PARTNER-005, PARTNER-011 | sensitive |
 | `report.export` | Export the same scoped report and supporting rows as CSV | PARTNER-011 | sensitive |
 | `migration.preview`, `migration.reconcile`, `migration.apply`, `migration.activate`, `migration.rollback` | Map files, compute differences, retain provenance, set the live cutoff and restore prior routing where the company controls it | PARTNER-012 | standard, sensitive, live, money, external, destructive |
 | `handoff.sync`, `handoff.prepare`, `handoff.assign`, `handoff.record_outcome` | Run the action case, route an expressly reserved contribution to its actual actor and record the verified outcome | PARTNER-005, PARTNER-010, PARTNER-013 | standard, external, gated, commitment, sensitive |
@@ -330,7 +332,7 @@ Judged from the code and tests at commit `788776c0987e907f3e5cf5aed70ab3564c3bca
 | `PARTNER-008` | Commission calculation | target | done | `tests/commission.test.mjs`, `tests/agent.test.mjs` |  |
 | `PARTNER-009` | Refunds, disputes and reversals | target | done | `tests/commission.test.mjs`, `tests/agent.test.mjs`, `tests/payout.test.mjs` |  |
 | `PARTNER-010` | Payout reconciliation | target | partial | `tests/payout.test.mjs`, `tests/settlement.test.mjs`, `tests/agent.test.mjs`, `tests/receipt-policy.test.mjs`, `tests/export-policy.test.mjs`, `tests/owner-evidence.test.mjs` | Verify a permitted external finance workflow and its item receipts. |
-| `PARTNER-011` | Programme reporting | target | done | `tests/report.test.mjs`, `tests/conversion.test.mjs` |  |
+| `PARTNER-011` | Programme reporting | target | done | `tests/report.test.mjs`, `tests/conversion.test.mjs`, `tests/recruitment.test.mjs`, `tests/recruitment-policy.test.mjs` |  |
 | `PARTNER-012` | Move-in and continuity | target | partial | `tests/migration.test.mjs` | Compare a full incumbent export and verify routing at cutover. |
 | `PARTNER-013` | Complete and verify partner actions | target | partial | `tests/actions.test.mjs` | Verify a permitted delivery with an authorised company action source. |
 | `PARTNER-AGENT-001` | Explain a commission and reconcile its corrections through MCP | target | partial | `tests/agent.test.mjs` | Exercise external delivery and partner dispute through paired installations. |

@@ -34,6 +34,7 @@ import { csvReport } from './csv.ts'
 import { reportFilters, sum } from './filters.ts'
 import { reportLedger } from './ledger.ts'
 import { observations } from './observations.ts'
+import { recruitment } from './recruitment.ts'
 import { settlements } from './settlements.ts'
 import type { ReportException } from './settlements.ts'
 
@@ -225,6 +226,7 @@ function runReport(book: Book, input: Data, ctx: Context) {
 export type Report = ReturnType<typeof runReport>
 
 export const commands: Commands = {
+  'report.recruitment': recruitment,
   'report.run': runReport,
   'report.export': (book, input, ctx) => {
     const report = runReport(book, input, ctx)

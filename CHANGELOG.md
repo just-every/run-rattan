@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.18 · 2026-12-20
+
+A company manager can find partner invitations by date and see recorded delivery, recipient assent, current membership and the first retained introduction. Count repeat offers separately and count each partner once across pages. Invitation links and contact details stay private.
+
+Use rattan.report.recruitment with separate rattan:report:recruitment consent and data.start in UTC. Business signs for the owner today. Pass the returned revision and nextOffset as revision and data.offset on the next call. Each offer costs one sensitive record. Restart on a revision conflict. Delivery and prior agreements do not establish assent or permission to contact anyone. No changes to invitation handling, attribution, payouts or migrations.
+
+Pause agents and isolate traffic. Restore the complete v0.1.17 Worker with current keys and the latest store. Keep grants, policy, revocations, decisions, approvals, reviews, usage, replay, receipts, audit and the journal. The earlier Worker lacks the recruitment read. Leave pending recruitment requests on hold and reconcile them on a supporting version before reopening.
+
 ## 0.1.17 · 2026-12-20
 
 Reading one saved private programme draft now uses one sensitive record, however many partners the programme has. With a one-record allowance, adding a second partner no longer blocks the manager’s lookup. Wider reads keep their own measurements.
