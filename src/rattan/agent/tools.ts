@@ -4,6 +4,7 @@ import { exportStatement, receiptEvidence } from '../settlement.ts'
 import { exportRevision, membershipRevision, offerRevision, payoutRevision } from '../revision.ts'
 import { stale } from './answers.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
+import { changedPage, checkInvitationPage, invitationFacts, recruitmentRead } from './recruitment.ts'
 import { feed } from '../actions/feed.ts'
 import { ToolRefusal, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { withMoneyDisplay, type MoneyDisplay } from '../../modules/agent-door/page-words.ts'
@@ -61,6 +62,7 @@ const descriptions:Record<string,string>={
   'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment.',
   'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId.',
   'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope.',
+  'report.recruitment':recruitmentRead.description,
   'workspace.read':'List programme, partner, sale and batch IDs with the current company revision.',
   'workspace.revision':'Check whether the saved revision changed without reading partner records.',
   'draft.save':'Save a private company programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
@@ -86,9 +88,12 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     const {readOnly,area,classes,clauses}=describe(name)
     const delegation=companyScope(name)
     const exporting=name==='payout.export'
+    const recruitment=name==='report.recruitment'
     const requiresPayoutEvidence=exporting||name==='payout.record_receipts'
     // A prior manage grant may have relied on a sending or money veto.
-    const primary=exporting?'rattan:payout:inspect':'rattan:'+area+':'+(readOnly?'read':'manage')
+    const primary=exporting?'rattan:payout:inspect'
+      :recruitment?recruitmentRead.scope
+      :'rattan:'+area+':'+(readOnly?'read':'manage')
     const readsOffer=name==='partner.read'||name==='partner.record_acceptance'
     function offerInput(data:Data){
       return readsOffer&&(data.inviteId!==undefined||data.applicationId!==undefined)
@@ -143,10 +148,17 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       description:(descriptions[name]??title+'. Supply the operation fields in data. See the operating guide for the record format.')+
         (delegation?' Only a separately signed, eligible roster admin needs both '+primary+' and '+delegation+' on one bearer. The extra alone fails.':''),
       scope:primary,classes,clauses,readOnly,untrusted:true,
-      inputSchema:{type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},required:readOnly?[]:['data','revision'],additionalProperties:false},
+      inputSchema:recruitment?recruitmentRead.inputSchema:{
+        type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},
+        required:readOnly?[]:['data','revision'],additionalProperties:false,
+      },
       outputSchema:{type:'object'},
       async classify(args,ctx,completed){
         const {book,data,context,revision}=await guard(args,ctx)
+        if(recruitment){
+          if(args.revision!==undefined&&args.revision!==revision)throw changedPage(ctx,revision)
+          return invitationFacts(book,data,context)
+        }
         // A claimId-only call is a lookup even though this tool also writes.
         // Never replay an obsolete preparation packet as current material.
         if(completed&&name==='claim.link_crm'&&Object.keys(data).length===1&&args.revision!==revision){
@@ -211,6 +223,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         const scoped=isCompany(context)?undefined:(snapshot:typeof book)=>
           source?offerRevision(snapshot,source,context):membershipRevision(snapshot,context)
         const visible=scoped?await scoped(book):revision
+        if(recruitment&&args.revision!==undefined&&args.revision!==revision)throw changedPage(ctx,revision)
         if(!readOnly&&args.revision!==visible)throw stale(visible)
         const subject=delegate??(!readOnly&&ctx.consent?(await businessMember?.(ctx.person))?.id:null)
         const admission=readOnly?undefined:writeAuthority(ctx,subject??null,context.role==='delegate')
@@ -227,9 +240,9 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             admission.bindings.push(...classified.preparation.bindings)
           }
         }
+        let outcome
         try {
-          const outcome=await execute(ctx.db,commands,name,data,context,!readOnly&&!exporting,revision,scoped,admission)
-          return {result:JSON.parse(JSON.stringify(outcome))}
+          outcome=await execute(ctx.db,commands,name,data,context,!readOnly&&!exporting,revision,scoped,admission)
         } catch (e) {
           if(e instanceof AuthorityChanged&&exporting)throw new ToolRefusal('forbidden',
             'Access or the verified preparation changed during export. No statement was returned.',
@@ -239,6 +252,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             {next:'Send the call again with the same idempotency_key; the door checks current access and names the reason if it still does not hold.'})
           if(e instanceof Conflict){
             const latest=await current(ctx.db)
+            if(recruitment)throw changedPage(ctx,latest.revision)
             throw stale(scoped?await scoped(latest.book):latest.revision)
           }
           // The company's agent reads the command's own sentence and can correct the call.
@@ -248,6 +262,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             :`rattan.${name} refused the data. The reason is withheld because it could name another partner's record.`,
             {...reason?{reason}:{},next:`Correct data to rattan.${name}'s record format (its description and the operating guide) and send it again with the same idempotency_key.`})
         }
+        if(recruitment)await checkInvitationPage(ctx,revision,(outcome.result as {offers:unknown[]}).offers.length)
+        return {result:JSON.parse(JSON.stringify(outcome))}
       }
     }
     const units=displayUnits[name]

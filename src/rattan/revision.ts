@@ -8,6 +8,13 @@ async function token(value:unknown):Promise<string> {
   return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')
 }
 
+// Historical IDs are free text. Keep ordinary references readable, but
+// never echo an address, phone number or invitation link used as an ID.
+export async function recruitmentReference(id:string) {
+  return /^[a-z0-9_][a-z0-9_.-]{0,127}$/i.test(id)&&!/^[-.0-9]{7,}$/.test(id)
+    ? id : '~'+await token(['report.recruitment',id])
+}
+
 // Bind the approval summary to the allocation and prior events without
 // copying private evidence references into the review queue.
 export function payoutRevision(item:History) {
