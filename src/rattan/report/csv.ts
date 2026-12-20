@@ -3,7 +3,7 @@ import type { Report } from './index.ts'
 type Cell = string | number | boolean | null | undefined | readonly string[]
 type Row = Record<string, Cell>
 
-const columns = [
+const activityColumns = [
   'recordType', 'id', 'partnerId', 'mode', 'currency', 'start', 'end', 'cutoff',
   'occurredAt', 'maturesAt', 'inPeriod', 'saleInPeriod', 'kind', 'stage', 'track', 'programme',
   'status', 'maturity', 'source', 'code', 'reconciled', 'basisReconciled', 'paidAttributable',
@@ -29,6 +29,11 @@ function cell(value: Cell): string {
 
 export function csvReport(report: Report): string {
   const { partnerId, mode, start, end, cutoff, currency } = report
+  const columns = !report.cohort ? activityColumns : [...activityColumns,
+    'offering', 'outcomesThrough', 'recordedAt', 'receivedAt', 'decidedAt', 'qualified', 'won',
+    'outcome', 'anchorSaleId', 'firstSaleId', 'firstCustomerSaleId', 'firstCustomer', 'credit', 'firstRefundStatus',
+    'refundStatus', 'refundedCents', 'afterRefundsCents', 'basisDeltaCents',
+  ]
   const result = [columns.join(',')]
   const write = (recordType: string, row: Row) => {
     const record: Row = { recordType, partnerId, mode, currency, cutoff, ...row }
@@ -61,5 +66,31 @@ export function csvReport(report: Report): string {
   for (const row of report.batches) write('batch', row)
   for (const row of report.receipts) write('receipt', row)
   for (const row of report.exceptions) write('exception', row)
+  if (report.cohort) {
+    const { cutoff, outcomesThrough, totals, groups, referrals, coverage, basis } = report.cohort
+    const window = { start, end, cutoff, outcomesThrough }
+    for (const [metric, value] of Object.entries(basis)) write('cohort_basis', { ...window, metric, value })
+    metrics('cohort_total', totals, window)
+    for (const { programme, offering, partnerId, ...group } of groups) {
+      metrics('cohort_group', group, { ...window, programme, offering, partnerId })
+    }
+    for (const { milestones, payments, ...referral } of referrals) {
+      const { partnerId, programme, offering, claimId, termsId } = referral
+      const reference = { ...window, partnerId, programme, offering, claimId, termsId }
+      write('cohort_referral', { ...window, ...referral })
+      for (const event of milestones) write('cohort_stage', { ...reference, ...event })
+      for (const { adjustments, ...sale } of payments) {
+        write('cohort_payment', { ...reference, ...sale })
+        for (const event of adjustments) write('cohort_adjustment', { ...reference, saleId: sale.saleId, ...event })
+      }
+    }
+    for (const [metric, value] of Object.entries(coverage)) {
+      if (typeof value === 'number' || typeof value === 'string') write('cohort_coverage', { ...window, metric, value })
+    }
+    for (const entry of coverage.intervals) write('cohort_interval', { ...window, ...entry })
+    for (const entry of coverage.excludedReferrals) write('cohort_excluded_referral', { ...window, ...entry })
+    for (const entry of coverage.excludedSales ?? []) write('cohort_excluded_sale', { ...window, ...entry })
+    for (const entry of coverage.exceptions ?? []) write('cohort_exception', { ...window, ...entry })
+  }
   return result.join('\r\n') + '\r\n'
 }

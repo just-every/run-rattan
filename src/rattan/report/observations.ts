@@ -31,7 +31,7 @@ export function observations(
     if (seen.has(key)) continue
 
     const occurredAt = utc(row.occurredAt)!
-    const entry = { id: row.id, occurredAt, ...(filters.partnerId === null && { evidence: row.evidence }) }
+    const entry = { id: row.id, occurredAt, ...(filters.includeNotes && { evidence: row.evidence }) }
     if (row.type === 'coverage') {
       const start = utc(row.start)
       const end = utc(row.end, true)

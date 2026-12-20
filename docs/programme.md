@@ -80,6 +80,8 @@ keep only `_meta` in `params` and omit `Mcp-Name`.
 | Record or qualify a claim | `rattan:claim:manage` | `rattan:company:claim.record` |
 | Prepare, link, withdraw or correct | `rattan:claim:manage` | `rattan:company:claim.link_crm` |
 | Inspect disputes and competing evidence | `rattan:claim:read` | `rattan:company:claim.explain` |
+| Read cohort outcomes | `rattan:report:read` | `rattan:company:report.run` |
+| Export report rows | `rattan:report:read` | `rattan:company:report.export` |
 | Explain a commission | `rattan:commission:read` | `rattan:company:commission.explain` |
 | Privately inspect a prepared payout statement | `rattan:payout:inspect` | `rattan:company:payout.export` |
 
@@ -328,6 +330,118 @@ Use stable, opaque IDs and source references. Keep contact details, credentials 
 3. After reconciling the collection, submit the verified checkout via `tracking.observe` with `{kind:"checkout", id, saleId, linkId, linkSource:"click", consent:true, clickedAt, occurredAt, evidence}`. Use the original click time for `clickedAt`. Run `tracking.inspect` with `{saleId}`. An eligible click counts even if another introduction wins. Checkouts only identify a click by mode, link and instant, so matching checkouts add no second click. Separate site event IDs still count separately.
 4. Resolve and reconcile as below, then reconcile the refund against the same sale and run commission reconciliation again. Call `report.run` or `report.export` with `{mode:"live", start, end}` for an inclusive UTC period. Partner finance includes its own `partnerId`. Check `clickCount`, `claimCount`, `qualifiedCount`, `saleCount`, `netBasisCents` and `netCommissionCents`. Qualifications count distinct claims with a qualified event in the period, even if recorded earlier or since won. Named claim milestones appear in live mode. Tracked milestones follow the sale mode. Claims themselves are shared across modes. Check coverage before treating counts as complete.
 5. Follow `sales[].claimId` to the claim and `sales[].saleId` to `claim.explain`. The company can trace the credited introduction to the original actor, terms and evidence. Partner finance can identify its own claim and outcome. Source evidence and competing claims stay private.
+
+### Follow a referral cohort through first payment and refunds
+
+Open **Reports** as the owner. Set **From** and **Through** for referral intake,
+then **Outcomes through** for follow-up. The track selector filters the activity
+lists. The cohort covers named introductions and registrations. For example,
+[March referrals through April](/app/reports?mode=live&start=2026-03-01&end=2026-03-31&outcomesThrough=2026-04-30)
+keeps the March activity totals and follows those referrals for another month.
+Leave the third date blank for the original activity report and CSV.
+
+For the same read through MCP, use the [signed door](#company-delegation) with
+`rattan:report:read`. These are exact `tools/call` parameters, with the protocol
+metadata as above. The second call returns CSV. No write key or management
+grant is required.
+
+```json
+{"name":"rattan.report.run","arguments":{"data":{"mode":"live","start":"2026-03-01","end":"2026-03-31","outcomesThrough":"2026-04-30"}}}
+```
+
+```json
+{"name":"rattan.report.export","arguments":{"data":{"mode":"live","start":"2026-03-01","end":"2026-03-31","outcomesThrough":"2026-04-30"}}}
+```
+
+Keep `structuredContent.revision` with the answer. In `structuredContent.result`,
+`totals` and `cutoff` still describe activity through the period end. For
+instance, a qualification this month on last month's claim counts there.
+Read `cohort.totals`, then `cohort.groups` by programme, offering and partner.
+Use `cohort.referrals` for individual claim IDs, terms versions, milestones,
+credit outcomes and payments. Use the `cohort_` CSV records for this analysis.
+Adding activity rows to cohort rows would count some events twice.
+
+| Question | Counting rule |
+| --- | --- |
+| Which referrals entered? | One evidenced named claim ID with matching agency terms and an occurrence in the inclusive intake window. Registrations and introductions have separate counts. Clicks, codes, links and drafts stay outside this denominator. |
+| Which qualified or won? | Each count uses distinct claim IDs with that evidenced milestone through `cohort.cutoff`. Repeated milestones, a later stage or a lost opportunity do not erase an earlier event. A free-text stage, a CRM link and a billing dispute win cannot establish a CRM win. Neither milestone proves payment. |
+| Which converted for an offering? | `firstOfferingCount` counts referrals credited with the first positive canonical collection for an exact customer, offering and mode. Search all earlier history, including outside the period and partner. Only one claim can receive that credit. Inspect `anchorSaleId` for a prior or unassigned collection. |
+| Which were new customers? | `firstCustomerCount` counts only the earliest observed positive collection for the same exact customer across **all** offerings and programmes in the mode. Ties use sale ID order. Look for `firstCustomer: true` and trace `firstCustomerSaleId`. `payingCustomerCount` counts distinct customers among credited referrals in each group. The same customer may appear in several groups, so use the overall distinct count. |
+| What repeated? | `attributedSaleCount` equals `firstOfferingCount` plus `repeatPaymentCount`. Eligible repeats retain the first decision, including when no separate renewal decision exists. A conflicting, excluded or out-of-term repeat adds no attributed amount. The activity `saleCount` uses individual sale decisions and may differ. |
+| What was refunded? | `firstRefundStatus` describes the offering's first payment. `partialFirstCustomerRefundCount` and `fullFirstCustomerRefundCount` restrict that test to new customers. Each payment also has its own `refundStatus`. Sum succeeded refunds once per fact ID, capped at that collection. A fully returned first payment stays a historical conversion even if a repeat remains paid. |
+| What remains? | `afterRefundsCents` subtracts refunds from collected USD cents. `netBasisCents` also reflects opening, losing or winning disputes under the recognition rules. A dispute alone cannot be a refund. Posting, commission maturity and partner settlement are independent. |
+
+**Reconcile the evidence.** Follow `payments[].saleId`, `firstSaleId` and
+`adjustments[].factId`. For example, a company reader with the respective
+commission and claim read scopes can use the following calls privately.
+
+```json
+{"name":"rattan.commission.explain","arguments":{"data":{"saleId":"inherited"}}}
+```
+
+```json
+{"name":"rattan.claim.explain","arguments":{"data":{"saleId":"first"}}}
+```
+
+Match the current first decision, claim and terms to the explanation. Compare
+the sale cents plus each signed `basisDeltaCents` with the remaining basis.
+The explanation can include later facts and pending entries. Compare only
+facts through the requested cutoff on the same revision. The cohort uses
+recognition before posting. It never resolves credit or posts a line.
+Where a decision is missing, ambiguous, unassigned or unsupported, inspect
+`cohort.coverage.excludedSales` and the ruling before taking action. An unresolved
+count describes referrals without established credit, including recorded
+no-award decisions. It does not imply an open dispute.
+
+**Coverage and timing.** Both date bounds are required with `outcomesThrough`,
+which must reach at least the period end. Use inclusive ISO UTC instants or
+whole UTC dates. Both cutoffs stop at the current time. This is event time
+under today's evidence and decisions. A delayed earlier collection can change
+which payment was first. A correction can change credit on a rerun. This read
+cannot reconstruct what was known on a former date. In the company view,
+`cohort.coverage.observedSaleCount` counts positive canonical sales through the
+cutoff across the mode. It equals attributed sales plus the number of excluded
+sales, including those outside the cohort. Check excluded referrals, exceptions,
+intervals and late counts. Late counts compare known recording, mapped receipt
+and decision timestamps for included events with the follow-up cutoff.
+Unknown receipt times include historical closes and Stripe projections.
+Check the activity exceptions and `source.inspect` for feed gaps, excluded
+currencies and unprojected evidence. Native amounts are USD cents only.
+There is no currency conversion. Repeated deliveries share a canonical ID.
+Different IDs and customer aliases cannot be merged by name. Completeness
+remains unknown. Observed credit cannot establish incremental impact.
+
+**Modes and privacy.** The live cohort excludes introductions created by the
+historical close. Shadow and test are simulations. They include named claims
+considered in that mode through cutoff, plus historical introductions in
+shadow. Their selected populations cannot measure live conversion. Operational
+named milestones remain live. Separate migration snapshots stay outside this
+report. A cohort request omits evidence prose, actor and contact fields and
+customer identifiers. Use opaque references in IDs. Keep detailed explanations
+private. With separate signed sponsorship, finance supplies its own
+`partnerId` on either report call. Any partner filter restricts the view to
+that membership, withholding company firsts, rival outcomes and uncredited
+sale references. Inherited payments require visible posted lines for every
+fact. Use own `lineIds` with `commission.explain`. Sales cannot read reports.
+
+**Local proof and undo.** After the pinned frozen install and `pnpm run build:app`,
+run the [synthetic journey](../tests/conversion.test.mjs) with the built Worker.
+
+```sh
+RATTAN_BUILT_WORKER=1 node --test --test-concurrency=1 tests/conversion.test.mjs
+```
+
+The lab records four March sales and four cohort claims with wins. By
+April 30, five credited collections represent three first offering payments,
+two repeats and **two first customers**. One customer's first payment was
+partly returned and one fully returned. USD 235 collected less USD 115
+refunded leaves USD 120. The journey compares the raw book, explanations,
+signed report, owner page and CSV. To verify undo, set `RATTAN_BASE_WORKER`
+to a saved absolute path to the prior build's `dist/server` and repeat the
+command. The test reopens the same disposable store on both builds.
+To withdraw the feature, omit `outcomesThrough` or revert this read change
+and rebuild against the retained current store. Preserve revisions and later
+corrections. There is no schema change or historical data restore.
 
 ## Close and corrections
 

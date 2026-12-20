@@ -116,7 +116,7 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
       grossBasisCents, basisAdjustmentsCents, netBasisCents: sum([grossBasisCents, basisAdjustmentsCents]),
       basisLineIds: periodLines.map(line => line.id),
       ...(filters.partnerId === null && decision && {
-        decisionReason: decision.reason, consideredClaimIds: [...decision.considered],
+        ...(filters.includeNotes && { decisionReason: decision.reason }), consideredClaimIds: [...decision.considered],
       }),
     })
   }
@@ -133,7 +133,7 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
       attributedBasisAdjustmentsCents: attributedBasis.get(line.id)?.basisAdjustmentsCents ?? 0,
       occurredAt: line.occurredAt, maturesAt: line.maturesAt, inPeriod: filters.inPeriod(line.occurredAt),
       maturity: filters.asOf(line.maturesAt) ? 'matured' : 'held',
-      ...(filters.partnerId === null && { reason: line.reason }),
+      ...(filters.includeNotes && { reason: line.reason }),
     }
   })
   return { claims, facts, terms, lines, lineRows, sales, effectiveClaims }

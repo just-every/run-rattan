@@ -58,7 +58,7 @@ const descriptions:Record<string,string>={
   'payout.prepare':'Stage a statement with data.id, partnerId, mode and cutoff (UTC). No transfer is made or authorised.',
   'payout.export':'Privately inspect one sensitive payout statement with only data.id, the current revision and a fresh idempotency_key. Requires separate company permission to inspect. Check mode, holds and prior receipts. No delivery, payment approval, transfer or change to paid status.',
   'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment.',
-  'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Finance must include its own partnerId. Follow sales[].saleId to claim.explain for credit and source.',
+  'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId.',
   'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope.',
   'workspace.read':'List programme, partner, sale and batch IDs with the current company revision.',
   'workspace.revision':'Check whether the saved revision changed without reading partner records.',

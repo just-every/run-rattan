@@ -6,6 +6,9 @@
  * times cover the whole UTC day. Mode defaults to live. Period flows use each
  * row's occurrence time. Commission lines and receipts include earlier rows
  * flagged inPeriod: false to support the balances at cutoff.
+ * With both bounds, add outcomesThrough to follow the named referral cohort
+ * through a separate inclusive cutoff. This leaves period counts intact and
+ * omits free text from the entire response.
  *
  * Optional book.extra.report observations are recorded by trusted ingest.
  * Each has { type, id, mode, occurredAt, evidence, partnerId }. The type is
@@ -26,6 +29,7 @@
  * intervals leave feed completeness unknown.
  */
 import type { Book, Commands, Context, Data } from '../model.ts'
+import { referralCohort } from './cohort.ts'
 import { csvReport } from './csv.ts'
 import { reportFilters, sum } from './filters.ts'
 import { reportLedger } from './ledger.ts'
@@ -124,7 +128,7 @@ function runReport(book: Book, input: Data, ctx: Context) {
     facts.push({
       id: fact.id, saleId: fact.saleId, kind: fact.kind, cents: fact.cents, occurredAt: fact.occurredAt,
       inPeriod, lineIds: linkedLines.map(row => row.id),
-      ...(partnerId === null && { evidence: fact.evidence }),
+      ...(filters.includeNotes && { evidence: fact.evidence }),
     })
   }
 
@@ -144,7 +148,7 @@ function runReport(book: Book, input: Data, ctx: Context) {
       track: term?.track ?? null, programme: term?.programme ?? null, kind: claim.kind,
       occurredAt: claim.occurredAt, inPeriod, stage: stage?.stage ?? 'recorded',
       stageObservationId: stage?.id ?? null, paidAttributable: claimsWithPaidSales.has(claim.id),
-      ...(partnerId === null && { evidence: claim.evidence }),
+      ...(filters.includeNotes && { evidence: claim.evidence }),
     })
   }
 
@@ -212,6 +216,7 @@ function runReport(book: Book, input: Data, ctx: Context) {
   return {
     partnerId, mode, start, end, cutoff, currency: 'USD',
     totals, balances, byPartner, byProgramme, byTrack, byClaimKind, byClaimStage,
+    ...(filters.outcomes && { cohort: referralCohort(book, filters, ledger) }),
     coverage: { observed, intervals: coverage, invalidObservationCount },
     sales, claims, clicks, milestones, influence, facts, lines, batches, receipts, exceptions,
   }

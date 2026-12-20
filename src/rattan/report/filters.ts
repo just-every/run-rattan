@@ -25,7 +25,7 @@ export function reportFilters(book: Book, input: Data, ctx: Context) {
     throw new Error('Report access denied')
   }
   if (!input || typeof input !== 'object' || Array.isArray(input)
-    || Object.keys(input).some(key => !['partnerId', 'mode', 'start', 'end'].includes(key))) {
+    || Object.keys(input).some(key => !['partnerId', 'mode', 'start', 'end', 'outcomesThrough'].includes(key))) {
     throw new Error('Invalid report filters')
   }
 
@@ -48,9 +48,13 @@ export function reportFilters(book: Book, input: Data, ctx: Context) {
   const cutoff = end && end < now ? end : now
   if (start && start > cutoff) throw new Error('Report starts after its cutoff')
 
-  return {
-    partnerId: partnerId ?? null, mode, start, end, cutoff,
-    partner: (id: string) => partnerId === undefined || partnerId === id,
+  const outcomesThrough = Object.hasOwn(input, 'outcomesThrough') ? utc(input.outcomesThrough, true) : null
+  if (outcomesThrough === undefined || (outcomesThrough && (!start || !end || outcomesThrough < end))) {
+    throw new Error('Invalid report cohort. Supply start, end and outcomesThrough on or after end.')
+  }
+
+  const window = (cutoff: string) => ({
+    cutoff,
     asOf: (value: unknown) => {
       const at = utc(value)
       return at !== undefined && at <= cutoff
@@ -59,6 +63,13 @@ export function reportFilters(book: Book, input: Data, ctx: Context) {
       const at = utc(value)
       return at !== undefined && at <= cutoff && (!start || at >= start)
     },
+  })
+  return {
+    partnerId: partnerId ?? null, mode, start, end, ...window(cutoff),
+    partner: (id: string) => partnerId === undefined || partnerId === id,
+    // Cohort reads return references only, including the accompanying activity rows.
+    includeNotes: partnerId === undefined && !outcomesThrough,
+    outcomes: outcomesThrough && { ...window(outcomesThrough < now ? outcomesThrough : now), outcomesThrough },
   }
 }
 

@@ -91,7 +91,7 @@ export function settlements(
         id: receipt.id, batchId: batch.id, partnerId: batch.partnerId, status: receipt.status,
         occurredAt: receipt.occurredAt, cents: receipt.cents, recordedSettledCents: settledCents,
         reconciledSettledCents: supported && !overBatch ? settledCents : 0,
-        inPeriod, ...(filters.partnerId === null && { evidence: receipt.evidence }),
+        inPeriod, ...(filters.includeNotes && { evidence: receipt.evidence }),
       })
       if (inPeriod && (receipt.status === 'failed' || receipt.status === 'unknown')) {
         exceptions.push({ code: 'receipt_' + receipt.status, recordId: receipt.id, partnerId: batch.partnerId })
