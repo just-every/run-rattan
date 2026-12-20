@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.10 · 2026-12-20
+
+Owners can now inspect a referral’s current CRM link and history, withdraw a wrong link and record a verified replacement. The timeline distinguishes previous links and withdrawals from the current link. Qualification, credit, commission and settlement stay intact.
+
+Use a fresh owner call to rattan.claim.read_crm with data.claimId before acting and after every write or lost acknowledgement. A replayed write is a historical receipt. Follow docs/programme.md for withdrawal and correction with rattan.claim.link_crm. The authorised host must approve delivery and independently verify the upstream record. Never infer contact permission or redeliver automatically.
+
+No new migration. Before returning to 0.1.9, enable Business Stop and isolate old readers, including the UI and cached packets. Old lookups can replay obsolete links or contact details. Keep the latest store with all claims, withdrawal markers, revisions, history, grants and receipts. Resume only on a compatible build after checking current links and history. Never repeat settlement.
+
 ## 0.1.9 · 2026-12-20
 
 Partner statements now link each credit correction to the entry it reverses, even when a refund came first. Reports and CSV exports check fully withheld batches against the ledger at preparation time. Later refunds leave valid holds intact. Missing or inconsistent evidence flags the batch for review, and unsupported receipts add nothing to settled balances.
