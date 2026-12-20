@@ -1,3 +1,4 @@
+import { requireCompany } from '../access.ts'
 import type { Book, Commands, Context, Data } from '../model.ts'
 import { proposal } from './index.ts'
 import { examples, termFields, text, unknownFields, type Issue } from './terms.ts'
@@ -20,7 +21,7 @@ export function programmeDrafts(book:Book):readonly Draft[] {
 }
 
 function draftId(input:Data,ctx:Context) {
-  if(ctx.role!=='owner'||ctx.partnerId!==undefined)throw Error('Owner access required')
+  requireCompany(ctx)
   if(typeof input.id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(input.id))throw Error('Invalid draft ID')
   return input.id
 }

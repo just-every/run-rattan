@@ -47,6 +47,7 @@
  * repeating them. Enforce sessions, standing authority, Pause and storage
  * revision checks in the host, including before external transport.
  */
+import { isCompany } from '../access.ts'
 import type { Book, Commands, Context, Data } from '../model.ts'
 import {
   isPartnerContact, matching, materialsFor, readEvidence, readPlan, subjectFor,
@@ -78,12 +79,8 @@ type ActionCase = {
   observations: RecordedObservation[]
 }
 
-function isOwner(ctx: Context): boolean {
-  return ctx.role === 'owner' && ctx.partnerId === undefined
-}
-
-function requireOwner(ctx: Context): void {
-  if (!isOwner(ctx)) throw new Error('Owner action required')
+function requireOperator(ctx: Context): void {
+  if (!isCompany(ctx)) throw new Error('Owner action or company delegation required')
 }
 
 function cases(book: Book): ActionCase[] {
@@ -171,7 +168,7 @@ function preparedFor(action: ActionCase, revision: string): Preparation {
 }
 
 function prepare(book: Book, input: Data, ctx: Context) {
-  requireOwner(ctx)
+  requireOperator(ctx)
   const id = text(inputFields(input, ['caseId']), 'caseId')
   const now = utc({ now: ctx.now }, 'now')
   const plan = readPlan(book, id)
@@ -200,7 +197,7 @@ function prepare(book: Book, input: Data, ctx: Context) {
 }
 
 function assign(book: Book, input: Data, ctx: Context) {
-  requireOwner(ctx)
+  requireOperator(ctx)
   const data = inputFields(input, ['caseId', 'revision', 'attemptId'])
   const id = text(data, 'caseId')
   const revision = text(data, 'revision')
@@ -304,7 +301,7 @@ function record(book: Book, data: Data, ctx: Context) {
   if (!action || evidence.caseId !== id) throw new Error('Evidence is outside the action case')
 
   const { plan } = preparedFor(action, evidence.revision)
-  const partnerScoped = !isOwner(ctx)
+  const partnerScoped = !isCompany(ctx)
   if (partnerScoped) {
     if ((evidence.kind !== 'contributed' && evidence.kind !== 'acknowledged' && evidence.kind !== 'note') ||
         !evidence.actor || !isPartnerContact(book, plan.partnerId, plan.kind, evidence.actor, now, ctx)) {
@@ -339,7 +336,7 @@ function record(book: Book, data: Data, ctx: Context) {
 }
 
 function recordOutcome(book: Book, input: Data, ctx: Context) {
-  if (isOwner(ctx)) return record(book, inputFields(input, ['caseId', 'evidenceId']), ctx)
+  if (isCompany(ctx)) return record(book, inputFields(input, ['caseId', 'evidenceId']), ctx)
   try {
     return record(book, inputFields(input, ['caseId', 'evidenceId']), ctx)
   } catch {

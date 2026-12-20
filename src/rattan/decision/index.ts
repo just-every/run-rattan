@@ -1,5 +1,5 @@
 /**
- * Resolve or explain a sale with { saleId: 'sale-42' }. An owner can correct
+ * Resolve or explain a sale with { saleId: 'sale-42' }. The company can correct
  * precedence with { saleId: 'sale-42', claimId: 'claim-7', evidenceId: 'claim-7' }
  * using the eligible claim's recorded evidence. A verified decision.correction_evidence
  * row { id, saleId, claimId, evidence } also supports an award or a withheld
@@ -14,10 +14,11 @@
  * and evidence, including acceptance of historical terms at claim time.
  *
  * A scoped partner disputes an outcome with { saleId, claimId, evidence }.
- * This evidence is a partner submission. Owner explanations include the
+ * This evidence is a partner submission. Company explanations include the
  * decision journal in extra.decision and disputes in extra['decision.disputes'].
  * The host saves changes atomically and calls commission.reconcile.
  */
+import { isCompany, requireCompany } from '../access.ts'
 import type { Book, Commands, Context, Data, Decision, Fact } from '../model.ts'
 import { candidateOutcome, evaluatePolicy, findSale, hasEvidence } from './policy.ts'
 
@@ -96,10 +97,6 @@ function readId(input: Data, key: string): string {
   return value
 }
 
-function owner(ctx: Context): void {
-  if (ctx.role !== 'owner') throw new Error('Owner access required.')
-}
-
 function attribution(ctx: Context) {
   if (!hasEvidence(ctx.actor) || !Number.isFinite(Date.parse(ctx.now))) {
     throw new Error('An authenticated actor and timestamp are required.')
@@ -133,7 +130,7 @@ function explain(book: Book, input: Data, ctx: Context) {
   checkInput(input, ['saleId'])
   const saleId = readId(input, 'saleId')
   const disputes = (book.extra['decision.disputes'] ?? []).filter(row => row.saleId === saleId)
-  if (ctx.role === 'owner') {
+  if (isCompany(ctx)) {
     const sale = requireSale(book, saleId)
     const { firstSale, decision, candidates, flags, correction } = evaluate(book, sale)
     return structuredClone({
@@ -177,7 +174,7 @@ function explain(book: Book, input: Data, ctx: Context) {
 }
 
 function resolve(book: Book, input: Data, ctx: Context): Decision {
-  owner(ctx)
+  requireCompany(ctx)
   checkInput(input, ['saleId', 'claimId', 'evidenceId'])
   const saleId = readId(input, 'saleId')
   const sale = requireSale(book, saleId)

@@ -1,5 +1,5 @@
 /**
- * PARTNER-007. Commands are flat and company-owner scoped.
+ * PARTNER-007. Commands are flat and company scoped.
  *
  * source.configure {sourceId: "stripe-us", provider: "stripe", account: "acct_example",
  *   mode: "live", endpoint: "direct", prices: [{priceId: "price_basic", offering: "basic"}]}
@@ -22,6 +22,7 @@
  * Period filters apply to receipts and references. Discrepancies show the current state.
  * Without a manifest, receipt freshness alone cannot establish feed coverage.
  */
+import { isCompany } from '../access.ts'
 import type { Book, Commands, Context, Data, Fact } from '../model.ts'
 import { fields, key, money, required, utc } from './input.ts'
 import { projectStripe } from './project.ts'
@@ -68,8 +69,8 @@ function state(book: Book): State {
     { sources: [], stripe: [], mapped: [], references: [], failures: [], owned: [] }
 }
 
-function owner(ctx: Context): void {
-  if (ctx.role !== 'owner' || ctx.partnerId !== undefined) throw new Error('Company owner required')
+function requireOperator(ctx: Context): void {
+  if (!isCompany(ctx)) throw new Error('Company owner or delegate required')
 }
 
 function date(value: unknown): string {
@@ -184,7 +185,7 @@ function save(book: Book, next: State) {
 }
 
 function configure(book: Book, input: Data, ctx: Context) {
-  owner(ctx)
+  requireOperator(ctx)
   const common = 'sourceId provider mode'
   const data = fields(input, input.provider === 'stripe' ? common + ' account endpoint prices' : common)
   const sourceId = required(data.sourceId, 'sourceId')
@@ -216,7 +217,6 @@ function configure(book: Book, input: Data, ctx: Context) {
       if (prices.has(priceId) && prices.get(priceId) !== offering) throw new Error('Price mapping is immutable')
       prices.set(priceId, offering)
     }
-    if (prices.size > 1000) throw new Error('Too many Stripe price mappings')
     scope = {
       sourceId, provider: 'stripe', mode: selectedMode, account, endpoint,
       prices: [...prices].map(([priceId, offering]) => ({ priceId, offering })),
@@ -229,7 +229,7 @@ function configure(book: Book, input: Data, ctx: Context) {
       (previous.provider === 'stripe' && scope.prices.length === previous.prices.length))) return previous
 
   const updatedAt = date(ctx.now)
-  const updatedBy = required(ctx.actor, 'owner email', 320)
+  const updatedBy = required(ctx.actor, 'operator email', 320)
   const source: Source = {
     ...scope, configuredAt: previous?.configuredAt ?? updatedAt,
     configuredBy: previous?.configuredBy ?? updatedBy, updatedAt, updatedBy,
@@ -275,14 +275,14 @@ function mappedReference(value: unknown, receivedAt: string, source?: Source): R
 }
 
 function reconcile(book: Book, input: Data, ctx: Context) {
-  owner(ctx)
+  requireOperator(ctx)
   const data = fields(input, 'sourceId facts references')
   const current = state(book)
   const sourceId = data.sourceId === undefined ? null : required(data.sourceId, 'sourceId')
   const source = current.sources.find(row => row.sourceId === sourceId)
   if (sourceId !== null && source?.provider !== 'mapped') throw new Error('Configured mapped source required')
   const receivedAt = date(ctx.now)
-  const authority = { sourceId, receivedAt, actor: required(ctx.actor, 'owner email', 320) }
+  const authority = { sourceId, receivedAt, actor: required(ctx.actor, 'operator email', 320) }
   const facts = batch(data.facts).map(value => mappedFact(value, receivedAt, source))
   const references = batch(data.references === undefined ? [] : data.references).map(value => mappedReference(value, receivedAt, source))
   const known = new Map(current.mapped.map(row => [row.fact.id, row.fact]))
@@ -328,7 +328,7 @@ function reconcile(book: Book, input: Data, ctx: Context) {
 }
 
 function inspect(book: Book, input: Data, ctx: Context) {
-  owner(ctx)
+  requireOperator(ctx)
   const data = fields(input, 'sourceId from to offset limit expectedEventIds')
   const current = state(book)
   const sourceId = data.sourceId === undefined ? undefined : required(data.sourceId, 'sourceId')

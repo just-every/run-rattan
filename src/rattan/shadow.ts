@@ -1,3 +1,4 @@
+import { requireCompany } from './access.ts'
 import { type Command, type Data, type Terms, type Partner, type Claim, type Fact } from './model.ts'
 import { commands } from './decision/index.ts'
 import { plan } from './commission/ledger.ts'
@@ -20,6 +21,7 @@ async function key(...values:string[]) {
 // The shadow close describes historical membership. No live login, contact,
 // delivery or batch is created from the supplied partner names or references.
 export const shadow:Command=async(book,input,ctx)=>{
+  requireCompany(ctx)
   const get=(k:string)=>text(input,k)
   const date=(k:string)=>{
     const raw=get(k)
@@ -30,7 +32,7 @@ export const shadow:Command=async(book,input,ctx)=>{
   const acceptedAt=date('accepted'),introduced=date('introduced'),sold=date('sold'),returned=date('returned')
   const rateBps=hundredths(get('rate')),windowDays=Number(get('window')),amount=hundredths(get('amount')),refund=hundredths(get('offset'))
   if(!(acceptedAt<=introduced&&introduced<sold&&sold<=returned))throw Error('Check the order of the four dates. The introduction must precede checkout.')
-  if(!Number.isInteger(windowDays)||windowDays<1||windowDays>365||Date.parse(sold)-Date.parse(introduced)>windowDays*86400000)
+  if(!Number.isSafeInteger(windowDays)||windowDays<1||Date.parse(sold)-Date.parse(introduced)>windowDays*86400000)
     throw Error('The introduction is outside the attribution window.')
   if(rateBps<=0||rateBps>10000||refund<=0||refund>=amount)throw Error('Use a valid percentage and a partial refund smaller than the collection.')
   const programme=get('programme'),offering=get('offering'),evidence=get('terms')

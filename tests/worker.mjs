@@ -12,7 +12,7 @@ export async function workerStore(t, filename, bindings) {
   function start(root = resolve('dist/server')) {
     const config = JSON.parse(readFileSync(resolve(root, 'wrangler.json'), 'utf8'))
     return new Miniflare(convertV4MiniflareOptions({
-      cf: false, logRequests: false, modulesRoot: root, resourcePersistencePath: filename,
+      upstream: bindings.AUTH_ORIGIN, cf: false, logRequests: false, modulesRoot: root, resourcePersistencePath: filename,
       modules: [config.main, ...readdirSync(resolve(root, 'assets')).filter(f => f.endsWith('.js')).map(f => 'assets/' + f)]
         .map(path => ({ type: 'ESModule', path: resolve(root, path) })),
       compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags,
@@ -37,7 +37,8 @@ export async function workerStore(t, filename, bindings) {
     },
     async dispatch(request) {
       return worker.dispatchFetch(request.url, {
-        method: request.method, headers: Object.fromEntries(request.headers), body: await request.text(),
+        method: request.method, headers: Object.fromEntries(request.headers),
+        body: request.body ? await request.text() : undefined, redirect: 'manual',
       })
     },
   }

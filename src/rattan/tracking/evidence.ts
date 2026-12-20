@@ -1,9 +1,10 @@
+import { requireCompany } from '../access.ts'
 import { activeLink } from './index.ts'
 import { choice, observedAt } from '../claims/input.ts'
 import type { Command, Data } from '../model.ts'
 
 export const observe:Command=(book,input,ctx)=>{
-  if(ctx.role!=='owner')throw Error('Owner required')
+  requireCompany(ctx)
   function string(key:string) {
     const value=input[key]
     if(typeof value!=='string'||!value.trim()||value.length>512)throw Error('Missing '+key)

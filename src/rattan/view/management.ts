@@ -42,7 +42,7 @@ export function programme(book:Book,params:URLSearchParams){
   const list=book.terms.slice().reverse().map(v=>`<a class="choice" href="${termLink(v.id)}"${v===t?' aria-current="page"':''}>${esc(v.programme)} · ${esc(v.track)}
     <small>${state(v.id)} · ${esc(v.offering)} · ${date(v.effectiveAt)} · ${esc(v.id)}</small></a>`)
   const left=`<h1>Programme</h1><p class="lead">Review terms and compare proposals before agreeing to a change.</p>
-    <a class="choice" href="/app/drafts">Programme drafts (${drafts.length})<small>Private to owners</small></a>
+    <a class="choice" href="/app/drafts">Programme drafts (${drafts.length})<small>Private to the company</small></a>
     <h2>Terms versions</h2>${list.join('')||'<p>No saved versions.</p>'}`
   const terms=t?`<h2>${esc(t.offering)}</h2>${row(state(t.id),t.id)}<p>${esc(t.programme)} · ${esc(t.track)}</p>
     ${row('Commission',rate(t))}${row('Credit priority',t.precedence)}${row('Referral window',t.windowDays+' days')}

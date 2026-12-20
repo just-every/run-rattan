@@ -88,7 +88,7 @@ export function preview(book:Book,r:Statement,now:string,revision:number){
         '<p>'+(s.credited?'Another claim on this sale was considered and not credited. ':'')+'The agreement credits the earlier documented introduction.</p>':''}`).join('')}
       ${row('Outstanding balance',money(totals.due))}<p>${note}</p></article>`
   return split(`<a href="${link(partner.id,mode)}">‹ Back to timeline</a><h1>Statement preview${live?' <span class="tag">Live</span>':''}</h1>${body}`,
-    `<section class="panel"><h2>${live?'Partner access':'Private to owners'}</h2>${live?
+    `<section class="panel"><h2>${live?'Partner access':'Private to the company'}</h2>${live?
     row('Detail shared',sharing)+partner.contacts.map(c=>c.role==='sales'?`<div class="unavailable">${row(c.email,'Sales only · sees no finance detail')}</div>`:row(c.email,'Finance')).join('')+'<p>Access requires an active membership.</p>':
     '<p>This comparison stays in the owner workspace. No money moves.</p>'}<p>Nothing is sent.</p>
     <a class="button" href="${link(partner.id,mode)}">Return to statement</a></section>`)

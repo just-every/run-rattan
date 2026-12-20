@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { DatabaseSync } from 'node:sqlite'
-import { accessToken, policyEnvelope } from './agent-signing.mjs'
+import { accessToken, policyEnvelope, signJws, seconds } from './agent-signing.mjs'
 import { createAuthHandler } from '../src/modules/operator-auth/index.mjs'
 
 // Resolve the intact foundation's bundler-style imports under Node stripping.
@@ -80,6 +80,8 @@ export async function installation(t, filename, createStore = database) {
     RER_OWNER_CLAIM_ISSUER: signer.issuer, RER_OWNER_CLAIM_INSTALLATION_ID: signer.installationId,
     RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ test: await crypto.subtle.exportKey('jwk', key.publicKey) }),
   }
+  bindings.RER_BUSINESS_TRUST = JSON.stringify({ v:1, issuer:signer.issuer, audience:origin,
+    subject:signer.installationId, keys:JSON.parse(bindings.RER_OWNER_CLAIM_PUBLIC_KEYS) })
   const store = await createStore(t, filename, bindings)
   const env = { ...bindings, get DB() { return store.db } }
   const req = (path, body, headers) => new Request(origin + path, {
@@ -92,6 +94,20 @@ export async function installation(t, filename, createStore = database) {
   const session = await operatorAuth(env).getSession(req('/app', undefined, { cookie }))
   await env.DB.prepare('INSERT INTO bs_settings(singleton,owner_id) VALUES(1,?)').bind(subject).run()
 
+  const request = store.dispatch ?? (request => rattan(request,env))
+  let rosterRevision = 0
+  // Project only existing synthetic operators. No invitation or mail transport.
+  const roster = async (roles, detached=false) => {
+    const iat=seconds()
+    const team=Object.entries(roles).map(([id,role])=>({ id, name:id, email:id+'@example.test', role, invite:0 }))
+    const settings=await signJws(signer.privateKey,signer.kid,'rer-business-settings+jwt',{
+      v:1, iss:signer.issuer, aud:origin, sub:signer.installationId, business, email, owner_id:subject,
+      iat, exp:iat+300, jti:crypto.randomUUID(), rev:++rosterRevision, values:{}, logo:null, team,
+      ...(detached?{detached:true}:{}),
+    })
+    const response=await request(req('/api/rer/business-settings',{settings}))
+    assert.equal(response.status,200,'signed roster')
+  }
   const dispatch = store.dispatch ?? (request => agentResponse(request, env))
   const send = (path, body, headers) => dispatch(req(path, body, headers))
   const context = { signer, origin, business, person: { sub: subject, email }, surface: { specialist: 'partnerships', tools: [] },
@@ -117,5 +133,5 @@ export async function installation(t, filename, createStore = database) {
     return payload.result ?? { status: response.status, error: payload.error }
   }
   const tool = (name, args = {}, overrides, _meta, requestState) => call('tools/call', { name: 'rattan.' + name, arguments: args, _meta, requestState }, overrides)
-  return { send, adopt, tool, call, cookie, get sql() { return store.sql }, reopen:store.reopen, env, request:request=>rattan(request,env) }
+  return { send, adopt, tool, call, cookie, get sql() { return store.sql }, reopen:store.reopen, env, request, roster }
 }

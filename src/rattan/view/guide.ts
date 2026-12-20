@@ -28,13 +28,16 @@ export function guide(brand:string){
   }).join('')
   return frame(brand,`<section class="narrow"><div class="eyebrow">Partnerships · MCP</div>
     <h1>Agent tools</h1><p>Use the signed /mcp connection. The current sponsor, role, scopes and policy determine which of these tools you can use. Pause stops agent work.</p>
+    <h2>Delegate company work</h2>
+    <p>Use an owner sponsor or an active Business admin who is separate from partner contacts. An admin needs the listed scope plus the exact company grant in each tool description. Ask once for each missing permission and follow the company’s review choices. Never approve your own work. Leave provider sign-ins and approvals, account creation, payments, paid plans and legal commitments to the owner.</p>
+    <p>Use rattan.claim.read_crm before acting and after any write or lost acknowledgement. A replay is historical. The authorised host independently checks the upstream identity, account and offering. Respect no-send choices.</p>
     <h2>Draft the first terms</h2>
-    <p>Use an owner sponsor. Call rattan.programme.preview with the available terms under data. This reads without saving. Pass the returned revision and a unique idempotency_key alongside data to rattan.draft.save. Include a stable id, a proposal and any source, assumptions and partial terms in data.</p>
+    <p>Call rattan.programme.preview with the available terms under data. This reads without saving. Pass the returned revision and a unique idempotency_key alongside data to rattan.draft.save. Include a stable id, a proposal and any source, assumptions and partial terms in data.</p>
     <p>Check rattan.draft.read with data.id and open <a href="/app/drafts">Programme drafts</a>. Leave unknowns open. Neither a draft nor a preview authorises publication, invitations or payments.</p>
     <h2>Start a close</h2><p>Read rattan.workspace.read first. Put the operation fields in data. For writes, include revision and a unique idempotency_key alongside data. Reuse that key only for the same request.</p>
     <p>Use the review_claim, compare_migration and assemble_close prompts. Keep payment credentials and sign-in links out of arguments. Skip prohibited promotion.</p>
     <h2 id="invite">Prepare the first invitation</h2>
-    <p>Use a paired Business owner’s signed connection. Confirm the recipient’s active installation access, publish the agreed terms with rattan.programme.publish, then call rattan.partner.invite. Use the returned delivery URL for the named offer.</p>
+    <p>Confirm the recipient’s active installation access. The owner decides the terms. Once published, call rattan.partner.invite. Use the returned delivery URL for the named offer.</p>
     <p>The recipient accepts the displayed version in their own session. Their agent reads the receipt with rattan.partner.record_acceptance. The offer cannot grant installation access.</p>
     ${groups}
     <h2>Resume safely</h2><p>After revision_conflict, read the current evidence again. For agents_paused or policy_blocked, stop. If a permitted action needs a specific person, supply the reason and prepared material. Verify the outcome before resuming. Never repeat an uncertain transfer.</p>

@@ -4,9 +4,39 @@ Start with the person authorising the work, the relevant programme, the source s
 
 ## Agent calls
 
-Use the installation’s signed MCP transport. Tools begin with `rattan.`. The owner’s agent can call `rattan.workspace.revision` with an empty object to check freshness without reading business data. Read `rattan.workspace.read` after a reconnect. It returns the revision and the IDs used by other tools. The response to a successful tool call contains `revision` and `result`. Supply the operation fields as an object under `data`. For mutations include the latest `revision` and an `idempotency_key` at the same level as `data`. The owner uses the numeric workspace revision. A partner reads its own membership with `partner.read` and `data.partnerId`, then passes that opaque revision unchanged for a scoped submission or dispute. Offer reads carry a revision for the offer alone. A repeated key must identify the same call. A change to the authorized state can invalidate that revision. Read it again after a conflict.
+Use the installation’s signed MCP transport. Tools begin with `rattan.`. The company’s agent can call `rattan.workspace.revision` with an empty object to check freshness without reading business data. Read `rattan.workspace.read` after a reconnect. It returns the revision and the IDs used by other tools. The response to a successful tool call contains `revision` and `result`. Supply the operation fields as an object under `data`. For mutations include the latest `revision` and an `idempotency_key` at the same level as `data`. Company operations use the numeric workspace revision. A partner reads its own membership with `partner.read` and `data.partnerId`, then passes that opaque revision unchanged for a scoped submission or dispute. Offer reads carry a revision for the offer alone. A repeated key must identify the same call. A change to the authorized state can invalidate that revision. Read it again after a conflict.
 
 Keep provider accounts and identity documents outside Rattan. Use IDs instead of names to match customers. Evidence references belong to the business and must remain retrievable. Never include API keys, sign-in links or payment credentials.
+
+### Company delegation
+
+Keep the signed client under the current sponsor’s authority. An owner’s existing
+scopes still work. For a delegated operation the sponsor must be an active Business
+admin on this installation’s roster, with the same verified address and no partner
+contact role. Ordinary membership, an invitation or a caller-supplied role cannot
+establish company authority. Keep partner and company identities separate.
+
+For each permitted kind of work, grant the tool’s normal area scope **and**
+`rattan:company:<area>.<operation>` to that admin’s client. Ask once for the
+missing permission. Reuse standing authority while it remains valid. Check
+`tools/list` for the exact spelling, classes and access. The protected resource
+metadata at `/.well-known/oauth-protected-resource/mcp` lists supported scopes.
+An existing area grant alone gives no new access.
+
+| Job | Area scope | Additional scope for the delegated admin |
+| --- | --- | --- |
+| Inspect CRM history without contact material | `rattan:claim:read` | `rattan:company:claim.read_crm` |
+| Record or qualify a claim | `rattan:claim:manage` | `rattan:company:claim.record` |
+| Prepare, link, withdraw or correct | `rattan:claim:manage` | `rattan:company:claim.link_crm` |
+| Inspect disputes and competing evidence | `rattan:claim:read` | `rattan:company:claim.explain` |
+| Explain a commission | `rattan:commission:read` | `rattan:company:commission.explain` |
+
+A missing policy decision stops that kind of work. A review records the action
+for review. An approval holds it until the designated person decides. Never
+approve your own work. Respect Pause, Stop, revocation and every no-send choice.
+Leave provider sign-ins and approvals, account creation, payments, paid plans and
+legal commitments to the owner. A prepared packet grants no delivery authority.
+Verify source identity and consent separately before acting.
 
 ## Draft the first terms
 
@@ -16,8 +46,7 @@ who qualifies, which introduction gets credit, the referral window, commission
 rate, hold period and refund treatment. Mark each proposed figure as subject
 to the owner’s decision.
 
-Use a signed agent connection sponsored by an active owner. Ask once for any
-missing access. Use only the scopes needed for the next step.
+Use the [company delegation](#company-delegation) rules above. Request only the scopes needed for the next step.
 
 1. Call `rattan.programme.preview` with the available [flat terms](../src/rattan/programme/index.ts)
    under `data` and `rattan:programme:read`. Even `{}` works. Preview saves nothing.
@@ -57,7 +86,7 @@ below. Check all the work a scope allows before requesting it. For example,
 | `rattan:source:manage` | Dated collections, reversals and references | Source configuration |
 | `rattan:tracking:manage` | Existing codes and dated checkout or click evidence | Destinations, link issuance, mapping and attribution |
 
-A shared grant covers the whole scope. No read scope ingests history.
+An owner’s shared grant covers the whole scope. A delegated admin also needs the specific operation granted above. No read scope ingests history.
 Drafting a programme uses neither these grants nor publication authority.
 Action sync refreshes an existing subject from its bound company service.
 Settlement receipts require a prepared batch. Neither is an archive restore.
@@ -67,9 +96,9 @@ Stripe deliveries are outside MCP.
 ## Prepare the first invitation
 
 Open **Agent tools** from the owner’s workspace. Use the installation's existing
-Business pairing and an active owner sponsor. Grant the signed client
-`rattan:workspace:read`, `rattan:programme:manage`, and `rattan:partner:manage`
-under the company's policy. The local owner link signs in to the browser. It
+Business pairing and company authority for `workspace.revision` and
+`partner.invite`. These take `rattan:workspace:read` and `rattan:partner:manage`
+plus the corresponding delegation scopes for an admin. The local owner link signs in to the browser. It
 does not supply an MCP credential. For a fresh unpaired checkout you can run
 `node --experimental-strip-types --test tests/recipient.test.mjs` to exercise
 this sequence with disposable Business authority and synthetic identities.
@@ -79,7 +108,8 @@ this sequence with disposable Business authority and synthetic identities.
    company membership and sign-in process. A programme offer grants neither a
    Business seat nor a sign-in identity.
 2. Read `rattan.workspace.revision` with `{}`. If the programme needs its first
-   terms, publish the agreed terms through `rattan.programme.publish`. The
+   terms, the owner decides them. Publication of agreed terms through
+   `rattan.programme.publish` requires an owner sponsor and `rattan:programme:manage`. The
    [field example](../src/rattan/programme/index.ts) shows an affiliate bounty.
    Keep the terms ID and the revision from the result. Use only agreed terms
    and existing authority.
@@ -97,7 +127,7 @@ this sequence with disposable Business authority and synthetic identities.
    assent. The agent can read the offer with `rattan.partner.read` and
    `data.inviteId`. After assent, the recipient's agent can call
    `rattan.partner.record_acceptance` with `data.inviteId` and `data.termsId`
-   under `rattan:partner:read`. This retrieves the native receipt. The owner can
+   under `rattan:partner:read`. This retrieves the native receipt. The company can
    read the offer with `rattan.partner.read` to see the accepted terms and receipt.
    Recheck the scoped portal before continuing.
 
@@ -105,13 +135,13 @@ this sequence with disposable Business authority and synthetic identities.
 
 1. Use `programme.preview` and `programme.publish` for dated terms. The two tracks can share a programme ID. Retain the exact accepted version for each partner. A fixed bounty with the full reversal rule reverses entirely on any reduction in eligible revenue. A prorated bounty follows the remaining share. Percentage fees round half up to USD cents on the remaining eligible basis. Distinguish a proposed change from an agreed amendment.
 2. Use `partner.set_membership` for historical membership with acceptance evidence or to reconcile an authorised application with its verified identity evidence. A named applicant with an active installation session reads an approved application with `partner.read` and `data.applicationId`. The application URL uses `/partner/invitations?applicationId=…`. It follows the same native assent and receipt path as an invitation. Never infer contact permission from a registration.
-3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. A named sales contact can submit through its own signed `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. The owner can record prior evidence with the original submitter and owns milestone changes. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
+3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. A named sales contact can submit through its own signed `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. A company agent can record prior evidence with the original submitter and add evidenced milestones. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
 4. After qualification, deliver to the authorised CRM. Use `claim.link_crm` with the matching external and read-back references and distinct delivery and read-back evidence. A win is a milestone. A collected payment is separate.
 5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
 
 ### Withdraw a wrong CRM link and record a verified replacement
 
-Use an owner sponsor. The signed MCP tools below take the shown fields in
+Use [company authority](#company-delegation). The signed MCP tools below take the shown fields in
 `data`. Read with `rattan:claim:read`. Each `rattan:claim:manage` call also
 takes the latest numeric `revision` and a unique `idempotency_key` alongside
 `data`. A partner cannot manage or inspect CRM evidence.
@@ -140,7 +170,19 @@ takes the latest numeric `revision` and a unique `idempotency_key` alongside
    deciding whether a new action is necessary. To undo a mistaken correction,
    withdraw the current reference with a new reason and repeat verification.
 
-**Downgrade safety.** Keep v0.1.9 offline after a withdrawal. Its fresh
+**Rollback with the retained store.** Stop agent traffic and keep the latest
+database, including the policy and replay records. The previous v0.1.10 Worker
+understands the corrected link journal and settlement. It denies the new
+delegated company calls. Verify the three events and original settlement with
+an authorised owner on an isolated copy. Recheck authority before resuming.
+Never restore a stale ledger to roll back code.
+
+To reproduce this check after building, run
+`RATTAN_BUILT_WORKER=1 RATTAN_POLICY_BASE=/absolute/path/to/saved-v0.1.10-server node --test tests/delegation.test.mjs`.
+The test uses synthetic signed settings and MCP calls, the built Worker and
+local D1 with outbound traffic denied.
+
+**Older downgrade safety.** Keep v0.1.9 offline after a withdrawal. Its fresh
 `link_crm({claimId})` lookup sees the withdrawal marker without an active
 reference and rejects a replacement. Its timeline labels every CRM row as
 linked and its replay cache can still return a prior link or contact packet. Use Business Stop
@@ -149,7 +191,7 @@ latest store and resume on a correction-aware build. Check status and history
 before allowing work again. Restoring a pre-withdrawal snapshot would revive
 the error and could lose later settlement evidence.
 
-For a disposable lab, save the baseline build's `dist/server` outside the
+For the v0.1.9 lab, save that build's `dist/server` outside the
 checkout, then build the change. Set `RATTAN_BASE_WORKER` to that absolute
 saved directory and `RATTAN_BUILT_WORKER=1`. Run
 `node --test --test-name-pattern='CRM withdrawal' tests/partner-outcome.test.mjs`.
@@ -159,17 +201,17 @@ The test switches builds on one local store with outbound requests blocked.
 
 Use stable, opaque IDs and source references. Keep contact details, credentials and raw provider payloads out of evidence.
 
-1. The redirect alone records no observation. With verified consent, the owner's agent can call `tracking.observe` before any sale with `{kind:"click", id, linkId, mode:"live", consent:true, occurredAt, evidence}`. Use the issued link ID and the UTC event time. Reuse the source event ID on redelivery. The result identifies the observation, partner and terms.
+1. The redirect alone records no observation. With verified consent, the company’s agent can call `tracking.observe` before any sale with `{kind:"click", id, linkId, mode:"live", consent:true, occurredAt, evidence}`. Use the issued link ID and the UTC event time. Reuse the source event ID on redelivery. The result identifies the observation, partner and terms.
 2. For an evidenced qualification use `claim.record` with `{id, claimId, status:"qualified", occurredAt, evidence}` on the recorded introduction or registration. The event has its own ID. Qualification alone earns nothing.
 3. After reconciling the collection, submit the verified checkout via `tracking.observe` with `{kind:"checkout", id, saleId, linkId, linkSource:"click", consent:true, clickedAt, occurredAt, evidence}`. Use the original click time for `clickedAt`. Run `tracking.inspect` with `{saleId}`. An eligible click counts even if another introduction wins. Checkouts only identify a click by mode, link and instant, so matching checkouts add no second click. Separate site event IDs still count separately.
 4. Resolve and reconcile as below, then reconcile the refund against the same sale and run commission reconciliation again. Call `report.run` or `report.export` with `{mode:"live", start, end}` for an inclusive UTC period. Partner finance includes its own `partnerId`. Check `clickCount`, `claimCount`, `qualifiedCount`, `saleCount`, `netBasisCents` and `netCommissionCents`. Qualifications count distinct claims with a qualified event in the period, even if recorded earlier or since won. Named claim milestones appear in live mode. Tracked milestones follow the sale mode. Claims themselves are shared across modes. Check coverage before treating counts as complete.
-5. Follow `sales[].claimId` to the claim and `sales[].saleId` to `claim.explain`. The owner can trace the credited introduction to the original actor, terms and evidence. Partner finance can identify its own claim and outcome. Source evidence and competing claims stay private.
+5. Follow `sales[].claimId` to the claim and `sales[].saleId` to `claim.explain`. The company can trace the credited introduction to the original actor, terms and evidence. Partner finance can identify its own claim and outcome. Source evidence and competing claims stay private.
 
 ## Close and corrections
 
 Reconcile payments using the canonical collection reference. Inspect the underlying source before accepting a mapping. Review the account, offering, timing, evidence and applied precedence with `claim.explain` and `claim.resolve`. Run `commission.preview` before `commission.reconcile`. Inspect the basis and signed adjustments in the resulting statement. An unresolved claim belongs with the agent until evidence establishes credit.
 
-A refused owner call answers `invalid_arguments` with the command's own `reason`, such as `Payout cutoff is in the future`. Correct the call and send it again. A partner's refusal gives no reason, because the reason could name another partner's record.
+A refused company call answers `invalid_arguments` with the command's own `reason`, such as `Payout cutoff is in the future`. Correct the call and send it again. A partner's refusal gives no reason, because the reason could name another partner's record.
 
 ### Settle an introduction against an affiliate code
 
@@ -182,7 +224,7 @@ A refused owner call answers `invalid_arguments` with the command's own `reason`
 5. `payout.prepare` opens one batch for the payable balance. A second ID for the same balance is refused with `already reserves this balance`. When nothing is payable, the batch carries no entries and offers zero, and `withheld` lists what is held back, such as a refund after settlement.
 6. Use `portal.read_partner_view` with `{partnerId, role: 'finance'}` to see exactly what that partner sees. `finance.balance` gives commission, adjustments, settled and outstanding amounts. Each item's `adjusts` names the entry it reduces. `unstatedItemIds` lists entries that are not yet on a statement, such as a refund after settlement. A negative outstanding amount is carried forward under the terms' adjustment rule. Rattan never moves money.
 
-Prepare a batch from eligible unpaid entries. The finance system owns disbursement. Deliver only within the current role; a call outside it is refused with `forbidden`. Read actual item outcomes from the provider and use `payout.record_receipts` to record them. Preserve the external ID on retries. A positive batch reserves the amount from preparation because it may already have been sent to finance. A late adjustment removes the amount available to submit while keeping the original reservation. Even after a refund, record the verified settlement against the original batch. Use the same evidence reference for updates to one unresolved attempt. Reconcile that attempt in finance before offering another batch. Record a verified failure with zero cents to close an unpaid remainder after finance establishes it will not settle. Partial receipts stay credited and the next batch applies the refund against what was actually settled. Never treat a file, draft or request as payment. When a provider requires someone else to act, give that person the exact permitted step and reason, then independently read back the result and resume.
+Prepare a batch from eligible unpaid entries. The owner approves and initiates disbursement in the finance system. Deliver only within the current role; a call outside it is refused with `forbidden`. Read actual item outcomes from the provider and use `payout.record_receipts` to record them. Preserve the external ID on retries. A positive batch reserves the amount from preparation because it may already have been sent to finance. A late adjustment removes the amount available to submit while keeping the original reservation. Even after a refund, record the verified settlement against the original batch. Use the same evidence reference for updates to one unresolved attempt. Reconcile that attempt in finance before offering another batch. Record a verified failure with zero cents to close an unpaid remainder after finance establishes it will not settle. Partial receipts stay credited and the next batch applies the refund against what was actually settled. Never treat a file, draft or request as payment. When a provider requires someone else to act, give that person the exact permitted step and reason, then independently read back the result and resume.
 
 ### Dispute a lost referral after settlement
 
@@ -201,10 +243,10 @@ arguments and key. Respect Pause, approvals and the current contact role.
    nonblank evidence reference. Read back your submission in `disputes`.
    These steps use `rattan:portal:read`, `rattan:claim:read` and
    `rattan:claim:manage`. The last scope is shared. A partner cannot adjudicate.
-3. **Owner** reads `claim.explain({saleId})` for both candidates, the dispute
+3. **Company agent** reads `claim.explain({saleId})` for both candidates, the dispute
    and history. Verify the evidence independently. To credit an eligible claim
    using its recorded evidence on the first collection, call
-   `claim.resolve({saleId, claimId, evidenceId: claimId})` with the owner's
+   `claim.resolve({saleId, claimId, evidenceId: claimId})` with the company’s
    numeric revision. A submission alone grants no credit. Check
    `commission.preview({saleId})`, then `commission.preview({})` before
    `commission.reconcile({})`, which posts all pending differences.
@@ -215,7 +257,7 @@ arguments and key. Respect Pause, approvals and the current contact role.
    once. Use `portal.read_partner_view({partnerId, statementId})` for an
    existing batch. The original receipt stays on that statement. A reversal
    links to the original item through `adjusts`.
-5. **Owner** checks `payout.prepare({id, partnerId, mode: "live", cutoff})`
+5. **Company agent** checks `payout.prepare({id, partnerId, mode: "live", cutoff})`
    only when authorised to prepare a batch. A collection already settled to
    another partner is withheld as `collection-reserved`. In this case the new
    credit is outstanding and unstated. The partner can verify the amount in
@@ -245,7 +287,7 @@ Retain the prior application revision and take a private backup before changing 
 
 ## Shadow comparison through MCP
 
-Call `rattan.claim.reconcile_shadow` with the same evidence as the signed-in form. Supply strings for `programme`, `offering`, `terms`, `customer`, `agency`, `intro`, `affiliate`, `code`, `sale` and `refund`. Use YYYY-MM-DD for `accepted`, `introduced`, `sold` and `returned`. Use a percentage string for `rate`, days for `window`, and decimal USD strings for `amount` and `offset`. These form inputs are converted to integer cents at intake. Use the returned sale ID with `rattan.commission.explain`.
+Call `rattan.claim.reconcile_shadow` with the same evidence as the signed-in form. Supply strings for `programme`, `offering`, `terms`, `customer`, `agency`, `intro`, `affiliate`, `code`, `sale` and `refund`. Use YYYY-MM-DD for `accepted`, `introduced`, `sold` and `returned`. Use a percentage string for `rate`, the agreed positive whole number of days for `window`, and decimal USD strings for `amount` and `offset`. These form inputs are converted to integer cents at intake. Use the returned sale ID with `rattan.commission.explain`.
 
 ## Action evidence
 
@@ -253,4 +295,4 @@ For action cases, bind the company’s authorised case service as `RATTAN_ACTION
 
 ## Billing intake
 
-For a historical comparison, use the shadow form or configure a mapped source. Direct Stripe intake is optional and disabled by default. For an already authorised endpoint use `source.configure` with its source ID, provider `stripe`, account, endpoint kind (`direct` or `connect`), mode (`test` or `live`) and price mappings. The private Worker binding `RATTAN_STRIPE_WEBHOOK` holds a JSON object containing `sourceId`, `account`, `mode` and the endpoint signing value in `secret`. Keep that value out of agent calls and source control. POST deliveries to `/api/rattan/stripe` must carry a valid timestamped signature for the raw body. Inspect outstanding discrepancies with `source.inspect` before closing the period. A billing delivery cannot initiate a payout.
+For a historical comparison, use the shadow form or configure a mapped source. Direct Stripe intake is optional and disabled by default. For an already authorised endpoint use `source.configure` with its source ID, provider `stripe`, account, endpoint kind (`direct` or `connect`), mode (`test` or `live`) and price mappings. Add mappings in batches of up to 1,000. Existing mappings are immutable across batches. The private Worker binding `RATTAN_STRIPE_WEBHOOK` holds a JSON object containing `sourceId`, `account`, `mode` and the endpoint signing value in `secret`. Keep that value out of agent calls and source control. POST deliveries to `/api/rattan/stripe` must carry a valid timestamped signature for the raw body. Inspect outstanding discrepancies with `source.inspect` before closing the period. A billing delivery cannot initiate a payout.

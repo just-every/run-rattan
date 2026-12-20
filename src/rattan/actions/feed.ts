@@ -1,3 +1,4 @@
+import { isCompany } from '../access.ts'
 import type { Command, Data } from '../model.ts'
 import { object, text } from './validation.ts'
 import { readPlan, readEvidence, subjectFor, materialsFor } from './sources.ts'
@@ -6,7 +7,7 @@ import { readPlan, readEvidence, subjectFor, materialsFor } from './sources.ts'
 // read-back records. Neither the caller nor a partner can select the origin.
 export function feed(source:{fetch(request:Request):Promise<Response>}|undefined):Command {
   return async(book,input,ctx)=>{
-    if(ctx.role!=='owner'||!source)throw Error('Connect the company action source first')
+    if(!isCompany(ctx)||!source)throw Error('Connect the company action source first')
     const caseId=text(input,'caseId')
     if(!/^[a-zA-Z0-9_-]{1,100}$/.test(caseId))throw Error('Invalid case ID')
     const response=await source.fetch(new Request('https://actions.invalid/cases/'+caseId,{redirect:'manual'}))

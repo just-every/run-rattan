@@ -15,7 +15,7 @@ export function form(revision:number) {
     stage('Programme terms',field('programme','Programme reference')+field('offering','Offering')+
       field('terms','Accepted terms reference')+field('accepted','Accepted by both partners',date)+
       field('rate','Commission (%)','type="number" min="0.01" max="100" step=".01"')+
-      field('window','Attribution window (days)','type="number" min="1" max="365"'))
+      field('window','Attribution window (days)','type="number" min="1"'))
   ]
   return `<form id="close" method="post" action="/app/import"><input type="hidden" name="revision" value="${revision}">`+
     split(`<h1>Shadow close</h1><p class="lead">Reconcile a referral under accepted terms that give the first documented introduction priority.</p>

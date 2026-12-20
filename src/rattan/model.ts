@@ -41,7 +41,7 @@ export interface Book {
   extra: Record<string, Data[]>
 }
 export interface Context {
-  actor: string; now: string; origin: string; partnerId?: string; role: 'owner' | 'sales' | 'finance'
+  actor: string; now: string; origin: string; partnerId?: string; role: 'owner' | 'delegate' | 'sales' | 'finance'
 }
 // Commands work on a private copy. Throw Error to reject. The host checks authority,
 // atomically saves all changes against the original revision and retains prior versions.

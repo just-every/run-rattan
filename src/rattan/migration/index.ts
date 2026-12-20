@@ -58,6 +58,7 @@
  * These commands record decisions. The host and agent own source and control
  * verification, identity proof, routing readback, and any authorized live work.
  */
+import { isCompany } from '../access.ts'
 import type { Book, Commands, Context, Data } from '../model.ts'
 import { compare, summarize, validate } from './close.ts'
 import type { Close } from './close.ts'
@@ -98,7 +99,7 @@ interface Stage extends Data {
 }
 
 function stamp(ctx: Context): Stamp {
-  if (ctx.role !== 'owner') throw new Error('owner required')
+  if (!isCompany(ctx)) throw new Error('owner required without company delegation')
   return { actor: string(ctx.actor, 'authenticated actor'), at: date(ctx.now, 'current time') }
 }
 function stages(book: Book): Stage[] {

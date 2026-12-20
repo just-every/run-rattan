@@ -1,3 +1,4 @@
+import { isCompany } from '../access.ts'
 import type { ClassId, ClassAndFacts } from '../../modules/agent-door/index.ts'
 import type { Book, Context, Data } from '../model.ts'
 
@@ -32,9 +33,9 @@ export function describe(name:string) {
 export function facts(classes:ClassId[],data:Data,book:Book,context:Context):ClassAndFacts[] {
   // Decision metadata is returned even on held and refused calls. A partner's
   // read or referral cannot disclose company balances or the size of the roster.
-  const owner=context.role==='owner'
-  const measure=owner?ownerExposure(data,book):0
-  const records=owner?Math.max(1,book.partners.length):1
+  const company=isCompany(context)
+  const measure=company?companyExposure(data,book):0
+  const records=company?Math.max(1,book.partners.length):1
   return classes.map(risk=>{
     switch(risk){
       case 'money':case 'commitment':return {class:risk,facts:{measure,currency:'USD',counterparty:'known'}}
@@ -49,7 +50,7 @@ export function facts(classes:ClassId[],data:Data,book:Book,context:Context):Cla
   })
 }
 
-function ownerExposure(data:Data,book:Book) {
+function companyExposure(data:Data,book:Book) {
   const batch=book.batches.find(b=>b.id===data.batchId)
   const totals=[...book.lines,...book.facts].filter(l=>!data.mode||l.mode===data.mode)
   const amount=Number(batch?.cents??0)

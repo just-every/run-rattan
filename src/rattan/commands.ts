@@ -1,3 +1,4 @@
+import { isCompany, requireCompany } from './access.ts'
 import { drafts } from './programme/drafts.ts'
 import { shadow } from './shadow.ts'
 import { prepare, receipt, exportStatement } from './settlement.ts'
@@ -24,14 +25,17 @@ export const commands:Commands={
   'tracking.observe':observe,
   // The storage envelope supplies the revision from the same snapshot.
   'workspace.revision':(_book,input,ctx)=>{
-    if(ctx.role!=='owner'||Object.keys(input).length)throw Error('Owner revision check requires no filters')
+    if(!isCompany(ctx)||Object.keys(input).length)throw Error('Company revision check requires no filters')
     return {}
   },
-  'workspace.read':book=>({
-    programmes:book.terms.map(({id,programme,track})=>({id,programme,track})),
-    partners:book.partners.map(({id,name})=>({id,name})),
-    sales:book.facts.filter(f=>f.kind==='sale').map(({id,mode})=>({id,mode})),
-    unresolved:book.decisions.filter(d=>!d.claimId).map(d=>d.saleId),
-    batches:book.batches.map(b=>b.id)
-  })
+  'workspace.read':(book,_input,ctx)=>{
+    requireCompany(ctx)
+    return {
+      programmes:book.terms.map(({id,programme,track})=>({id,programme,track})),
+      partners:book.partners.map(({id,name})=>({id,name})),
+      sales:book.facts.filter(f=>f.kind==='sale').map(({id,mode})=>({id,mode})),
+      unresolved:book.decisions.filter(d=>!d.claimId).map(d=>d.saleId),
+      batches:book.batches.map(b=>b.id)
+    }
+  }
 }

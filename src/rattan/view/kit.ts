@@ -4,7 +4,7 @@ import { esc, money, row } from './frame.ts'
 import type { Book, Context } from '../model.ts'
 
 export function memberHome(book:Book,ctx:Context,revision:string){
-  if(ctx.role==='owner'||!ctx.partnerId)throw Error('Choose a membership')
+  if((ctx.role!=='sales'&&ctx.role!=='finance')||!ctx.partnerId)throw Error('Choose a membership')
   const view=partnerView(book,ctx.partnerId,ctx.role,ctx.now)
   const memberships=activeMemberships(book,ctx.actor,ctx.now)
   const chooser=memberships.length>1?`<form class="bar" action="/app" method="get"><nav><select aria-label="Programme membership" name="partner">

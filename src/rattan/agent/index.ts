@@ -3,6 +3,7 @@ import { authConfig, operatorAuth, runtimeBindings, type Bindings } from '../../
 import { createAgentDoor, INSTALLER_GRANT_PATH, operatorAuthPeople, type Trust } from '../../modules/agent-door/index.ts'
 import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
 import { CORE_CAPABILITIES } from '../../modules/agent-door/index.ts'
+import { companyScope } from './authority.ts'
 import { agentTools } from './tools.ts'
 import { answers } from './answers.ts'
 
@@ -36,7 +37,7 @@ const paths = new Set([
   '/api/rer/agent-policy', '/api/rer/agent-decisions', ACCESS_REVOCATION_PATH, INSTALLER_GRANT_PATH, '/agents',
 ])
 const prompts = [
-  ['review_claim', 'Review a claim', 'Identify the account and offering by source ID. Compare the competing claims, assigned terms, chronology and any prior deal. Record unresolved evidence without assigning credit.'],
+  ['review_claim', 'Review a claim', 'Have the host independently verify the account, offering and upstream identity. Check rattan.claim.read_crm for fresh status. Replayed writes are historical. Compare the competing claims, assigned terms, chronology and any prior deal. Record unresolved evidence without assigning credit.'],
   ['compare_migration', 'Compare the move', 'Check source cutoffs, active referral routes and outstanding balances by partner against a shadow close. Keep incumbent-held obligations separate.'],
   ['assemble_close', 'Assemble the close', 'Reconcile collections and reversals. Trace each adjustment, check outstanding receipts and do not repeat an unknown settlement. Use the authorised finance workflow and verify the outcome.'],
 ].map(([name, title, text]) => ({
@@ -54,13 +55,28 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
     allowList: authConfig(bindings).allowList,
     session: request => operatorAuth(bindings).getSession(request),
   })
-  return createAgentDoor({
+  const tools=agentTools(people.person,env.RATTAN_ACTIONS,people.businessMember)
+  const response=await createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
-    people, tools: agentTools(people.person,env.RATTAN_ACTIONS,people.businessMember), capabilities, prompts, answers,
-    instructions: 'For a new programme, cite an offering on the company’s own site and label assumptions. Leave unknown terms out. ' +
-      'With an owner sponsor, preview flat terms under data via rattan.programme.preview (read only). Use its revision to save a private rattan.draft.save with data {id, proposal, source?, assumptions?, terms?} and a unique idempotency_key. ' +
+    people, tools, capabilities, prompts, answers,
+    instructions: 'Use existing authority under current policy. A delegated Business admin outside partner memberships needs both the listed tool scope and its explicit rattan:company:<area>.<operation> grant. Never grant yourself access or approval. Respect Pause, Stop, consent and no-send choices. ' +
+      'Check rattan.claim.read_crm with data.claimId before delivery and after any write or lost acknowledgement. Replays are historical receipts. Require independent host verification of the CRM account and offering. ' +
+      'For a new programme, cite an offering on the company’s own site and label assumptions. Leave unknown terms out. ' +
+      'With company access, preview flat terms under data via rattan.programme.preview (read only). Use its revision to save a private rattan.draft.save with data {id, proposal, source?, assumptions?, terms?} and a unique idempotency_key. ' +
       'Read back via rattan.draft.read with data {id}. Return the ID, assumptions, example or unresolved terms for the owner’s decision. A refused call answers with message (what happened) and next (how to proceed); follow next. On insufficient_scope, request that scope once, quote the refusal and resume with the same idempotency_key. ' +
       'Drafting grants no financial approval. Do not publish or invite during drafting. ' +
-      'Use the programme terms and verified source evidence. Act within the current role and policy. Skip banned promotion. When an act needs a person (disbursement in the finance system, a role only the owner can grant), name the act, the record ID and the refusal code, keep working on the rest, then read the result back and resume.',
+      'Use the programme terms and verified source evidence. Act within the current role and policy. Skip banned promotion. Leave provider sign-ins and approvals, account creation, payments, paid plans and legal commitments to the owner. For a reserved act, name the act, the record ID and the refusal code, keep working on the rest, then read the result back and resume.',
   }).handle(request)
+  // The shared door advertises one primary scope per tool. Publish the
+  // additional per-operation scopes here so a client can request just one.
+  if(response?.ok&&url.pathname.startsWith('/.well-known/oauth-protected-resource')){
+    const metadata=await response.json<{scopes_supported:string[]}>()
+    for(const tool of tools){
+      const extra=companyScope(tool.name.slice(seed.length+1))
+      if(extra)metadata.scopes_supported.push(extra)
+    }
+    metadata.scopes_supported.sort()
+    return Response.json(metadata,{headers:response.headers})
+  }
+  return response
 }

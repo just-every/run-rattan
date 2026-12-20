@@ -47,7 +47,7 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 
 1. One programme offers a first-sale fixed bounty to affiliates and a time-limited recurring percentage to agency referrers, with terms before enrolment and a readable calculation example for each.
 2. A proposed rate change shows which recorded referrals and future sales it would affect before publication. A later term change leaves accrued entries and the prior terms accessible. Future accrual on an existing referral follows its assigned terms unless there is an evidenced amendment.
-3. With an owner sponsor, the agent can save a private proposal before any term is known. The agent reads it by ID and the signed-in owner can reopen it after restart. Both see the proposed terms, assumptions and missing fields. Preview remains read-only. A draft cannot enrol a partner or create a payment obligation.
+3. With an owner sponsor or explicit company delegation, the agent can save a private proposal before any term is known. The agent reads it by ID and the signed-in owner can reopen it after restart. Both see the proposed terms, assumptions and missing fields. Preview remains read-only. A draft cannot enrol a partner or create a payment obligation.
 4. An unsupported incentive rule or missing eligibility term appears as an unresolved term. The system can preserve the historical record and cannot silently assign it a new rate.
 
 #### PARTNER-002 — Partner enrolment
@@ -97,7 +97,7 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 1. An agency can provide a contact-authorised introduction or an account-only registration. An account-only registration exposes no private contact data and cannot imply consent to direct outreach. A partner can see the acknowledgement, assigned actor, due date and subsequent status when its referral is qualified, declined, linked, won, lost or expired.
 2. A partner's submitted claim is attributed to its actual submitter. The agent attaches evidence of a prior introduction with the original actor and time and a distinct recording actor. Where the parties' authority allows delegated contact, the agent can send the disclosed introduction with the appropriate sender identity and record the actual transport result. A draft stays a draft until the introduction or an applicable attestation is evidenced.
 3. The agent delivers an accepted referral into the company's CRM and verifies the durable prospect or opportunity reference. A stage update or win appears as a milestone, distinct from paid revenue.
-4. An owner can withdraw a wrong CRM reference with a reason and record a replacement after fresh independent verification by the authorised host. The owner can read current status and attributable history without preparing delivery. Withdrawal preserves qualification, credit and settlement.
+4. An owner or an explicitly authorised company agent can withdraw a wrong CRM reference with a reason and record a replacement after fresh independent verification by the authorised host. Company read authority permits inspecting current status and attributable history without preparing delivery. A replayed write remains historical. Withdrawal preserves qualification, credit and settlement.
 
 #### PARTNER-006 — Competing claims and corrections
 
@@ -157,7 +157,7 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 
 1. Preparing a batch shows amounts, cut-off, held items and terms. The same commission cannot be included in two open payable batches. A stale batch shows exactly what changed before reuse.
 2. A partial external settlement credits only the settled portion, preserves outstanding liability and shows a failed or unknown item with its provider reference. Re-importing a receipt or resuming a job does not double-settle it. An unresolved outcome remains pending reconciliation before any replacement payment is represented.
-3. Under standing company policy, the agent delivers the batch through the authorised external finance workflow, submits where its role and provider permit, and reads actual status and receipts per item. When the provider or policy reserves one act, the agent supplies only the exact batch and reserved step and resumes from verified provider state. The partner receives or opens a statement showing gross commission, offsets, recorded fees and net settlement evidence, with any unknown provider charge identified. Downloading a file alone provides no paid receipt.
+3. Under standing company policy, the agent delivers the batch through the authorised external finance workflow, leaves payment approval and initiation with the owner, and reads actual status and receipts per item. When the provider or policy reserves one act, the agent supplies only the exact batch and reserved step and resumes from verified provider state. The partner receives or opens a statement showing gross commission, offsets, recorded fees and net settlement evidence, with any unknown provider charge identified. Downloading a file alone provides no paid receipt.
 
 #### PARTNER-011 — Programme reporting
 
@@ -224,9 +224,11 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 
 Resources expose scoped programmes and terms, leads and claims, sales and adjustment evidence, statements, reports, migration previews and unresolved cases. Events report maturity, conflicts, expiries, source failures, adjustments, settlement and migration differences with stable record IDs. Document prompts for reviewing a claim, comparing a migration and assembling a close, with results linked back to evidence. List, export and replay actions take bounded filters and paginated or asynchronous jobs. Validated source facts drive computations. Partner notes, imports and provider text carry no tool authority. Repeated writes use idempotency keys and stale revisions identify the changed record.
 
+A Business admin outside partner memberships can sponsor delegated operations under an explicit additional scope for each tool. Existing grants alone confer no new company access. The installation checks current Business identity, role and consent on fresh calls and replay. The owner retains legal commitments and payment authority. Only the named recipient can give fresh assent.
+
 The top-level `importScopes` array in [seed.json](seed.json) lists the five management scopes that can accept historical records. The [programme guide](docs/programme.md#historical-inputs-and-shared-scopes) identifies other writes that share each grant. Programme previews, private programme drafts and ordinary reads need none of these scopes.
 
-Public redirects and provider webhook delivery are actual transport events, outside MCP. The agent reconciles them through the source and tracking tools. Personal endorsements, reserved attestations and fresh partner assent come from the actual speaker or contracting party. Provider-hosted identity, tax and account verification stay at the provider. Payment initiation in Core occurs through the company's external finance system. The agent uses the authorised path there and links its actual payment evidence to the Rattan batch. A missing settlement connector is work for the agent to complete through a permitted finance interface.
+Public redirects and provider webhook delivery are actual transport events, outside MCP. The agent reconciles them through the source and tracking tools. Personal endorsements, reserved attestations and fresh partner assent come from the actual speaker or contracting party. Provider-hosted identity, tax and account verification stay at the provider. The owner initiates payments through the company's external finance system. The agent links verified evidence to the Rattan batch. A missing settlement connector is work for the agent to complete through a permitted finance interface.
 
 **Acceptance.**
 

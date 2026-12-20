@@ -1,6 +1,6 @@
 import { ToolRefusal, type AnswerEntry } from '../../modules/agent-door/index.ts'
 
-// Rattan writes carry `revision` (the programme's number for the owner, the
+// Rattan writes carry `revision` (the programme's number for the company, the
 // revision string of their own records for a partner or sales contact).
 export const answers: Record<string, AnswerEntry> = {
   revision_conflict: f => ({

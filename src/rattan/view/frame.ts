@@ -33,7 +33,7 @@ export function frame(brand:string,contents:string,owner:boolean,status=200,page
   <body><a href="#main" class="skip">Skip to content</a><header><div class="head">
   <a class="brand" href="/app"><picture><source media="(min-resolution: 1.5dppx)" srcset="/brand/mark-header.svg"><img width="42" height="40" src="/brand/mark-32.svg" alt=""></picture>${esc(brand)}</a>
   <nav class="tabs" aria-label="Main">${links}</nav>
-  ${owner?'<span class="private">Private to owners</span>'+create:''}</div></header>
+  ${owner?'<span class="private">Private to the company</span>'+create:''}</div></header>
   <main id="main">${contents}</main></body></html>`,{status,headers:{
     'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'same-origin',
     'Content-Security-Policy':"default-src 'none'; img-src 'self'; font-src 'self'; script-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",

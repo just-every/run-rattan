@@ -1,3 +1,4 @@
+import { requireCompany } from '../access.ts'
 import type { Book, Context, Data } from '../model.ts'
 import { date, httpsUrl, identifier, millis, optionalId, text } from './validation.ts'
 
@@ -88,7 +89,7 @@ function issues(item: Material, now: number): ('expired' | 'unsupported')[] {
 }
 
 export function preparePublication(book: Book, input: Data, ctx: Context, publish: boolean): object {
-  if (ctx.role !== 'owner') throw new Error('Owner access required')
+  requireCompany(ctx)
   const { expectedVersion: requestedVersion, ...fields } = input
   const proposal = content(fields)
   const expectedVersion = optionalId(requestedVersion, 'expectedVersion')

@@ -56,7 +56,17 @@ const refund = (id, charge, amount, status = 'succeeded') => ({
   id, object: 'refund', charge, amount, status, currency: 'usd', created: time - 10,
 })
 
-test('owner-only mapped reconciliation is atomic, idempotent and stages unresolved evidence', () => {
+test('Stripe price mappings accumulate across bounded requests without replacing earlier assignments', () => {
+  const book = emptyBook()
+  const prices = Array.from({length:1000}, (_,i) => ({ priceId:'sku-'+i, offering:'annual' }))
+  assert.throws(() => configure(book, { ...setup, prices:[...prices,...setup.prices] }), /batch/)
+  configure(book, { ...setup, prices })
+  assert.equal(configure(book, setup).prices.length, 1002)
+  assert.throws(() => configure(book, { ...setup, prices:[{priceId:'sku-0',offering:'other'}] }), /immutable/)
+  assert.deepEqual(inspect(book).sources.items[0].prices, [...prices,...setup.prices])
+})
+
+test('company mapped reconciliation is atomic, idempotent and stages unresolved evidence', () => {
   const book = emptyBook()
   const sale = { id: '__proto__', saleId: '__proto__', customer: 'c_1', offering: 'basic',
     mode: 'live', cents: 5000, kind: 'sale', occurredAt: now, evidence: 'finance ledger entry 1' }

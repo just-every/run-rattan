@@ -20,7 +20,7 @@ export async function member({env},id) {
   return {cookie:session.cookie.split(';')[0],token:{sub:id,email,act:{sub:'agent-'+id,name:id,specialist:'partnerships'}}}
 }
 
-export async function prepareOffer(state, terms = {}) {
+export async function prepareOffer(state, terms = {}, invite = state.tool) {
   const {tool}=state
   const offer={id:'offer-au',name:'Stella Media',email:'stella@example.test',role:'sales',
     partnerId:'stella-media',termsId:'terms-v1',expiresAt:new Date(Date.now()+86400000).toISOString()}
@@ -30,7 +30,7 @@ export async function prepareOffer(state, terms = {}) {
     eligibleCustomers:'new',qualification:'paid-sale',payoutSchedule:'monthly',adjustmentRule:'carry-forward',
     promotion:'Use the published product facts.',...terms}
   const publish=await tool('programme.publish',{data:programme,revision:0,idempotency_key:'programme'})
-  const draft=await tool('partner.invite',{data:offer,revision:publish.structuredContent.revision,idempotency_key:'offer'})
+  const draft=await invite('partner.invite',{data:offer,revision:publish.structuredContent.revision,idempotency_key:'offer'})
   return {revision:draft.structuredContent.revision,url:draft.structuredContent.result.delivery.url,offer,programme}
 }
 

@@ -8,14 +8,14 @@
  *
  * claim.draft omits evidence and can omit occurredAt when preparing an
  * introduction. Optional flat details on both tools are context, work
- * ('vendor' or 'partner'), assignedActor and dueAt (owner only), and
+ * ('vendor' or 'partner'), assignedActor and dueAt (company only), and
  * contactConsent ('account_only', 'share' or 'outreach'). Both contact scopes
  * require contactEmail and contactConsentEvidence from the named submitter,
  * with optional contactName. Only 'outreach' permits delegated contact.
  * Use account-level context and source references.
  * Keep private data out of free text.
  *
- * The owner records status with claim.record { id, claimId, status, occurredAt,
+ * The company records status with claim.record { id, claimId, status, occurredAt,
  * evidence } and optionally assignedActor and dueAt. A 'stage' event takes
  * stage. A 'transport' event takes sender, transportRef and transportStatus.
  * Statuses describe evidenced outcomes and carry their original occurrence time.
@@ -32,6 +32,7 @@
  * Partner-scoped callers use host-issued IDs and can record only their own
  * introductions or registrations as verified sales contacts.
  */
+import { isCompany, requireCompany } from '../access.ts'
 import type { Book, Claim, Commands, Context, Data } from '../model.ts'
 import { choice, email, fields, observedAt, sameFields, text, utc, value } from './input.ts'
 
@@ -54,14 +55,6 @@ function append(book: Book, key: string, row: Data): void {
   (book.extra[key] ??= []).push(row)
 }
 
-function isOwner(ctx: Context): boolean {
-  return ctx.role === 'owner' && ctx.partnerId === undefined
-}
-
-function owner(ctx: Context): void {
-  if (!isOwner(ctx)) throw new Error('Owner access required')
-}
-
 function claimById(book: Book, id: string): Claim {
   const claim = book.claims.find(row => row.id === id)
   if (!claim) throw new Error('Recorded claim required')
@@ -70,7 +63,7 @@ function claimById(book: Book, id: string): Claim {
 
 function assignment(input: Data, ctx: Context): Data {
   const result: Data = {}
-  if (value(input, 'assignedActor') !== undefined || value(input, 'dueAt') !== undefined) owner(ctx)
+  if (value(input, 'assignedActor') !== undefined || value(input, 'dueAt') !== undefined) requireCompany(ctx)
   if (value(input, 'assignedActor') !== undefined) result.assignedActor = email(input, 'assignedActor')
   if (value(input, 'dueAt') !== undefined) result.dueAt = utc(input, 'dueAt')
   return result
@@ -115,7 +108,7 @@ function submit(book: Book, input: Data, ctx: Context, draft: boolean): Data {
     : observedAt(input, 'occurredAt', ctx.now)
   const partner = book.partners.find(row => row.id === partnerId)
   const scopedSales = ctx.role === 'sales' && ctx.partnerId === partnerId && ctx.actor === actor
-  if ((!isOwner(ctx) && !scopedSales) || !partner?.contacts.some(
+  if ((!isCompany(ctx) && !scopedSales) || !partner?.contacts.some(
     contact => contact.role === 'sales' && contact.email === actor,
   )) throw new Error('Verified sales contact for this membership required')
   const endedAt = partner.endedAt === undefined ? Infinity : Date.parse(partner.endedAt)
@@ -183,7 +176,7 @@ function submit(book: Book, input: Data, ctx: Context, draft: boolean): Data {
 }
 
 function milestone(book: Book, input: Data, ctx: Context): Data {
-  owner(ctx)
+  requireCompany(ctx)
   fields(input, [
     'id', 'claimId', 'status', 'occurredAt', 'evidence', 'assignedActor', 'dueAt',
     'stage', 'sender', 'transportRef', 'transportStatus',
@@ -238,7 +231,7 @@ export function linkHistory(book: Book, claimId: string): Data[] {
 }
 
 function readCrm(book: Book, input: Data, ctx: Context): Data {
-  owner(ctx)
+  requireCompany(ctx)
   fields(input, ['claimId'])
   const { id: claimId } = claimById(book, text(input, 'claimId'))
   const history = linkHistory(book, claimId)
@@ -261,7 +254,7 @@ function transition(book: Book, previous: Data, event: Data): Data {
 }
 
 function linkCrm(book: Book, input: Data, ctx: Context): Data {
-  owner(ctx)
+  requireCompany(ctx)
   const action = Object.hasOwn(input, 'action') ? choice(input, 'action', ['withdraw', 'correct']) : undefined
   const changes = ['claimId', 'action', 'expectedRef', 'reason']
   const allowed = action ? changes : ['claimId']

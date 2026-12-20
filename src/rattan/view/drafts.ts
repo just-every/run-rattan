@@ -52,12 +52,12 @@ export function draftView(book:Book) {
   const shared=!!sameProposalTerms(drafts)
   const guide='<a href="/docs/agents">How to save a programme draft</a>'
   const crumb='<div class="crumb"><a href="/app">← Statements</a> / <span aria-current="page">Programme drafts</span></div>'
-  if(!drafts.length)return `<section class="narrow empty">${crumb}<div class="eyebrow">Private to owners</div>
+  if(!drafts.length)return `<section class="narrow empty">${crumb}<div class="eyebrow">Private to the company</div>
     <h1>No drafts yet</h1><p>${firstRequest}</p>
     <p>${saving}</p>${guide}</section>`
   return `<section class="proposals">
     ${crumb}<h1>${esc(offering??'Programme drafts')}</h1>
-    <p class="privacy"><b>Private to owners.</b> Review the proposal and open questions before agreeing terms. ${saving} A complete draft grants no approval.</p>
+    <p class="privacy"><b>Private to the company.</b> Review the proposal and open questions before agreeing terms. ${saving} A complete draft grants no approval.</p>
     ${drafts.map((d,i)=>summary(d,i,!offering)).join('')}
     <div class="readings">
       ${drafts.map((d,i)=>reading(d,i,shared)).join('')}
