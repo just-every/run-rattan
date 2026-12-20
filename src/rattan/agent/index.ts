@@ -2,15 +2,12 @@ import branding from '../../branding.json' with { type: 'json' }
 import { authConfig, operatorAuth, runtimeBindings, type Bindings } from '../../auth.server.ts'
 import { createAgentDoor, INSTALLER_GRANT_PATH, operatorAuthPeople, type Trust } from '../../modules/agent-door/index.ts'
 import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
-import { CORE_CAPABILITIES } from '../../modules/agent-door/index.ts'
 import { companyScope, currentMember } from './authority.ts'
-import { visibleTools } from './discovery.ts'
+import { capabilities, seed, specialist, visibleTools } from './discovery.ts'
 import { agentTools } from './tools.ts'
 import { answers } from './answers.ts'
 
-export const seed='rattan'
-export const specialist='partnerships'
-export const capabilities=[...CORE_CAPABILITIES,'prompts','events','subscriptions'] as const
+export { capabilities, seed, specialist }
 
 interface OwnerClaimBindings {
   RER_OWNER_CLAIM_ISSUER?: string
