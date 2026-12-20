@@ -9,7 +9,7 @@ const delegable = new Set([
   'tracking.observe','tracking.issue','tracking.map_code','tracking.inspect',
   'claim.draft','claim.record','claim.read_crm','claim.link_crm','claim.reconcile_shadow','claim.explain','claim.resolve',
   'source.inspect','source.configure','source.reconcile','commission.explain','commission.preview','commission.reconcile',
-  'payout.prepare','payout.export','payout.record_receipts','report.run','report.export','report.recruitment',
+  'payout.prepare','payout.export','payout.record_receipts','report.run','report.export','report.recruitment','report.pipeline',
   'migration.preview','migration.reconcile','migration.apply','migration.activate','migration.rollback',
   'handoff.sync','handoff.prepare','handoff.assign','handoff.record_outcome',
 ])

@@ -81,6 +81,7 @@ keep only `_meta` in `params` and omit `Mcp-Name`.
 | Prepare, link, withdraw or correct | `rattan:claim:manage` | `rattan:company:claim.link_crm` |
 | Inspect disputes and competing evidence | `rattan:claim:read` | `rattan:company:claim.explain` |
 | Read invitations and first introductions | `rattan:report:recruitment` | `rattan:company:report.recruitment` |
+| Find introductions and their current progress | `rattan:report:pipeline` | `rattan:company:report.pipeline` |
 | Read cohort outcomes | `rattan:report:read` | `rattan:company:report.run` |
 | Export report rows | `rattan:report:read` | `rattan:company:report.export` |
 | Explain a commission | `rattan:commission:read` | `rattan:company:commission.explain` |
@@ -364,6 +365,116 @@ pre-change `dist/server` directory for the Worker tests. The lab reopens the
 same store on that build, checks the original receipt and tool list, then
 reopens it on the new build. Switching back removes the new read. Keep the
 store, policy decisions and usage history intact. No data migration is needed.
+
+## Which introductions have no recorded follow-through?
+
+Use the signed company read `rattan.report.pipeline` with the separate
+`rattan:report:pipeline` grant. Business currently signs for the owner.
+See [company delegation](#company-delegation) for the conditional admin pair.
+Partner sales and finance have no access. Other report, workspace and claim
+grants do not include this read.
+
+Use these `tools/call` parameters with the protocol metadata above. No prior
+lookup or write key is needed.
+
+```json
+{"name":"rattan.report.pipeline","arguments":{"data":{"start":"2026-03-01","end":"2026-03-31"}}}
+```
+
+Read `structuredContent.result.introductions`. Select
+`status="no_recorded_follow_through"` and compare `partnerId` and `claimId`.
+The oldest submission comes first, then claim ID for ties. Missing evidence
+cannot establish inactivity, contact permission or who should act.
+
+- The inclusive UTC window selects the original submission (`occurredAt`).
+  Use dates or instants ending in Z. A date includes the whole day. The
+  optional end defaults to the read time and `cutoff` never exceeds it.
+  `recordedAt` is the time of entry. `recordedBySubmitter` compares the two
+  recorded identities without naming them. Null means the recorder is unknown.
+- `ageDays` counts complete 24-hour periods from submission to `asOf`. Progress
+  also runs through `asOf`, even for a past window. Elapsed time and the
+  attribution window never close a claim.
+- Only native, evidenced introductions with matching agency terms and offering
+  enter the report, including prior evidence recorded for a partner. Drafts,
+  registrations, tracking, migration snapshots, imported report observations
+  and shadow closes supply neither introductions nor milestones here.
+- `latestMilestone` uses occurrence time. Its ID and recording time help check
+  late events. `milestoneCount` counts distinct native IDs. A free-text stage
+  appears only as `stage`. Check `transportStatus` for an attempt's recorded
+  outcome. Neither field establishes a win.
+- `crm.status` follows the native link journal. A withdrawal leaves no active
+  link. A verified replacement shows `linked` and `corrected=true`. The journal
+  length counts transitions, never additional introductions.
+
+| Status | Evidence |
+| --- | --- |
+| `no_recorded_follow_through` | No native milestone, link history or live claim dispute on file. |
+| `in_progress` | Recorded acknowledgement, qualification, stage, transport attempt or CRM activity. |
+| `closed` | An explicit `won`, `lost`, `declined` or `expired` milestone. |
+| `contested` | A partner recorded a dispute about this claim on a live outcome. The model retains disputes after a decision changes. This flag makes no ruling. |
+| `ambiguous` | Conflicting latest milestones, incompatible closures, later activity after closure or unverifiable milestone or link evidence. Inspect `issue`, `conflict` and `crm.status`. |
+
+Ambiguity takes priority, followed by a recorded dispute. Check
+`disputeRecorded` and the milestone independently. Competing claims and billing
+events alone cannot establish a dispute about this claim.
+
+With separate company `rattan:claim:read` authority, inspect the current link
+and its history by ordinary claim ID. Never prepare delivery for inspection.
+
+```json
+{"name":"rattan.claim.read_crm","arguments":{"data":{"claimId":"desk-1"}}}
+```
+
+IDs beginning with `~` are stable comparison references for identifiers that
+could include private material. Use the original ID from an authorised source
+for a separate lookup. The report omits addresses, URLs, free text, CRM
+references, sales and amounts. It creates no assignment, contact or credit.
+
+### Continue a page and reproduce the sales read
+
+The first call below returns `revision=7` and `nextOffset=1` in the initial
+two-partner lab. The acknowledged claim is on page one and the untouched
+claim is on page two. Use the actual revision and offset from your response.
+Continue until `nextOffset` is null. Keep the same window and limit. A positive
+offset requires the workspace revision. On change restart from page one.
+
+```json
+{"name":"rattan.report.pipeline","arguments":{"data":{"start":"2026-03-01","end":"2026-03-31","limit":1}}}
+```
+
+```json
+{"name":"rattan.report.pipeline","arguments":{"data":{"start":"2026-03-01","end":"2026-03-31","limit":1,"offset":1},"revision":7}}
+```
+
+`pageTotals` covers only that page. The default limit is 50 and the maximum
+is 100. Each fresh read charges one sensitive record per returned introduction,
+zero on an empty page. An approval binds the arguments and revision, including
+the first page. Resume the same call under the same consent and current policy.
+An unchanged approved page incurs no second charge. A changed revision requires
+fresh approval even when the count stays the same.
+
+From a pinned frozen install, run the following in the local lab. To exercise
+rollback too, set `RATTAN_BASE_WORKER` to an absolute path containing a saved
+copy of the original build's `dist/server` before running the tests.
+
+```sh
+corepack pnpm@10.12.4 run build:app
+RATTAN_BUILT_WORKER=1 node --experimental-strip-types --test --test-concurrency=1 tests/pipeline.test.mjs tests/pipeline-evidence.test.mjs tests/pipeline-policy.test.mjs
+```
+
+The first report finds `iris` / `desk-1` without progress and `stella-media` /
+`studio-2` acknowledged. After qualification, withdrawal and correction, a
+repeated win and a late earlier stage, the same March call still returns two
+introductions. Only `desk-1` is closed. Its latest milestone is `winner` and
+the current CRM link is the replacement. The tests use synthetic evidence,
+disabled mail and blocked outbound requests.
+
+For undo, pause agent work and restore the complete prior Worker against the
+latest retained stores. Keep grants, revocations, approvals, reviews, usage,
+audit, replay history and every programme revision intact. Check that the
+pipeline tool is absent and the corrected link still reads back under separate
+authority. Reopening on the updated build restores the read. No migration or
+reposting is needed.
 
 ## Terms, membership and referrals
 
