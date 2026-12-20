@@ -35,7 +35,7 @@ function outcomes(cohort:Cohort,labels:Map<string,string>){
   return `<h2>${label}</h2>
     <p>Introductions and registrations in the selected period. Outcomes through ${esc(cutoff)} UTC under current credit decisions. Late evidence can change these numbers.</p>
     ${row('Referrals',totals.referralCount)}${row('Qualified',totals.qualifiedCount)}${row('Won in CRM',totals.wonCount)}
-    ${row('First paying customers across offerings',totals.firstCustomerCount??'Withheld')}
+    <div class="row" data-metric="firstCustomerCount"><span>First paying customers across offerings</span><strong>${totals.firstCustomerCount??'Withheld'}</strong></div>
     ${totals.firstCustomerCount===undefined?'':row('Of those, first payment partly / fully refunded',totals.partialFirstCustomerRefundCount+' / '+totals.fullFirstCustomerRefundCount)}
     ${row('First payments for an offering',totals.firstOfferingCount)}
     ${row('Repeat payments',totals.repeatPaymentCount)}

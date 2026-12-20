@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.16 · 2026-12-20
+
+Managers can count first paying customers across offerings, separate repeats from CRM wins and follow refunds beyond a referral period. After a USD 100 sale at 20% and a USD 25 refund, credit returned to the original agency now shows one sale, USD 75 basis and USD 15 commission. A full refund keeps the historical first buyer with zero basis and commission.
+
+In Reports, set all three UTC dates. For rattan.report.run and rattan.report.export use rattan:report:read with mode, start, end and outcomesThrough. Check coverage and unresolved entries. Current decisions and late evidence can restate observed USD outcomes. Partner finance must supply its own partnerId and cannot see company firsts. Business signs for the owner today. Independent explanations require rattan:claim:read and rattan:commission:read respectively. No changes to authority, allocation, payouts or migrations.
+
+Before rollback, isolate traffic and enable Business Stop. Restore the complete v0.1.15 Worker with current keys and the latest stores. Preserve decisions, revocations, grants, usage, replay, audit, receipts and the full journal. Omit outcomesThrough. Quarantine returning credit from reporting and settlement because the prior build can show zero basis beside valid commission. Recheck original decisions and signed lines on the corrected build before reopening. Never repost or repeat a payment.
+
 ## 0.1.15 · 2026-12-20
 
 An agent with a separate rattan:payout:inspect grant can privately inspect one verified payout statement. Three inspections of a USD 15 batch use three sensitive records, even with sending and money movement blocked. Inspection sends nothing, moves no funds and leaves settlement unchanged. Approvals and reviews now show 1500 USD cents as USD 15.00.

@@ -457,9 +457,8 @@ refunded leaves USD 120. The journey compares the raw book, explanations,
 signed report, owner page and CSV. To verify undo, set `RATTAN_BASE_WORKER`
 to a saved absolute path to the prior build's `dist/server` and repeat the
 command. The test reopens the same disposable store on both builds.
-To withdraw the feature, omit `outcomesThrough` or revert this read change
-and rebuild against the retained current store. Preserve revisions and later
-corrections. There is no schema change or historical data restore.
+
+Omit `outcomesThrough` for an activity report alone. Before rollback, isolate traffic and enable Business Stop. Restore the complete v0.1.15 Worker with current keys and the latest stores. Preserve decisions, revocations, grants, usage, replay, audit, receipts and the full journal. Omit outcomesThrough. Quarantine returning credit from reporting and settlement because the prior build can show zero basis beside valid commission. Recheck original decisions and signed lines on the corrected build before reopening. Never repost or repeat a payment.
 
 ## Close and corrections
 

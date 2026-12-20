@@ -87,9 +87,14 @@ test('March introductions turn into first customers, repeats and distinct refund
   assert.equal(download.status, 200)
   assert.equal(await download.text(), csv)
   const html = await (await page('/app/reports' + reportQuery)).text()
-  assert.match(html, /First paying customers across offerings<\/span><strong>2</)
-  assert.match(html, /First payment first · Refund full/)
-  assert.match(html, /outcomesThrough=2026-04-30/)
+  const firsts = html.match(/data-metric="firstCustomerCount"[^>]*>.*?<strong>(\d+)<\/strong>/)
+  assert.equal(Number(firsts?.[1]), totals.firstCustomerCount)
+  for (const referral of referrals.filter(r => r.firstSaleId)) {
+    const outcome = html.split('<span>' + referral.claimId + '</span><strong>')[1]?.split('</strong>')[0]
+    assert.ok(outcome?.includes(referral.firstSaleId + ' · ') && outcome.endsWith(' ' + referral.firstRefundStatus))
+  }
+  const downloadUrl = html.match(/href="(\/app\/report\.csv\?[^"]+)"/)[1].replaceAll('&amp;', '&')
+  assert.equal(await (await page(downloadUrl)).text(), csv)
   assert.doesNotMatch(html, /@example\.test|private-account|private-consent/)
   await state.reopen()
   assert.deepEqual(await run(), report)

@@ -1,7 +1,7 @@
 {
-  "version": "0.1.15",
-  "previousVersion": "0.1.14",
-  "publicReleaseNotes": "An agent with a separate rattan:payout:inspect grant can privately inspect one verified payout statement. Three inspections of a USD 15 batch use three sensitive records, even with sending and money movement blocked. Inspection sends nothing, moves no funds and leaves settlement unchanged. Approvals and reviews now show 1500 USD cents as USD 15.00.",
+  "version": "0.1.16",
+  "previousVersion": "0.1.15",
+  "publicReleaseNotes": "Managers can count first paying customers across offerings, separate repeats from CRM wins and follow refunds beyond a referral period. After a USD 100 sale at 20% and a USD 25 refund, credit returned to the original agency now shows one sale, USD 75 basis and USD 15 commission. A full refund keeps the historical first buyer with zero basis and commission.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -28,6 +28,6 @@
     "0029_business_people.sql",
     "0030_business_retired.sql"
   ],
-  "breaking": true,
-  "agentUpdateInstructions": "Access change. Business signs for the owner today. Existing rattan:payout:manage grants still cover preparation and receipt recording but cannot export. Grant inspection explicitly only where authorised. Call rattan.payout.export with the original batch ID, current revision and a fresh key. Check mode, evidence revision and receipts. Replay the identical call only for a lost reply. Earlier decisions retain their policy facts and usage. Reconcile outstanding approvals and request fresh decisions. No migration. Before reverting, pause exports, enable Business Stop and isolate agent traffic. Revoke inspection grants and reconcile old management grants and pending decisions. Restore the complete v0.1.14 Worker with current keys and the latest store. Preserve revisions, receipts, grants, revocations, policy, decisions, audit, replay and usage. Keep exports paused. Management grants again permit export under sensitive, external and full batch money rules. Old captions can show 1,500 USD for USD 15.00. Verify statements and attempts in finance before reopening on the corrected build. Never repeat a transfer."
+  "breaking": false,
+  "agentUpdateInstructions": "In Reports, set all three UTC dates. For rattan.report.run and rattan.report.export use rattan:report:read with mode, start, end and outcomesThrough. Check coverage and unresolved entries. Current decisions and late evidence can restate observed USD outcomes. Partner finance must supply its own partnerId and cannot see company firsts. Business signs for the owner today. Independent explanations require rattan:claim:read and rattan:commission:read respectively. No changes to authority, allocation, payouts or migrations. Before rollback, isolate traffic and enable Business Stop. Restore the complete v0.1.15 Worker with current keys and the latest stores. Preserve decisions, revocations, grants, usage, replay, audit, receipts and the full journal. Omit outcomesThrough. Quarantine returning credit from reporting and settlement because the prior build can show zero basis beside valid commission. Recheck original decisions and signed lines on the corrected build before reopening. Never repost or repeat a payment."
 }
