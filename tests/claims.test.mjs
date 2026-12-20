@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { commands } from '../src/rattan/claims/index.ts'
+import { milestones } from '../src/rattan/view/timeline.ts'
 import { emptyBook } from '../src/rattan/model.ts'
 
 const owner = { actor: 'owner@vendor.test', role: 'owner', now: '2026-02-12T10:00:00Z', origin: 'https://vendor.test' }
@@ -148,4 +149,42 @@ test('CRM preparation and evidence reconciliation preserve account-only scope an
   assert.deepEqual(book.facts, [])
   assert.deepEqual(book.decisions, [])
   assert.deepEqual(book.lines, [])
+})
+
+test('CRM history survives repeated withdrawals and correction still requires current qualification', () => {
+  const book = bookWithMembership()
+  record(book, submission, sales)
+  record(book, milestone('qualified'), owner)
+  const claimId = submission.id
+  const read = commands['claim.read_crm']
+  const proof = (ref, now) => ({
+    claimId, externalRef: ref, readBackRef: ref, deliveryEvidence: 'receipt/' + ref,
+    readBackEvidence: 'read/' + ref, readBackAt: now,
+  })
+  const withdraw = { claimId, action: 'withdraw', expectedRef: 'A', reason: 'Wrong account on A' }
+  const second = { ...owner, now: '2026-02-12T10:01:00Z' }
+  const third = { ...owner, now: '2026-02-12T10:02:00Z' }
+  const correction = { ...withdraw, action: 'correct', reason: 'Host matched B to the account', ...proof('B', second.now) }
+  assert.throws(() => read(book, { claimId }, sales), /Owner/)
+  assert.throws(() => read(book, { claimId, partnerId: sales.partnerId }, owner), /Unexpected/)
+  assert.throws(() => link(book, withdraw, owner), /current linked/)
+  const original = link(book, proof('A', owner.now), owner)
+  assert.throws(() => link(book, correction, second), /withdrawn reference/)
+  assert.throws(() => link(book, { ...withdraw, reason: ' ' }, owner), /reason/)
+  assert.throws(() => link(book, { ...withdraw, expectedRef: 'B' }, owner), /current linked/)
+  assert.throws(() => link(book, { ...withdraw, ...proof('B', owner.now) }, owner), /Unexpected/)
+  const first = link(book, withdraw, owner)
+  assert.throws(() => link(book, { ...correction, readBackAt: third.now }, second), /future/)
+  assert.throws(() => link(book, { ...correction, ...proof('A', second.now) }, second), /different/)
+  const replacement = link(book, correction, second)
+  const titles = () => milestones(book, book.claims[0]).map(event => event.title)
+  assert.deepEqual(titles().slice(-3), ['Previous CRM link', 'CRM link withdrawn', 'Linked in CRM'])
+  record(book, milestone('declined', { occurredAt: second.now }), second)
+  const again = link(book, { ...withdraw, expectedRef: 'B', reason: 'Duplicate account B' }, second)
+  assert.throws(() => link(book, { ...correction, expectedRef: 'B', ...proof('C', third.now) }, third), /qualification/)
+  assert.deepEqual(read(book, { claimId }, third), {
+    claimId, status: 'withdrawn', current: null, history: [original, first, replacement, again],
+  })
+  assert.deepEqual(link(book, { claimId }, third), again)
+  assert.equal(titles().includes('Linked in CRM'), false)
 })

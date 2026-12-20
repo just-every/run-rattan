@@ -25,6 +25,10 @@
  * externalRef, deliveryEvidence, readBackRef, readBackEvidence, readBackAt }.
  * The host authorizes each external operation and verifies the provenance
  * of the delivery and read-back evidence. The CRM delivery key is claimId.
+ * claim.read_crm { claimId } reads current state and history without preparing.
+ * To withdraw use claim.link_crm { claimId, action: 'withdraw', expectedRef,
+ * reason }. To correct use action 'correct' with the withdrawn expectedRef,
+ * a reason and the complete fresh evidence set above.
  * Partner-scoped callers use host-issued IDs and can record only their own
  * introductions or registrations as verified sales contacts.
  */
@@ -35,6 +39,7 @@ const drafts = 'claims.drafts'
 const submissions = 'claims.submissions'
 const milestones = 'claims.milestones'
 const crm = 'claims.crm'
+const crmHistory = 'claims.crmHistory'
 
 const baseFields = ['id', 'partnerId', 'customer', 'offering', 'kind', 'occurredAt', 'actor', 'termsId']
 const contactFields = ['contactEmail', 'contactName', 'contactConsent', 'contactConsentEvidence']
@@ -225,12 +230,55 @@ function qualification(book: Book, id: string): Data {
   return latest
 }
 
+// v0.1.9 reads the first claims.crm row and prepares contact material if
+// absent. Keep exactly one current row there, even during withdrawal.
+export function linkHistory(book: Book, claimId: string): Data[] {
+  const history = rows(book, crmHistory).filter(row => row.claimId === claimId)
+  return history.length ? history : rows(book, crm).filter(row => row.claimId === claimId)
+}
+
+function readCrm(book: Book, input: Data, ctx: Context): Data {
+  owner(ctx)
+  fields(input, ['claimId'])
+  const { id: claimId } = claimById(book, text(input, 'claimId'))
+  const history = linkHistory(book, claimId)
+  const latest = history.at(-1)
+  return {
+    claimId, status: latest?.status ?? 'unlinked',
+    current: latest?.status === 'linked' ? latest : null, history,
+  }
+}
+
+function transition(book: Book, previous: Data, event: Data): Data {
+  // Seed the journal once for existing links. Both writes share one book revision.
+  if (!rows(book, crmHistory).some(row => row.claimId === previous.claimId)) {
+    append(book, crmHistory, previous)
+  }
+  append(book, crmHistory, event)
+  const links = rows(book, crm)
+  links[links.indexOf(previous)] = event
+  return { ...event }
+}
+
 function linkCrm(book: Book, input: Data, ctx: Context): Data {
   owner(ctx)
-  fields(input, ['claimId', ...crmFields])
+  const action = Object.hasOwn(input, 'action') ? choice(input, 'action', ['withdraw', 'correct']) : undefined
+  const changes = ['claimId', 'action', 'expectedRef', 'reason']
+  const allowed = action ? changes : ['claimId']
+  fields(input, action === 'withdraw' ? allowed : [...allowed, ...crmFields])
   const claim = claimById(book, text(input, 'claimId'))
   const previous = rows(book, crm).find(row => row.claimId === claim.id)
-  if (!crmFields.some(key => Object.hasOwn(input, key))) {
+  const audit = { recordedBy: ctx.actor, recordedAt: ctx.now }
+  if (action === 'withdraw') {
+    const withdrawnRef = text(input, 'expectedRef')
+    if (previous?.status !== 'linked' || previous.externalRef !== withdrawnRef) {
+      throw new Error('Identify the current linked CRM reference to withdraw')
+    }
+    return transition(book, previous, {
+      claimId: claim.id, status: 'withdrawn', withdrawnRef, reason: text(input, 'reason'), ...audit,
+    })
+  }
+  if (!action && !crmFields.some(key => Object.hasOwn(input, key))) {
     if (previous) return { ...previous }
     qualification(book, claim.id)
     const recorded = rows(book, submissions).find(row => row.id === claim.id)
@@ -256,14 +304,30 @@ function linkCrm(book: Book, input: Data, ctx: Context): Data {
     throw new Error('Matching CRM references and independent read-back evidence required')
   }
   const record = { claimId: claim.id, externalRef, readBackRef, deliveryEvidence, readBackEvidence, readBackAt }
-  if (previous) {
+  if (!action && previous) {
+    if (previous.status === 'withdrawn') throw new Error('Withdrawn CRM link requires explicit correction')
     if (!sameFields(previous, record)) throw new Error('Claim already has a verified CRM link')
     return { ...previous }
   }
   if (Date.parse(readBackAt) < Date.parse(text(qualification(book, claim.id), 'occurredAt'))) {
     throw new Error('CRM read-back predates qualification')
   }
-  const row = { ...record, status: 'linked', recordedBy: ctx.actor, recordedAt: ctx.now }
+  const row = { ...record, status: 'linked', ...audit }
+  if (action === 'correct') {
+    const expectedRef = text(input, 'expectedRef')
+    const reason = text(input, 'reason')
+    if (previous?.status !== 'withdrawn' || previous.withdrawnRef !== expectedRef ||
+        externalRef.trim() === expectedRef.trim()) {
+      throw new Error('Identify the withdrawn reference and a different verified replacement')
+    }
+    const used = new Set(linkHistory(book, claim.id).filter(row => row.status === 'linked')
+      .flatMap(row => [text(row, 'deliveryEvidence').trim(), text(row, 'readBackEvidence').trim()]))
+    if (Date.parse(readBackAt) <= Date.parse(text(previous, 'recordedAt')) ||
+        used.has(deliveryEvidence.trim()) || used.has(readBackEvidence.trim())) {
+      throw new Error('Fresh delivery evidence and an independent read-back after withdrawal required')
+    }
+    return transition(book, previous, { ...row, replaces: expectedRef, reason })
+  }
   append(book, crm, row)
   return { ...row }
 }
@@ -273,5 +337,6 @@ export const commands: Commands = {
   'claim.record': (book, input, ctx) => Object.hasOwn(input, 'claimId')
     ? milestone(book, input, ctx)
     : submit(book, input, ctx, false),
+  'claim.read_crm': readCrm,
   'claim.link_crm': linkCrm,
 }

@@ -61,7 +61,7 @@ async function programme(t,filename){
     occurredAt:iso(at),kind:'sale',cents:10000,evidence:'stripe/pi_408',mode:'live'}
   const refund={...sale,id:'refund-034',kind:'refund',occurredAt:iso(at+100),cents:2500,evidence:'stripe/re_034'}
   const step={
-    intro:()=>a.write('claim.record',{id:'CRM-672',partnerId:'sage',customer:'account-841',offering:'studio-annual',kind:'introduction',
+    intro:(details={})=>a.write('claim.record',{...details,id:'CRM-672',partnerId:'sage',customer:'account-841',offering:'studio-annual',kind:'introduction',
       occurredAt:iso(at-2*86400000).replace(/\.\d+Z/,'Z'),actor:'rep@sage.test',evidence:'crm/intro-672'}),
     sale:()=>a.write('source.reconcile',{facts:[sale]}),
     refund:()=>a.write('source.reconcile',{facts:[refund]}),
@@ -359,3 +359,133 @@ for(const refundFirst of [true,false]){
     assert.deepEqual(missed,[])
   })
 }
+
+test('CRM withdrawal and verified correction preserve two qualified introductions and settlement',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'rattan-crm-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const {state,step,write,read,at}=await programme(t,join(dir,'book'))
+  const {tool,reopen}=state
+  const baseline=process.env.RATTAN_BUILT_WORKER==='1'&&process.env.RATTAN_BASE_WORKER
+  const claimId='CRM-672', other='CRM-673'
+  const lookup='claim.read_crm', link='claim.link_crm'
+  const args=(data,revision)=>({data,revision,idempotency_key:crypto.randomUUID()})
+  const inspect=async()=>{
+    const response=await tool(lookup,{data:{claimId}})
+    assert.equal(error(response),undefined)
+    return response.structuredContent
+  }
+  const listed=(await state.call('tools/list',{})).tools
+  assert.ok(listed.find(row=>row.name==='rattan.'+lookup).annotations.readOnlyHint)
+  assert.match(listed.find(row=>row.name==='rattan.'+link).description,/withdraw/)
+  await step.intro({contactConsent:'share',contactEmail:'buyer@example.test',contactConsentEvidence:'permission/672'})
+  await write('claim.record',{id:other,partnerId:'sage',customer:'account-842',offering:'studio-annual',
+    kind:'introduction',occurredAt:iso(at-100),actor:'rep@sage.test',evidence:'crm/intro-673'})
+  for(const id of [claimId,other])await write('claim.record',{claimId:id,id:'q-'+id,status:'qualified',
+    occurredAt:iso(at-10),evidence:'qualification/'+id})
+  const initial=await inspect()
+  assert.deepEqual(initial.result,{claimId,status:'unlinked',current:null,history:[]})
+  const prepare=args({claimId},initial.revision)
+  const packet=(await tool(link,prepare)).structuredContent.result
+  assert.equal(packet.status,'prepared')
+  assert.equal(packet.contactEmail,'buyer@example.test')
+  const proof=(ref,id)=>({externalRef:ref,readBackRef:ref,deliveryEvidence:'delivery/'+id,
+    readBackEvidence:'read/'+id,readBackAt:iso(Date.now())})
+  if(baseline)await reopen(baseline)
+  const wrong={claimId,...proof('opp/999',1)}
+  const original=await write(link,wrong)
+  assert.equal(original.status,'linked')
+  const linkedLookup=args({claimId},initial.revision+1)
+  assert.deepEqual((await tool(link,linkedLookup)).structuredContent.result,original)
+  const withdrawal={claimId,action:'withdraw',expectedRef:'opp/999',reason:'Opportunity belongs to account 999, not account 841'}
+  if(baseline){
+    const oldWrite=data=>tool(link,args(data,initial.revision+1))
+    assert.match(error(await oldWrite(withdrawal)).reason,/Unexpected input field/)
+    assert.match(error(await oldWrite({claimId,...proof('opp/841',2)})).reason,/already has/)
+    await reopen()
+  }
+  await write(link,{claimId:other,...proof('opp/842',3)})
+  const unrelated=await read(lookup,{claimId:other})
+  await step.sale()
+  assert.equal((await step.resolve()).claimId,claimId)
+  await step.commission()
+  assert.equal((await step.prepare('close-1')).structuredContent.result.cents,2000)
+  await write('payout.record_receipts',{id:'journal-1',batchId:'close-1',status:'settled',cents:2000,
+    evidence:'finance/journal-1',occurredAt:iso(Date.now())})
+  const financials=async()=>{
+    const {totals,balances,claims,milestones,lines,receipts}=await read('report.run')
+    return {totals,balances,claims,milestones,lines,receipts,finance:(await step.statement()).finance,
+      ruling:await read('claim.explain',{saleId:'payment-408'})}
+  }
+  const before=await financials()
+  assert.deepEqual([before.totals.claimCount,before.totals.qualifiedCount,before.totals.saleCount,
+    before.totals.netCommissionCents,before.balances.settledCents,before.balances.pendingCents],[2,2,1,2000,2000,0])
+  const {revision}=await inspect()
+  const {token}=await member(state,'sage')
+  assert.equal(error(await tool(lookup,{data:{claimId,partnerId:'sage'}},token)).code,'forbidden')
+  assert.equal(error(await tool(link,args({...withdrawal,partnerId:'sage'},revision),token)).code,'forbidden')
+  assert.equal((await tool(link,args(withdrawal,revision),{scope:'rattan:claim:read'})).status,403)
+  const withdraw=args(withdrawal,revision)
+  await tool(link,withdraw) // Discard the acknowledgement, then recover on a new instance.
+  await reopen()
+  const pending=await inspect()
+  assert.equal(pending.revision,revision+1)
+  const marker=(await tool(link,withdraw)).structuredContent.result
+  assert.equal(marker.status,'withdrawn')
+  assert.equal(marker.reason,withdrawal.reason)
+  assert.equal(marker.recordedBy,original.recordedBy)
+  assert.deepEqual(pending.result,{claimId,status:'withdrawn',current:null,history:[original,marker]})
+  assert.doesNotMatch(JSON.stringify(pending),/buyer@example|contactEmail|permission\/672/)
+  for(const stale of [prepare,linkedLookup])assert.equal(error(await tool(link,stale)).code,'revision_conflict')
+  assert.equal(error(await tool(link,{...withdraw,data:{...withdrawal,reason:'changed'}})).code,'idempotency_conflict')
+  const fresh=data=>tool(link,args(data,pending.revision))
+  assert.deepEqual((await fresh({claimId})).structuredContent.result,marker)
+  assert.doesNotMatch(JSON.stringify(marker),/externalRef|deliveryKey|contactEmail/)
+  assert.equal(error(await fresh(wrong)).code,'invalid_arguments')
+  if(baseline){
+    await reopen(baseline)
+    assert.deepEqual((await fresh({claimId})).structuredContent.result,marker)
+    assert.equal(error(await fresh(wrong)).code,'invalid_arguments')
+    // v0.1.9 can still replay cached preparation receipts. Keep it offline.
+    assert.deepEqual((await tool(link,prepare)).structuredContent.result,packet)
+    assert.deepEqual((await tool(link,linkedLookup)).structuredContent.result,original)
+    await state.env.DB.prepare('UPDATE bs_settings SET stopped=1').run()
+    for(const stale of [prepare,linkedLookup])assert.equal((await tool(link,stale)).status,401)
+    await reopen()
+    await state.env.DB.prepare('UPDATE bs_settings SET stopped=0').run()
+    assert.deepEqual(await inspect(),pending)
+  }
+  const correction={...withdrawal,action:'correct',reason:'Host matched account 841 and studio-annual to opportunity 841',
+    ...proof('opp/841',2)}
+  for(const patch of [{reason:' '},{expectedRef:'opp/842'},{readBackRef:'opp/999'},
+    {readBackAt:marker.recordedAt},{readBackEvidence:wrong.readBackEvidence},{deliveryEvidence:wrong.deliveryEvidence},
+    {readBackEvidence:correction.deliveryEvidence}]){
+    assert.equal(error(await fresh({...correction,...patch})).code,'invalid_arguments')
+  }
+  assert.deepEqual(await inspect(),pending)
+  assert.equal(error(await tool(link,args({...correction,partnerId:'sage'},pending.revision),token)).code,'forbidden')
+  assert.equal((await tool(link,args(correction,pending.revision),{scope:'rattan:claim:read'})).status,403)
+  const fix=args(correction,pending.revision)
+  await tool(link,fix)
+  await reopen()
+  const recovered=(await tool(link,fix)).structuredContent
+  assert.equal(recovered.revision,pending.revision+1)
+  const current=recovered.result
+  assert.equal(current.externalRef,'opp/841')
+  assert.equal(current.replaces,'opp/999')
+  assert.equal(current.reason,correction.reason)
+  assert.equal(current.readBackEvidence,correction.readBackEvidence)
+  assert.equal(error(await fresh({...correction,...proof('opp/843',4)})).code,'revision_conflict')
+  const final=await inspect()
+  assert.equal(final.revision,recovered.revision)
+  assert.deepEqual(final.result,{claimId,status:'linked',current,history:[original,marker,current]})
+  assert.doesNotMatch(JSON.stringify(final),/buyer@example|contactEmail|permission\/672/)
+  assert.deepEqual(await read(lookup,{claimId:other}),unrelated)
+  assert.deepEqual(await financials(),before)
+  if(baseline)await reopen(baseline)
+  assert.deepEqual((await tool(link,args({claimId},final.revision))).structuredContent.result,current)
+  if(baseline)await reopen()
+  await state.env.DB.prepare('UPDATE bs_settings SET stopped=1').run()
+  assert.equal((await tool(link,args({...withdrawal,expectedRef:'opp/841'},final.revision))).status,401)
+  await state.env.DB.prepare('UPDATE bs_settings SET stopped=0').run()
+  assert.deepEqual(await inspect(),final)
+})

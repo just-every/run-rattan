@@ -109,6 +109,52 @@ this sequence with disposable Business authority and synthetic identities.
 4. After qualification, deliver to the authorised CRM. Use `claim.link_crm` with the matching external and read-back references and distinct delivery and read-back evidence. A win is a milestone. A collected payment is separate.
 5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
 
+### Withdraw a wrong CRM link and record a verified replacement
+
+Use an owner sponsor. The signed MCP tools below take the shown fields in
+`data`. Read with `rattan:claim:read`. Each `rattan:claim:manage` call also
+takes the latest numeric `revision` and a unique `idempotency_key` alongside
+`data`. A partner cannot manage or inspect CRM evidence.
+
+1. Call `rattan.claim.read_crm({claimId:"CRM-672"})`. Compare the current
+   reference with the source account and offering. In the lab, a qualified
+   introduction for account 841 has matching `externalRef` and `readBackRef`
+   of `opp/999`. Matching strings alone cannot prove the right account.
+2. Call `rattan.claim.link_crm({claimId:"CRM-672", action:"withdraw", expectedRef:"opp/999", reason:"Opportunity belongs to account 999, not account 841"})`.
+   Repeat the read. Expect `withdrawn`, `current:null` and the original proof
+   followed by the withdrawal in `history`. Leave it withdrawn while uncertain.
+   The ordinary `link_crm({claimId})` now returns a withdrawal receipt. Only a
+   never-linked qualified claim can produce a preparation packet.
+3. Have the authorised host check the actual delivery and independently fetch
+   the correct CRM record. Match the claim, account and offering. Keep external
+   provenance there. Never redeliver on withdrawal. Use fresh opaque evidence
+   references, no contact details or provider payloads. With `at` set to the
+   actual UTC read time after withdrawal, call
+   `rattan.claim.link_crm({claimId:"CRM-672", action:"correct", expectedRef:"opp/999", reason:"Host matched account 841 and studio-annual to opportunity 841", externalRef:"opp/841", readBackRef:"opp/841", deliveryEvidence:"delivery/2", readBackEvidence:"read/2", readBackAt:at})`.
+   Rattan checks qualification, chronology, matching references and distinct
+   evidence unused on this claim. It cannot authenticate the underlying CRM facts.
+4. Read again. Expect `linked`, `current.externalRef` of `opp/841` and all three
+   events with recorder and time. A lost write acknowledgement can be replayed
+   with identical arguments and key. Treat it as a historical receipt. Always
+   read current state afresh. On conflict inspect the winning revision before
+   deciding whether a new action is necessary. To undo a mistaken correction,
+   withdraw the current reference with a new reason and repeat verification.
+
+**Downgrade safety.** Keep v0.1.9 offline after a withdrawal. Its fresh
+`link_crm({claimId})` lookup sees the withdrawal marker without an active
+reference and rejects a replacement. Its timeline labels every CRM row as
+linked and its replay cache can still return a prior link or contact packet. Use Business Stop
+before any rollback and isolate old readers, including the UI. Preserve the
+latest store and resume on a correction-aware build. Check status and history
+before allowing work again. Restoring a pre-withdrawal snapshot would revive
+the error and could lose later settlement evidence.
+
+For a disposable lab, save the baseline build's `dist/server` outside the
+checkout, then build the change. Set `RATTAN_BASE_WORKER` to that absolute
+saved directory and `RATTAN_BUILT_WORKER=1`. Run
+`node --test --test-name-pattern='CRM withdrawal' tests/partner-outcome.test.mjs`.
+The test switches builds on one local store with outbound requests blocked.
+
 ### Trace referrals through a refund
 
 Use stable, opaque IDs and source references. Keep contact details, credentials and raw provider payloads out of evidence.

@@ -2,7 +2,7 @@ import type { ClassId, ClassAndFacts } from '../../modules/agent-door/index.ts'
 import type { Book, Context, Data } from '../model.ts'
 
 const read = new Set(['draft.read','workspace.revision','workspace.read','programme.read','programme.preview','partner.read','portal.preview',
-  'portal.read_partner_view','partner.record_acceptance','claim.explain','source.inspect','commission.explain','commission.preview',
+  'portal.read_partner_view','partner.record_acceptance','claim.explain','claim.read_crm','source.inspect','commission.explain','commission.preview',
   'report.run','report.export'])
 const groups:Record<string,number[]>={
   workspace:[11],draft:[1],programme:[1],partner:[2],portal:[3,11],tracking:[4],claim:[5,6],

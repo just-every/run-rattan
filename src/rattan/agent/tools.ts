@@ -12,6 +12,8 @@ import { describe, facts } from './catalogue.ts'
 
 const descriptions:Record<string,string>={
   'tracking.observe':'Record verified destination, code, click or checkout evidence in data. For a consented click use kind "click", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind "checkout", id, saleId, linkId, linkSource "click", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect.',
+  'claim.read_crm':'Owner only. Supply data.claimId for current CRM link or null, status and chronological evidence history. No contact packet.',
+  'claim.link_crm':'Owner only. Supply claimId to prepare once qualified or inspect existing status. Record externalRef, matching readBackRef, distinct deliveryEvidence and readBackEvidence, readBackAt (UTC). To withdraw use action "withdraw", expectedRef and reason with claimId. To replace a withdrawn link use action "correct", expectedRef, reason and fresh proof after withdrawal. Verify externally and check claim.read_crm before acting.',
   'claim.record':'Record an evidenced introduction or registration in data. To qualify a recorded enquiry as owner, supply a new event id, claimId, status "qualified", occurredAt (UTC) and evidence.',
   'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Finance must include its own partnerId. Follow sales[].saleId to claim.explain for credit and source.',
   'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope.',
@@ -78,7 +80,12 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       inputSchema:{type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},required:readOnly?[]:['data','revision'],additionalProperties:false},
       outputSchema:{type:'object'},
       async classify(args,ctx,completed){
-        const {book,data,context}=await guard(args,ctx)
+        const {book,data,context,revision}=await guard(args,ctx)
+        // A claimId-only call is a lookup even though this tool also writes.
+        // Never replay an obsolete preparation packet as current material.
+        if(completed&&name==='claim.link_crm'&&Object.keys(data).length===1&&args.revision!==revision){
+          throw stale(revision)
+        }
         if(completed&&context.role==='owner')return structuredClone([...completed])
         return facts(classes,data,book,context)
       },

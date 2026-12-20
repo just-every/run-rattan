@@ -9,16 +9,17 @@ const require = createRequire(import.meta.url)
 const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve('wrangler'))('miniflare')
 
 export async function workerStore(t, filename, bindings) {
-  const root = resolve('dist/server')
-  const config = JSON.parse(readFileSync(resolve(root, 'wrangler.json'), 'utf8'))
-  const start = () => new Miniflare(convertV4MiniflareOptions({
-    cf: false, logRequests: false, modulesRoot: root, resourcePersistencePath: filename,
-    modules: [config.main, ...readdirSync(resolve(root, 'assets')).filter(f => f.endsWith('.js')).map(f => 'assets/' + f)]
-      .map(path => ({ type: 'ESModule', path: resolve(root, path) })),
-    compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags,
-    bindings: { ...bindings, MAIL_PROVIDER: 'none' }, d1Databases: ['DB'],
-    outboundService: () => new Response(null, { status: 403 }),
-  }))
+  function start(root = resolve('dist/server')) {
+    const config = JSON.parse(readFileSync(resolve(root, 'wrangler.json'), 'utf8'))
+    return new Miniflare(convertV4MiniflareOptions({
+      cf: false, logRequests: false, modulesRoot: root, resourcePersistencePath: filename,
+      modules: [config.main, ...readdirSync(resolve(root, 'assets')).filter(f => f.endsWith('.js')).map(f => 'assets/' + f)]
+        .map(path => ({ type: 'ESModule', path: resolve(root, path) })),
+      compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags,
+      bindings: { ...bindings, MAIL_PROVIDER: 'none' }, d1Databases: ['DB'],
+      outboundService: () => new Response(null, { status: 403 }),
+    }))
+  }
   let worker = start()
   t.after(() => worker.dispose())
   let db = await worker.getD1Database('DB')
@@ -29,9 +30,9 @@ export async function workerStore(t, filename, bindings) {
   }
   return {
     get db() { return db },
-    async reopen() {
+    async reopen(root) {
       await worker.dispose()
-      worker = start()
+      worker = start(root)
       db = await worker.getD1Database('DB')
     },
     async dispatch(request) {

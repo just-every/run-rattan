@@ -1,3 +1,4 @@
+import { linkHistory } from '../claims/index.ts'
 import type { Book, Claim, Terms } from '../model.ts'
 import type { StripeReceipt } from '../billing/stripe.ts'
 import type { StripeScope } from '../billing/webhook.ts'
@@ -15,8 +16,12 @@ export function milestones(book:Book,c:Claim):Event[]{
   for(const item of book.extra['claims.milestones']??[])if(item.claimId===c.id){
     list.push({at:String(item.occurredAt),title:'Referral · '+String(item.stage??item.status),detail:esc(item.evidence),hollow:true})
   }
-  for(const item of book.extra['claims.crm']??[])if(item.claimId===c.id){
-    list.push({at:String(item.readBackAt),title:'Linked in CRM',detail:esc(item.externalRef),hollow:true})
+  const links=linkHistory(book,c.id)
+  for(const item of links){
+    const withdrawn=item.status==='withdrawn'
+    const title=withdrawn?'CRM link withdrawn':item===links.at(-1)?'Linked in CRM':'Previous CRM link'
+    list.push({at:String(withdrawn?item.recordedAt:item.readBackAt),title,
+      detail:esc(withdrawn?item.withdrawnRef:item.externalRef),hollow:true})
   }
   return list
 }
