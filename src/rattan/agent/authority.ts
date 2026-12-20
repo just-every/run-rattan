@@ -1,5 +1,4 @@
-import type { Book } from '../model.ts'
-import type { ToolContext } from '../../modules/agent-door/index.ts'
+import type { PeopleAdapter, ToolContext } from '../../modules/agent-door/index.ts'
 
 // Additional signed permission per operation. Old area grants still mean
 // exactly what they did before, even for a Business admin. New tools default off.
@@ -22,21 +21,26 @@ export function companyScope(name:string) {
 // Settings and policy have independent trust bindings. Their signed subjects
 // identify the installation. The bearer's subject identifies a person instead.
 const adminSql = `t.business_role='admin'
+  AND EXISTS (SELECT 1 FROM json_each(b.document,'$.team') m
+    WHERE json_extract(m.value,'$.id')=t.business_id AND json_extract(m.value,'$.email')=t.email
+      AND json_extract(m.value,'$.role')='admin')
   AND json_extract(b.document,'$.iss')=json_extract(s.envelope,'$.iss')
   AND json_extract(b.document,'$.sub')=json_extract(s.envelope,'$.sub')
   AND json_extract(b.document,'$.business')=json_extract(s.envelope,'$.business')`
 
-// Both Business admins and outside contacts map to native members. Verify
-// the live roster, including state and address, even for reads and replays.
-export async function checkDelegate(ctx:ToolContext,book:Book,subject:string) {
-  const {person}=ctx
-  if(ctx.door!=='mcp'||!ctx.consent||book.partners.some(p=>p.contacts.some(c=>
-    c.email.trim().toLowerCase()===person.email.toLowerCase())))throw Error('Company access required')
-  const active=await ctx.db.prepare(`SELECT 1 FROM bs_team t JOIN bs_settings b ON b.singleton=1
-    JOIN agent_door_state s ON s.id=1
-    WHERE b.stopped=0 AND t.operator_id=? AND t.email=? AND t.business_id=? AND t.business_id IS NOT b.owner_id
-      AND t.state='active' AND ${adminSql}`).bind(person.id,person.email,subject).first()
-  if(!active)throw Error('Active Business admin required')
+// Base retains team bindings on team=null and can carry an earlier ID across
+// an email-only update. Neither attests an editor for tools or elected review.
+type MemberLookup = NonNullable<PeopleAdapter['businessMember']>
+export function currentMember(db:D1Database,lookup:MemberLookup):MemberLookup {
+  return async person=>{
+    const member=await lookup(person)
+    if(member?.role!=='editor')return member
+    const active=await db.prepare(`SELECT 1 FROM bs_team t JOIN bs_settings b ON b.singleton=1
+      JOIN agent_door_state s ON s.id=1
+      WHERE b.stopped=0 AND t.operator_id=? AND t.email=? AND t.business_id=? AND t.business_id IS NOT b.owner_id
+        AND t.state='active' AND ${adminSql}`).bind(person.id,person.email,member.id).first()
+    return active?member:{id:member.id,role:null}
+  }
 }
 
 // Recheck the door's admission in the same statement that appends the revision.

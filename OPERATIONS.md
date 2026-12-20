@@ -17,8 +17,9 @@ requires no provider credentials. Hosting and remote sign-in require a separate
 authorised deployment and verification.
 
 Use the [first invitation steps](docs/programme.md#prepare-the-first-invitation)
-with the active Business roster and signed connection of the installation. The
-isolated test in the guide exercises that path with synthetic identities.
+with the signed owner connection and the recipient’s own active installation
+account. Business currently supplies no team roster. Separate partner and
+admin sponsorship in the isolated tests uses a synthetic issuer.
 
 To back up and restore this installation, use:
 

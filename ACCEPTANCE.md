@@ -46,7 +46,7 @@ Core · target · **partial**
 
 1. One programme offers a first-sale fixed bounty to affiliates and a time-limited recurring percentage to agency referrers, with terms before enrolment and a readable calculation example for each.
 2. A proposed rate change shows which recorded referrals and future sales it would affect before publication. A later term change leaves accrued entries and the prior terms accessible. Future accrual on an existing referral follows its assigned terms unless there is an evidenced amendment.
-3. With an owner sponsor or explicit company delegation, the agent can save a private proposal before any term is known. The agent reads it by ID and the signed-in owner can reopen it after restart. Both see the proposed terms, assumptions and missing fields. Preview remains read-only. A draft cannot enrol a partner or create a payment obligation.
+3. With the Business owner as sponsor or, under a separate signed roster contract, explicit company delegation, the agent can save a private proposal before any term is known. The agent reads it by ID and the signed-in owner can reopen it after restart. Both see the proposed terms, assumptions and missing fields. Preview remains read-only. A draft cannot enrol a partner or create a payment obligation.
 4. An unsupported incentive rule or missing eligibility term appears as an unresolved term. The system can preserve the historical record and cannot silently assign it a new rate.
 
 **Evidence.** `tests/programme.test.mjs`
@@ -264,7 +264,7 @@ Agent surface · target · **partial**
 
 Resources expose scoped programmes and terms, leads and claims, sales and adjustment evidence, statements, reports, migration previews and unresolved cases. Events report maturity, conflicts, expiries, source failures, adjustments, settlement and migration differences with stable record IDs. Document prompts for reviewing a claim, comparing a migration and assembling a close, with results linked back to evidence. List, export and replay actions take bounded filters and paginated or asynchronous jobs. Validated source facts drive computations. Partner notes, imports and provider text carry no tool authority. Repeated writes use idempotency keys and stale revisions identify the changed record.
 
-A Business admin outside partner memberships can sponsor delegated operations under an explicit additional scope for each tool. Existing grants alone confer no new company access. The installation checks current Business identity, role and consent on fresh calls and replay. The owner retains legal commitments and payment authority. Only the named recipient can give fresh assent.
+Business currently signs for the owner alone and supplies no team roster. The owner uses each tool’s primary scope. A computer ID, name, email or extra scope cannot establish staff authority. Only an issuer that signs a separate sponsor and current roster could enable delegation. An active admin outside partner memberships would need both the primary and the exact additional scope for the full tool name. Existing grants alone confer no new company access. The installation checks current Business identity, role and consent on fresh calls and replay. The owner retains legal commitments and payment authority. Only the named recipient can give fresh assent.
 
 The top-level `importScopes` array in [seed.json](seed.json) lists the five management scopes that can accept historical records. The [programme guide](docs/programme.md#historical-inputs-and-shared-scopes) identifies other writes that share each grant. Programme previews, private programme drafts and ordinary reads need none of these scopes.
 
@@ -273,7 +273,7 @@ Public redirects and provider webhook delivery are actual transport events, outs
 **Acceptance.**
 
 1. The company's agent traces an introduction and sale to the applicable terms, reconciles the close, submits an authorised batch in the external finance system and verifies each item it can. An ambiguous result remains unresolved until reconciled. Replaying a later partial refund leaves exactly one correction, linked to the original commission. An exported batch remains unpaid until there is evidence of settlement.
-2. A partner's agent can reproduce its own revised statement and record a dispute with evidence. Its partner scope excludes a competing partner's details and adjudication. The company's authorised agent can inspect both claims and return an attributed decision to each party within its own scope.
+2. With separate signed partner sponsorship, a partner's agent can reproduce its own revised statement and record a dispute with evidence. Its partner scope excludes a competing partner's details and adjudication. The company's authorised agent can inspect both claims and return an attributed decision to each party within its own scope.
 
 **Evidence.** `tests/agent.test.mjs`
 **Gap.** Exercise external delivery and partner dispute through paired installations.

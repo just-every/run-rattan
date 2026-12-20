@@ -13,13 +13,13 @@ async function setup(t,rosterInstallation){
   const {rattan_company_scopes:pairs}=await (await s.send('/.well-known/oauth-protected-resource/mcp')).json()
   const computer=await computers(s,pairs)
   await computer.roster()
-  return {...s,...computer,pairs,stop:()=>s.roster([],true)}
+  return {...s,...computer,pairs,ownerOnly:()=>s.roster(null),stop:()=>s.roster([],true)}
 }
 
 test('The same signed pair follows the computer sponsor’s live roster while the owner still needs only the primary',async t=>{
   const s=await companyStore(t)
   const {rattan_company_scopes:pairs}=await (await s.send('/.well-known/oauth-protected-resource/mcp')).json()
-  const {ops,roster,authorize}=await computers(s,pairs)
+  const {ops,roster,authorize,withoutId}=await computers(s,pairs)
   const policy=autonomousPolicy()
   policy.rules.push({id:'inspect',class:'standard',do:'review'})
   policy.reviewers=['role:owner']
@@ -47,6 +47,25 @@ test('The same signed pair follows the computer sponsor’s live roster while th
   assert.equal(first.structuredContent.result.savedBy,ops.operator.email)
   const both=await s.tool('draft.read',read,{...owner,scope:[primary,extra].join(' ')})
   assert.deepEqual(both.structuredContent,first.structuredContent)
+
+  // Elect an editor for an owner write. A retained ID without current signed
+  // confirmation must grant neither company access nor the editor review.
+  await roster()
+  policy.reviewers=['role:editor']
+  await s.adopt(policy)
+  const submitted=await s.tool('draft.save',{...draft('review'),revision:1},{...owner,scope:'rattan:draft:manage'})
+  const review=submitted._meta['com.runeditrun/review'].id
+  const elected=async()=> (await (await s.send('/agents/api/reviews',undefined,{cookie:ops.cookie})).json()).reviews.some(r=>r.id===review)
+  assert.equal(await elected(),true)
+  await withoutId()
+  assert.equal(await elected(),false)
+  assert.equal(code(await save(args)),'forbidden')
+  await roster()
+  assert.equal(await elected(),true)
+  await s.roster(null)
+  await s.reopen()
+  assert.equal(await elected(),false)
+  assert.equal(code(await save(args)),'forbidden')
 })
 
 test('Delegation requires the roster and policy to identify the same installation',async t=>{
@@ -116,6 +135,13 @@ test('Removal, policy restriction, consent withdrawal and Stop each prevent a he
     const {approval}=await (await pending.approve()).json()
     assert.equal(approval.state,'refused')
   }
+  const unsupported=await hold('unsupported')
+  // Settings can retain native team bindings when the issuer stops supplying a roster.
+  await s.ownerOnly()
+  await refused(unsupported)
+  assert.equal(code(await s.call('workspace.revision',{})),'forbidden')
+  assert.equal(code(await unsupported.resume()),'forbidden')
+  await s.roster()
   const demoted=await hold('demoted')
   await s.roster('member')
   await refused(demoted)
@@ -154,4 +180,50 @@ test('Removal, policy restriction, consent withdrawal and Stop each prevent a he
   const view=await s.request(new Request(origin+'/app/drafts',{headers:{cookie:s.cookie}}))
   assert.equal(view.status,200)
   assert.doesNotMatch(await view.text(),/Check referral terms/)
+})
+
+test('Owner-only Business settings keep the executor separate from the sponsor across Stop',async t=>{
+  const s=await companyStore(t)
+  const policy=autonomousPolicy()
+  policy.rules.push({id:'inspect',class:'standard',do:'review'})
+  policy.reviewers=['role:owner']
+  await s.adopt(policy)
+  const {rattan_company_scopes:pairs}=await (await s.send('/.well-known/oauth-protected-resource/mcp')).json()
+  const [save,extra]=pairs['rattan.draft.save']
+  const [read]=pairs['rattan.draft.read']
+  const act={sub:'executor-407',name:'Operations admin'}
+  const owner=scope=>({act,scope})
+  const list=async scope=>(await s.call('tools/list',{},owner(scope))).tools.map(tool=>tool.name)
+  assert.deepEqual(await list(extra),[])
+  assert.deepEqual(await list(save),['rattan.draft.save'])
+  assert.deepEqual(await list(read),['rattan.draft.read'])
+  assert.deepEqual(await list(save+' '+extra),await list(save))
+  const args=draft('owner-only')
+  assert.equal(code(await s.tool('draft.save',args,owner(extra))),403)
+  const result=await s.tool('draft.save',args,owner(save))
+  assert.equal(result.structuredContent.revision,1)
+  const {reviews}=await (await s.send('/agents/api/reviews',undefined,{cookie:s.cookie})).json()
+  const review=reviews.find(r=>r.id===result._meta['com.runeditrun/review'].id)
+  assert.deepEqual(review.prepared_by,{agent:act.name,for:'Owner'})
+  const lookup={data:{id:args.data.id}}
+  const fetchDraft=()=>s.tool('draft.read',lookup,owner(read))
+  assert.equal((await fetchDraft()).structuredContent.result.savedBy,'owner@example.test')
+  // A name, the executor ID or the owner's verified address cannot bind a staff subject.
+  const paired=owner(pairs['rattan.draft.read'].join(' '))
+  for(const sub of [act.sub,act.name,'owner@example.test','person-407']){
+    assert.equal(code(await s.tool('draft.read',lookup,{...paired,sub})),401)
+  }
+  assert.equal(code(await s.tool('draft.read',lookup,{...paired,email:'ops@example.test'})),401)
+  assert.deepEqual((await s.tool('draft.read',lookup,paired)).structuredContent,(await fetchDraft()).structuredContent)
+  await s.roster(null,true)
+  const stopped=async root=>{
+    await s.reopen(root)
+    assert.equal(code(await fetchDraft()),401)
+    assert.equal(code(await s.tool('draft.save',args,owner(save+' '+extra))),401)
+    const view=await s.request(new Request(origin+'/app/drafts',{headers:{cookie:s.cookie}}))
+    assert.equal(view.status,200)
+    assert.match(await view.text(),/Check referral terms/)
+  }
+  if(process.env.RATTAN_BUILT_WORKER==='1'&&process.env.RATTAN_POLICY_BASE)await stopped(process.env.RATTAN_POLICY_BASE)
+  await stopped()
 })

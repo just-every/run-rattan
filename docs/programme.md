@@ -4,18 +4,25 @@ Start with the person authorising the work, the relevant programme, the source s
 
 ## Agent calls
 
-Use the installation’s signed MCP transport. Tools begin with `rattan.`. The company’s agent can call `rattan.workspace.revision` with an empty object to check freshness without reading business data. Read `rattan.workspace.read` after a reconnect. It returns the revision and the IDs used by other tools. The response to a successful tool call contains `revision` and `result`. Supply the operation fields as an object under `data`. For mutations include the latest `revision` and an `idempotency_key` at the same level as `data`. Company operations use the numeric workspace revision. A partner reads its own membership with `partner.read` and `data.partnerId`, then passes that opaque revision unchanged for a scoped submission or dispute. Offer reads carry a revision for the offer alone. A repeated key must identify the same call. A change to the authorized state can invalidate that revision. Read it again after a conflict.
+Use the installation’s signed MCP transport. Tools begin with `rattan.`. The company’s agent can call `rattan.workspace.revision` with an empty object to check freshness without reading business data. Read `rattan.workspace.read` after a reconnect. It returns the revision and the IDs used by other tools. The response to a successful tool call contains `revision` and `result`. Supply the operation fields as an object under `data`. For mutations include the latest `revision` and an `idempotency_key` at the same level as `data`. Company operations use the numeric workspace revision. With separate signed sponsorship a partner reads its own membership with `partner.read` and `data.partnerId`, then passes that opaque revision unchanged for a scoped submission or dispute. Offer reads carry a revision for the offer alone. A repeated key must identify the same call. A change to the authorized state can invalidate that revision. Read it again after a conflict.
 
 Keep provider accounts and identity documents outside Rattan. Use IDs instead of names to match customers. Evidence references belong to the business and must remain retrievable. Never include API keys, sign-in links or payment credentials.
 
 ### Company delegation
 
-The issuer binds the computer and the person it acts for. Keep that sponsor.
-Owners and partners retain their existing rights with the primary scope.
-For a delegated operation the sponsor must be an active Business admin on
-this installation’s roster, with the same verified address and no partner
-contact role. Ordinary membership, an invitation or a caller-supplied role cannot
-establish company authority. Keep partner and company identities separate.
+**Business today.** Business signs only for the owner. Use the primary scope
+for permitted work. The computer executes for that owner. An email, actor ID,
+display name or extra scope cannot establish staff access. Never choose a
+sponsor or request a pair to turn the computer into an admin. Partner actions
+require the partner’s own identity. Use their native session where supported.
+
+**Conditional receiver support.** Separate partner or admin sponsorship would
+require an issuer that signs the sponsoring person and a current team roster.
+Business supplies neither for staff or partners. In the synthetic journeys,
+a partner keeps existing rights with the primary. An admin needs an active
+roster entry with an explicit matching ID, role and verified address, no partner
+contact role and the exact pair below. An invitation or native membership
+alone cannot establish company authority.
 
 1. On the installation origin, GET `/.well-known/oauth-protected-resource/mcp`
    without credentials. An unsigned POST to `/mcp` also returns this URL in the
@@ -30,10 +37,10 @@ establish company authority. Keep partner and company identities separate.
    For delegated company access, use the published pair for the authorised operation.
    The first string must match
    the tool’s `_meta["com.runeditrun/scope"]`. Check its classes and input schema.
-   Public metadata describes capabilities. The signed list can omit tools during
+   Public metadata describes capabilities. The signed list omits tools outside the current primary grants, during
    Pause or before the company answers a class. Listing alone grants nothing.
 4. Reuse existing authority. Ask once for the missing permission for this kind of
-   work. The admin’s signed token needs **both** strings in its space-separated
+   work. A separately sponsored admin’s token needs **both** strings in its space-separated
    `scope`. An existing area grant alone gives no new access. A company grant
    for a different operation in the same area does not substitute.
 5. Call `tools/call` with the full `name` and `arguments`. For a CRM read use
@@ -64,7 +71,7 @@ keep only `_meta` in `params` and omit `Mcp-Name`.
 }
 ```
 
-| Job | Area scope | Additional scope for the delegated admin |
+| Job | Area scope | Conditional extra scope for a signed roster admin |
 | --- | --- | --- |
 | Inspect CRM history without contact material | `rattan:claim:read` | `rattan:company:claim.read_crm` |
 | Record or qualify a claim | `rattan:claim:manage` | `rattan:company:claim.record` |
@@ -111,17 +118,18 @@ Class captions describe the policy category. The summary describes the effect.
 | Signed sponsor and purpose | Required scopes | Native limit |
 | --- | --- | --- |
 | Installation owner | Primary | Existing company rights, including publication of agreed terms |
-| Named recipient or partner | Primary | Own offer or membership only. Sales can submit its own claims. Finance can inspect its own statements and reports |
-| Business admin acting for the company | Primary and exact additional scope | Active, matching, separate from partner contacts. No publication, assent or partner dispute |
+| Separate signed recipient or partner (synthetic) | Primary | Own offer or membership only. Sales can submit its own claims. Finance can inspect its own statements and reports |
+| Signed roster admin (synthetic) | Primary and exact additional scope | Active, matching, separate from partner contacts. No publication, assent or partner dispute |
 | Ordinary member, pending invite or missing binding | No pair confers company access | Resolve eligibility with the company. Never select an admin |
 
-**PR** should bind the approved computer in `act.sub` and `act.name`. The
-issuer supplies the sponsoring Business person in `sub` and their verified
-lowercase `email`. A caller cannot nominate an admin. In the [fixture](../tests/computer.mjs)
-the same signed pair is refused for an ordinary member, succeeds after a
-signed promotion and fails on replay after demotion. The computer ID, person
-ID and native operator ID are distinct. Approval evidence identifies both the
-computer and the native sponsor. The ledger records the sponsor’s address.
+**Business issuer contract.** At `c8d60eeb` the access token has
+`sub=business.owner_id` and `act.sub=executorId`. Settings have
+`sub=installation`, `owner_id=owner` and `team=null`. The signed owner remains
+the sponsor even if the grant includes both scopes. The executor is recorded
+separately. The [roster fixture](../tests/computer.mjs) simulates a different
+contract to check the receiver. The same pair fails for an ordinary member,
+succeeds after signed promotion and fails again after demotion. The computer,
+Business person and native operator have distinct IDs.
 
 - The [test issuer](../tests/agent-signing.mjs) signs an ES256 `at+jwt` with a
   trusted `kid`, `iss`, resource URL `aud`, `business`, person and computer,
@@ -135,18 +143,15 @@ computer and the native sponsor. The ledger records the sponsor’s address.
   Business admin mapping (`editor`), active roster row and address. After
   native confirmation, refresh the signed roster and check for `active`.
   A local role, an invitation or a computer ID alone is insufficient.
-- For eligible ordinary work request only the explicit pair needed by the
-  sponsor. Check [import scopes](#historical-inputs-and-shared-scopes) and any
+- Only for a separately signed admin request the explicit pair for the operation. Check [import scopes](#historical-inputs-and-shared-scopes) and any
   required `/2` receiver qualification for the exact combined grant before
   requesting management access. Keep the pair together on renewal. A new
   token with fewer scopes or expiry of the old bearer leaves held work
   outstanding. To withdraw authority, propagate the revoked consent or agent
   in signed policy and cease issuance. Verify the pending decision and read
   the records again. Removal, a tighter policy and Stop can prevent approval.
-- This checks receiver behavior only. Confirm how the issuer binds the actual
-  person, keeps roster IDs and activation current, qualifies a receiver and
-  propagates revocation. If the person cannot be mapped, leave delegation
-  unavailable. Live issuance and external CRM matching remain unverified.
+- These tests cover the receiver. Live issuance, qualification, renewal and
+  independent CRM matching are outside the synthetic check.
 
 ## Draft the first terms
 
@@ -196,7 +201,7 @@ below. Check all the work a scope allows before requesting it. For example,
 | `rattan:source:manage` | Dated collections, reversals and references | Source configuration |
 | `rattan:tracking:manage` | Existing codes and dated checkout or click evidence | Destinations, link issuance, mapping and attribution |
 
-An owner’s shared grant covers the whole scope. A delegated admin also needs the specific operation granted above. No read scope ingests history.
+An owner’s shared grant covers the whole scope. An admin under the hypothetical roster contract also needs the specific operation granted above. No read scope ingests history.
 Drafting a programme uses neither these grants nor publication authority.
 Action sync refreshes an existing subject from its bound company service.
 Settlement receipts require a prepared batch. Neither is an archive restore.
@@ -208,14 +213,14 @@ Stripe deliveries are outside MCP.
 Open **Agent tools** from the owner’s workspace. Use the installation's existing
 Business pairing and company authority for `workspace.revision` and
 `partner.invite`. These take `rattan:workspace:read` and `rattan:partner:manage`
-plus the corresponding delegation scopes for an admin. The local owner link signs in to the browser. It
+for the owner. The local owner link signs in to the browser. It
 does not supply an MCP credential. For a fresh unpaired checkout you can run
 `node --experimental-strip-types --test tests/recipient.test.mjs` to exercise
 this sequence with disposable Business authority and synthetic identities.
 
 1. Confirm the intended recipient is an active member of this installation
-   under the same verified email in its Business roster. Use the existing
-   company membership and sign-in process. A programme offer grants neither a
+   with their own verified address. Use the existing native membership and
+   sign-in process. Business currently supplies no team roster. A programme offer grants neither a
    Business seat nor a sign-in identity.
 2. Read `rattan.workspace.revision` with `{}`. If the programme needs its first
    terms, the owner decides them. Publication of agreed terms through
@@ -235,7 +240,7 @@ this sequence with disposable Business authority and synthetic identities.
 5. Only the contracting party named in the offer can accept that exact version.
    This is the reserved act, because the agent cannot provide another person's
    assent. The agent can read the offer with `rattan.partner.read` and
-   `data.inviteId`. After assent, the recipient's agent can call
+   `data.inviteId`. After assent, only a separately signed recipient’s agent could call
    `rattan.partner.record_acceptance` with `data.inviteId` and `data.termsId`
    under `rattan:partner:read`. This retrieves the native receipt. The company can
    read the offer with `rattan.partner.read` to see the accepted terms and receipt.
@@ -244,8 +249,8 @@ this sequence with disposable Business authority and synthetic identities.
 ## Terms, membership and referrals
 
 1. Use `programme.preview` and `programme.publish` for dated terms. The two tracks can share a programme ID. Retain the exact accepted version for each partner. A fixed bounty with the full reversal rule reverses entirely on any reduction in eligible revenue. A prorated bounty follows the remaining share. Percentage fees round half up to USD cents on the remaining eligible basis. Distinguish a proposed change from an agreed amendment.
-2. Use `partner.set_membership` for historical membership with acceptance evidence or to reconcile an authorised application with its verified identity evidence. A named applicant with an active installation session reads an approved application with `partner.read` and `data.applicationId`. The application URL uses `/partner/invitations?applicationId=…`. It follows the same native assent and receipt path as an invitation. Never infer contact permission from a registration.
-3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. A named sales contact can submit through its own signed `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. A company agent can record prior evidence with the original submitter and add evidenced milestones. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
+2. Use `partner.set_membership` for historical membership with acceptance evidence or to reconcile an authorised application with its verified identity evidence. A named applicant uses an active installation session to read an approved application. An agent would need separate applicant sponsorship for `partner.read` with `data.applicationId`. The application URL uses `/partner/invitations?applicationId=…`. It follows the same native assent and receipt path as an invitation. Never infer contact permission from a registration.
+3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. With separate signed sponsorship a named sales contact could submit through its own `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. A company agent can record prior evidence with the original submitter and add evidenced milestones. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
 4. After qualification, deliver to the authorised CRM. Use `claim.link_crm` with the matching external and read-back references and distinct delivery and read-back evidence. A win is a milestone. A collected payment is separate.
 5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
 
@@ -281,33 +286,18 @@ takes the latest numeric `revision` and a unique `idempotency_key` alongside
    withdraw the current reference with a new reason and repeat verification.
 
 **Rollback with the retained store.** Stop agent traffic and keep the latest
-database, including the policy and replay records. To return to `8d257ac`,
-confirm the roster and policy identify the same issuer and installation
-before resuming. That build checks only the Business ID when comparing them.
-Set `RATTAN_POLICY_INPUT` to its saved `dist/server` directory for the CRM
-journey. It checks the journal, replay, dispute and settlement on the same
-store in both directions.
+database, including the policy and replay records. Roll back the Worker and
+its recorded door copy together to v0.1.11. It denies delegated company
+operations and may list tools outside the current grant. Use the owner’s
+primary to check the three CRM events and original settlement. Recheck held
+work, consent and Stop before resuming. Never restore a stale ledger or use
+an intermediate policy build that can trust a retained roster after
+`team=null`.
 
-Build `201f38e` understands delegated pairs but lacks the public mapping.
-Preserve previously
-authorised pairs and suspend new delegated discovery on that build. Check the
-fresh CRM journal, original receipt and settlement as owner before resuming.
-Recheck pending approvals because a changed summary requires a fresh decision.
-To reproduce, save that build’s `dist/server` as a separate directory before
-building this revision. Run the synthetic journey above with
-`RATTAN_POLICY_CANDIDATE` set to the absolute saved directory. It reopens the
-same D1 store with both builds, including a return to the current Worker.
-
-**Rollback before delegation.** The released v0.1.10 Worker
-understands the corrected link journal and settlement. It denies the new
-delegated company calls. Verify the three events and original settlement with
-an authorised owner on an isolated copy. Recheck authority before resuming.
-Never restore a stale ledger to roll back code.
-
-To reproduce this check after building, run
-`RATTAN_BUILT_WORKER=1 RATTAN_POLICY_BASE=/absolute/path/to/saved-v0.1.10-server node --test tests/delegation.test.mjs`.
-The test uses synthetic signed settings and MCP calls, the built Worker and
-local D1 with outbound traffic denied.
+To reproduce, save the release’s `dist/server` before rebuilding. Set
+`RATTAN_POLICY_BASE` to its absolute path when running the synthetic journeys
+above. They reopen the same local D1 stores on the release and current builds
+and check the corrected link, settlement and Stop.
 
 **Older downgrade safety.** Keep v0.1.9 offline after a withdrawal. Its fresh
 `link_crm({claimId})` lookup sees the withdrawal marker without an active
@@ -359,6 +349,8 @@ Use signed MCP `tools/call` with the `rattan.` prefix. The arguments below show
 `data`. For each write add the caller's latest `revision` and a fresh
 `idempotency_key` alongside `data`. Retry an uncertain call with the same
 arguments and key. Respect Pause, approvals and the current contact role.
+
+Steps 1 and 2 require separate signed partner sponsorship. With current Business access the partner uses their own native portal. The owner cannot submit the partner’s dispute.
 
 1. **Partner finance** calls `portal.read_partner_view({partnerId})`. With detail
    sharing, each own claim lists the live decisions' `saleIds`, including losses.

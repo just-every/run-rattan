@@ -46,6 +46,7 @@ export async function computers(s,pairs){
   const ops=await confirm(s,sponsor,act,'computer-consent')
   const partner=await confirm(s,outside,{sub:'partner-agent',name:'Partner',specialist:'partnerships'},'partner-consent')
   const roster=(role='admin',other='member')=>s.roster(team(role,other))
+  const withoutId=()=>s.roster(team('admin').map(({id,...member})=>id===sponsor.id?member:{id,...member}))
   const remove=()=>s.roster([{...outside,role:'member'}])
   assert.deepEqual(await states(team()),['active','active'])
   const authorize=async(name,exp)=>{
@@ -54,5 +55,5 @@ export async function computers(s,pairs){
     return (args,requestState)=>rpc('tools/call',{name:tool,arguments:args,requestState})
   }
   const call=async(name,args,requestState)=>(await authorize(name))(args,requestState)
-  return {ops,partner,roster,remove,call,authorize}
+  return {ops,partner,roster,withoutId,remove,call,authorize}
 }

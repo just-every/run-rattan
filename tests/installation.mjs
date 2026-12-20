@@ -109,7 +109,7 @@ export async function installation(t, filename, createStore = database, rosterIn
     assert.equal(response.status,200,'signed roster')
     return (await response.json()).team
   }
-  await roster([])
+  await roster(null)
   const account = (path, body, headers) => auth(req('/auth/'+path,body,headers))
   const dispatch = store.dispatch ?? (request => agentResponse(request, env))
   const send = (path, body, headers) => dispatch(req(path, body, headers))

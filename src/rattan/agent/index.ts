@@ -3,7 +3,7 @@ import { authConfig, operatorAuth, runtimeBindings, type Bindings } from '../../
 import { createAgentDoor, INSTALLER_GRANT_PATH, operatorAuthPeople, type Trust } from '../../modules/agent-door/index.ts'
 import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
 import { CORE_CAPABILITIES } from '../../modules/agent-door/index.ts'
-import { companyScope } from './authority.ts'
+import { companyScope, currentMember } from './authority.ts'
 import { agentTools } from './tools.ts'
 import { answers } from './answers.ts'
 
@@ -50,21 +50,22 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   if (!paths.has(url.pathname) && !url.pathname.startsWith('/agents/api/') && !/^\/agents\/approvals\/[^/]+$/.test(url.pathname)) return null
   const bindings = runtimeBindings(env)
   if (url.origin !== bindings.AUTH_ORIGIN) return Response.json({ code: 'origin_refused' }, { status: 403 })
-  const people = operatorAuthPeople({
+  const native = operatorAuthPeople({
     db: bindings.DB,
     allowList: authConfig(bindings).allowList,
     session: request => operatorAuth(bindings).getSession(request),
   })
+  const people={...native,businessMember:currentMember(bindings.DB,native.businessMember!)}
   const tools=agentTools(people.person,env.RATTAN_ACTIONS,people.businessMember)
   const response=await createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
     people, tools, capabilities, prompts, answers,
-    instructions: 'Use existing authority under current policy. The issuer binds the computer and its sponsor. Never select an admin. Owners and partners use the primary within their existing rights. ' +
-      'For an active Business admin outside partner memberships, look up the full tool name in rattan_company_scopes at /.well-known/oauth-protected-resource/mcp. Both scopes are required. Check the first against com.runeditrun/scope in tools/list. No entry means no company delegation. Never grant yourself access or approval. Respect Pause, Stop, consent and no-send choices. Bearer expiry alone leaves held work pending. ' +
-      'Check rattan.claim.read_crm with data.claimId before delivery and after any write or lost acknowledgement. Replays are historical receipts. Require independent host verification of the CRM account and offering. ' +
+    instructions: 'Use existing authority under current policy. Business currently signs for the owner alone. Use the primary scope. The computer is the executor. Its ID, name, an email or extra scopes cannot establish staff access. ' +
+      'Only a different issuer contract with signed team identities could support partner sponsors within existing primary rights or admin delegation. For a separately signed active admin outside partner memberships, look up the full tool name in rattan_company_scopes at /.well-known/oauth-protected-resource/mcp. Both scopes are required. Check the first against com.runeditrun/scope in tools/list. No entry means no company delegation. Never grant yourself access or approval. Respect Pause, Stop, consent and no-send choices. Bearer expiry alone leaves held work pending. ' +
+      'Check rattan.claim.read_crm with data.claimId before delivery and after any write or lost acknowledgement. Replays are historical receipts. Require independent host verification of the CRM account, offering and upstream identity. ' +
       'For a new programme, cite an offering on the company’s own site and label assumptions. Leave unknown terms out. ' +
       'With company access, preview flat terms under data via rattan.programme.preview (read only). Use its revision to save a private rattan.draft.save with data {id, proposal, source?, assumptions?, terms?} and a unique idempotency_key. ' +
-      'Read back via rattan.draft.read with data {id}. Return the ID, assumptions, example or unresolved terms for the owner’s decision. A refused call answers with message (what happened) and next (how to proceed); follow next. For a missing permission, check the whole pair and request only what is missing once. Resume the same call with the same idempotency_key. ' +
+      'Read back via rattan.draft.read with data {id}. Return the ID, assumptions, example or unresolved terms for the owner’s decision. A refused call answers with message (what happened) and next (how to proceed); follow next. Ask once for a missing primary permission. Never request a pair to change a role. Resume the same call with the same idempotency_key. ' +
       'Drafting grants no financial approval. Do not publish or invite during drafting. ' +
       'Use the programme terms and verified source evidence. Act within the current role and policy. Skip banned promotion. Leave provider sign-ins and approvals, account creation, payments, paid plans and legal commitments to the owner. For a reserved act, name the act, the record ID and the refusal code, keep working on the rest, then read the result back and resume.',
   }).handle(request)

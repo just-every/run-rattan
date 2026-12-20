@@ -28,8 +28,9 @@ async function company(t){
   await s.adopt(autonomousPolicy())
   const {ops,partner,roster,call}=await computers(s,pairs)
   await roster()
-  // No area or company grant is needed to inspect the signed catalogue.
-  const discover=(method='tools/list')=>s.call(method,{},{...ops.token,scope:''})
+  // The complete catalogue requires all primaries, without any company grants.
+  const discover=(method='tools/list',scope)=>s.call(method,{},scope===undefined?ops.token:{...ops.token,scope})
+  assert.deepEqual((await discover('tools/list','')).tools,[])
   assert.match((await discover('server/discover')).instructions,/rattan_company_scopes/)
   const {tools}=await discover()
   assert.match(tools.find(t=>t.name==='rattan.claim.read_crm').description,/rattan:company:claim\.read_crm/)
@@ -70,7 +71,8 @@ async function company(t){
     assert.ok(r.structuredContent,name+' '+code(r))
     return r.structuredContent
   }
-  return {...s,ops,partner,roster,call,tool,discover,native,read,offer,programme,revision,url,stop:()=>s.roster([],true)}
+  return {...s,ops,partner,roster,call,tool,discover,native,read,offer,programme,revision,url,
+    ownerOnly:()=>s.roster(null),stop:()=>s.roster(null,true)}
 }
 
 test('Signed delegation prepares an offer without assent or delivery and respects the company window',async t=>{
@@ -147,7 +149,7 @@ const proof=ref=>({claimId,externalRef:ref,readBackRef:ref,deliveryEvidence:'del
 const withdrawal={claimId,expectedRef:'opp/999',action:'withdraw',reason:'Wrong account'}
 
 test('A delegated CRM correction survives restart with the dispute, commission and settlement intact',async t=>{
-  const {read,save,call,tool,partner,offer,reopen,revision,ops,native,send,adopt,cookie}=await qualified(t)
+  const {read,save,call,tool,partner,offer,reopen,revision,ops,native,send,adopt,cookie,ownerOnly,stop}=await qualified(t)
   assert.equal((await read(lookup,crm.data)).result.status,'unlinked')
   const prepare=write({claimId},revision)
   const packet=(await call(link,prepare)).structuredContent.result
@@ -271,11 +273,25 @@ test('A delegated CRM correction survives restart with the dispute, commission a
     await reopen(process.env.RATTAN_POLICY_BASE)
     assert.equal(code(await call(lookup,crm)),'forbidden')
     assert.equal(code(await call(link,fix)),'forbidden')
-    assert.deepEqual((await tool(lookup,crm)).structuredContent.result.current,current)
+    assert.deepEqual((await tool(lookup,crm)).structuredContent.result,{claimId,status:'linked',current,history:[first,marker,current]})
     assert.deepEqual((await tool('report.run')).structuredContent.result.receipts,before.receipts)
     await reopen()
     assert.deepEqual(await evidence(),before)
   }
+  // On the same journal, return to the owner-only issuer shape. The retained
+  // native accounts cannot use a signed pair for fresh work or replay.
+  await ownerOnly()
+  await reopen()
+  assert.equal(code(await call(lookup,crm)),'forbidden')
+  assert.equal(code(await call(link,fix)),'forbidden')
+  const executor={act:{sub:'executor-841',name:'Operations'}}
+  assert.deepEqual((await tool(lookup,crm,executor)).structuredContent.result.history,[first,marker,current])
+  assert.deepEqual((await tool('report.run',{},executor)).structuredContent.result.receipts,before.receipts)
+  await stop()
+  await reopen()
+  assert.equal(code(await tool(lookup,crm,executor)),401)
+  assert.equal(code(await call(link,fix)),401)
+  assert.match(await (await native('/app/payouts')).text(),/journal\/408/)
 })
 
 test('Company review and approval, restriction, revocation and Stop apply to signed CRM calls and replay',async t=>{
