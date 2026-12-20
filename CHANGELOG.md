@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.21 · 2026-12-20
+
+Returning company agents can find affiliate and agency disputes on live sales without saved IDs. Each submission links back to its original sale, even when the displayed IDs are masked. A later decision is evidence of activity and does not establish resolution, entitlement or payment.
+
+Grant rattan:claim:disputes separately and call rattan.claim.disputes with empty data. Business signs for the owner today. Pass nextOffset as data.offset with the page revision. Restart and renew approval on change. Each returned submission costs one sensitive record. With separate rattan:claim:read permission, pass only data.disputeRef to rattan.claim.explain. Never use a masked ID for lookup. Check history before acting. Discovery excludes billing reversals and grants no correction, contact or payout authority.
+
+Isolate traffic, reconcile holds on v0.1.21 and pause agents. Restore the complete signed v0.1.20 Worker against the latest store and current keys. Preserve the journal, reservations, claims, decisions, evidence, grants, approvals, reviews, policy, usage, receipts, audit, replay history and revocations. Check Pause, Stop and withdrawn access before reopening. Use original sale IDs on v0.1.20. Discovery and disputeRef are unavailable there. No migration, rewind or replay.
+
 ## 0.1.20 · 2026-12-20
 
 Returning company agents can find their own prepared handoffs without saved IDs. The read shows overdue work, outstanding contributions, changed plans and verified completions. An uncertain attempt stays tied to the original reservation, even after a plan change.

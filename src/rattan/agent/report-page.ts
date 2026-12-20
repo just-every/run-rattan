@@ -22,7 +22,7 @@ const pageSchema = {
   },
 } satisfies ToolDefinition['inputSchema']
 
-const caseSchema = {
+const listSchema = {
   ...pageSchema,
   properties: {
     revision: pageSchema.properties.revision,
@@ -37,13 +37,14 @@ type Page = (book: Book, data: Data, context: Context) => { items: unknown[]; of
 const pages = {
   invitation: { tool: 'rattan.report.recruitment', rows: 'offers', schema: pageSchema, revisionBound: false },
   introduction: { tool: 'rattan.report.pipeline', rows: 'introductions', schema: pageSchema, revisionBound: true },
-  'handoff case': { tool: 'rattan.handoff.cases', rows: 'cases', schema: caseSchema, revisionBound: true },
+  'handoff case': { tool: 'rattan.handoff.cases', rows: 'cases', schema: listSchema, revisionBound: true },
+  'partner dispute': { tool: 'rattan.claim.disputes', rows: 'disputes', schema: listSchema, revisionBound: true },
 }
 
 export function pagePolicy(subject: keyof typeof pages, select: Page) {
   const { tool, rows, schema, revisionBound } = pages[subject]
   const kind = subject + ' records'
-  const targetKind = subject === 'handoff case' ? 'handoff case revision' : subject + ' report revision'
+  const targetKind = subject + (schema === listSchema ? ' revision' : ' report revision')
 
   function changed(ctx: ToolContext, revision: number) {
     const next = `Restart the ${subject} read from the first page under current policy.`
@@ -58,7 +59,7 @@ export function pagePolicy(subject: keyof typeof pages, select: Page) {
       if (revisionBound && offset && expected === undefined) throw Error()
       return [{ class: 'sensitive', facts: { measure: items.length, kind } }]
     } catch {
-      if (subject === 'handoff case') throw new ToolRefusal('invalid_arguments', 'Supply a valid handoff case page.',
+      if (schema === listSchema) throw new ToolRefusal('invalid_arguments', `Supply a valid ${subject} page.`,
         { next: 'Use empty data or optional limit and offset. Include revision for a positive offset.' })
       throw new ToolRefusal('invalid_arguments', `Supply a valid ${subject} window and page.`,
         { next: 'Use data.start and optional end as UTC dates or instants, with optional limit and offset.' +

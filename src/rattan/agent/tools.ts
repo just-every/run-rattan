@@ -6,6 +6,8 @@ import { stale } from './answers.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
 import { pipelineRead } from './pipeline.ts'
 import { recruitmentRead } from './recruitment.ts'
+import { disputeRead } from './disputes.ts'
+import { listDisputes } from '../decision/disputes.ts'
 import { caseRead } from './cases.ts'
 import { listCases } from '../actions/cases.ts'
 import { feed } from '../actions/feed.ts'
@@ -41,7 +43,7 @@ const displayUnits:Record<string,MoneyDisplay|undefined>={
   'handoff.assign':{commitment:cents},
 }
 
-const pageReads=new Map([caseRead,pipelineRead,recruitmentRead].map(read=>[read.tool,read]))
+const pageReads=new Map([caseRead,disputeRead,pipelineRead,recruitmentRead].map(read=>[read.tool,read]))
 
 const descriptions:Record<string,string>={
   'tracking.observe':'Record verified destination, code, click or checkout evidence in data. For a consented click use kind "click", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind "checkout", id, saleId, linkId, linkSource "click", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect.',
@@ -51,7 +53,7 @@ const descriptions:Record<string,string>={
   'claim.record':'Record prior evidence in data with id, partnerId, actor (original verified sales contact email), customer, offering, kind (introduction or registration), occurredAt (UTC) and evidence. The sponsor is recorded separately. Omit contact details for account-only claims. To qualify a recorded enquiry with company access, supply a new event id, claimId, status "qualified", occurredAt (UTC) and evidence.',
   'claim.resolve':'Apply the rule to data.saleId. To correct the first sale include claimId and evidenceId. Reconcile commissions after a change.',
   'claim.record_dispute':'A partner submits its own evidence with data.partnerId, saleId, claimId and evidence, using its membership revision.',
-  'claim.explain':'Inspect a decision by data.saleId. Company access includes disputes and competing claims. Partners include their own partnerId.',
+  'claim.explain':'Inspect a decision by data.saleId. Company access includes disputes and competing claims. A company may instead pass only data.disputeRef from rattan.claim.disputes. Partners include their own partnerId.',
   'commission.explain':'Trace the basis and adjustments by data.saleId or lineId. Partner finance supplies its own partnerId and lineId.',
   'partner.invite':'Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Preparation sends nothing. Respect delivery restrictions.',
   'partner.set_membership':'To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence.',
@@ -78,7 +80,8 @@ const roleTools=`Business currently signs only for the owner. With separate sign
 export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:Fetcher,
                            businessMember?:PeopleAdapter['businessMember']):ToolDefinition[] {
   const sync=feed(source)
-  const commands:Commands={...product,'handoff.cases':listCases,'handoff.sync':sync,'partner.record_acceptance':reconcileAcceptance}
+  const commands:Commands={...product,'claim.disputes':listDisputes,
+    'handoff.cases':listCases,'handoff.sync':sync,'partner.record_acceptance':reconcileAcceptance}
   // An assignment can release a dispatch packet. Re-read the installation's
   // current contact permission and restrictions before reserving an attempt.
   commands['handoff.assign']=async(book,data,ctx)=>{
@@ -126,6 +129,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         }
         const context=scope(book,person.email,person.role==='owner',data.partnerId,ctx.origin,now)
         if(!isCompany(context)){
+          if(name==='claim.explain'&&Object.hasOwn(data,'disputeRef'))throw Error()
           if(salesIntake.has(name)){
             if(context.role!=='sales'||Object.hasOwn(data,'claimId'))throw Error()
           }else if(!partnerTools.has(name))throw Error()

@@ -126,6 +126,14 @@ export async function installation(t, filename, createStore = database, rosterIn
     const bearer = await accessToken(context, { scope, ...overrides })
     return (method,params)=>rpc(method,params,bearer)
   }
+  const revokeAccess = async ({ jti, exp }) => {
+    const iat = seconds()
+    const revocation = await signJws(signer.privateKey, signer.kid, 'rer-agent-access-revocation+jwt', {
+      iss: signer.issuer, aud: origin, business, installation_id: installationId, token_id: jti, token_exp: exp,
+      iat, exp: iat + 300,
+    })
+    return send('/api/rer/agent-access/revoke', { revocation })
+  }
   const call = async (method,params,overrides) => (await authorize(overrides))(method,params)
   const rpc = async (method,params,bearer) => {
     const version='2026-07-28'
@@ -140,6 +148,6 @@ export async function installation(t, filename, createStore = database, rosterIn
     return payload.result ?? { status: response.status, error: payload.error }
   }
   const tool = (name, args = {}, overrides, _meta, requestState) => call('tools/call', { name: 'rattan.' + name, arguments: args, _meta, requestState }, overrides)
-  return { send, adopt, tool, call, authorize, cookie, get sql() { return store.sql }, reopen:store.reopen, env, request, roster, settingsRequest, account,
+  return { send, adopt, tool, call, authorize, revokeAccess, cookie, get sql() { return store.sql }, reopen:store.reopen, env, request, roster, settingsRequest, account,
     get outboundRequests() { return store.outboundRequests } }
 }

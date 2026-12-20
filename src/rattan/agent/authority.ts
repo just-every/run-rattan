@@ -7,7 +7,7 @@ const delegable = new Set([
   'partner.invite','partner.set_membership','partner.read',
   'portal.preview','portal.publish_material','portal.read_partner_view',
   'tracking.observe','tracking.issue','tracking.map_code','tracking.inspect',
-  'claim.draft','claim.record','claim.read_crm','claim.link_crm','claim.reconcile_shadow','claim.explain','claim.resolve',
+  'claim.draft','claim.record','claim.read_crm','claim.link_crm','claim.reconcile_shadow','claim.explain','claim.disputes','claim.resolve',
   'source.inspect','source.configure','source.reconcile','commission.explain','commission.preview','commission.reconcile',
   'payout.prepare','payout.export','payout.record_receipts','report.run','report.export','report.recruitment','report.pipeline',
   'migration.preview','migration.reconcile','migration.apply','migration.activate','migration.rollback',
