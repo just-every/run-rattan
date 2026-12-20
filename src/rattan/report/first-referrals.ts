@@ -12,8 +12,6 @@ export async function referralReference(first?: Referral) {
 // A later recording may document an earlier event. Search all retained
 // submissions for these partners, even across a change of terms or access.
 export function firstReferrals(book: Book, partners: Set<string>, asOf: string) {
-  const claims = new Map(book.claims.filter(row => partners.has(row.partnerId)).map(row => [row.id, row]))
-  const terms = new Map(book.terms.map(row => [row.id, row]))
   const firstClaim = new Map<string, Referral>()
   const firstIntroduction = new Map<string, Referral>()
 
@@ -23,8 +21,18 @@ export function firstReferrals(book: Book, partners: Set<string>, asOf: string) 
         (row.occurredAt === prior.occurredAt && row.claimId < prior.claimId)) index.set(partnerId, row)
   }
 
+  for (const { partnerId, referral } of namedSubmissions(book, partners, asOf)) {
+    consider(firstClaim, partnerId, referral)
+    if (referral.kind === 'introduction') consider(firstIntroduction, partnerId, referral)
+  }
+  return { firstClaim, firstIntroduction }
+}
+
+export function* namedSubmissions(book: Book, partners: Set<string>, asOf: string) {
+  const claims = new Map(book.claims.filter(row => partners.has(row.partnerId)).map(row => [row.id, row]))
+  const terms = new Map(book.terms.map(row => [row.id, row]))
   // Only claim.record writes both an evidenced named claim and its submission
-  // time. Drafts, tracking, shadow closes and stage events cannot supply either first.
+  // time. Drafts, tracking, shadow closes and stage events cannot supply one.
   for (const row of book.extra['claims.submissions'] ?? []) {
     if (!nonblank(row.id) || row.status !== 'recorded') continue
     const claim = claims.get(row.id)
@@ -40,8 +48,7 @@ export function firstReferrals(book: Book, partners: Set<string>, asOf: string) 
         row.evidence !== claim.evidence || row.occurredAt !== claim.occurredAt ||
         !occurredAt || !recordedAt || occurredAt > recordedAt || recordedAt > asOf) continue
     const referral = { claimId: id, termsId, kind, occurredAt, recordedAt }
-    consider(firstClaim, partnerId, referral)
-    if (kind === 'introduction') consider(firstIntroduction, partnerId, referral)
+    const recordedBySubmitter = nonblank(row.recordedBy) ? row.recordedBy === claim.actor : null
+    yield { partnerId, referral, recordedBySubmitter }
   }
-  return { firstClaim, firstIntroduction }
 }

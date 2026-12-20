@@ -15,6 +15,13 @@ export async function recruitmentReference(id:string) {
     ? id : '~'+await token(['report.recruitment',id])
 }
 
+// Pipeline IDs can be entered by sales contacts. Only return short slugs.
+// Dotted hosts, paths, telephone numbers and prose stay behind claim access.
+export async function pipelineReference(id: string) {
+  return /^[a-z0-9_][a-z0-9_-]{0,95}$/i.test(id) && !/^[-_0-9]{7,}$/.test(id)
+    ? id : '~' + await token(['report.pipeline', id])
+}
+
 // Bind the approval summary to the allocation and prior events without
 // copying private evidence references into the review queue.
 export function payoutRevision(item:History) {

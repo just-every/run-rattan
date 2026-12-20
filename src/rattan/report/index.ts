@@ -35,6 +35,7 @@ import { reportFilters, sum } from './filters.ts'
 import { reportLedger } from './ledger.ts'
 import { observations } from './observations.ts'
 import { recruitment } from './recruitment.ts'
+import { pipeline } from './pipeline.ts'
 import { settlements } from './settlements.ts'
 import type { ReportException } from './settlements.ts'
 
@@ -227,6 +228,7 @@ export type Report = ReturnType<typeof runReport>
 
 export const commands: Commands = {
   'report.recruitment': recruitment,
+  'report.pipeline': pipeline,
   'report.run': runReport,
   'report.export': (book, input, ctx) => {
     const report = runReport(book, input, ctx)

@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.19 · 2026-12-20
+
+Company agents can find agency introductions by submission date and see which have no recorded follow-through. The report distinguishes milestones, disputes, conflicting evidence and corrected CRM links. A repeated win leaves one introduction.
+
+Use rattan.report.pipeline with separate rattan:report:pipeline consent. Business signs for the owner today. Supply data.start and optional data.end in UTC. Pass revision and nextOffset as revision and data.offset to continue. Restart on change and seek fresh approval for a changed page. Each returned introduction costs one sensitive record. Missing evidence does not establish inactivity or permission to contact anyone. No change to attribution, payouts or migrations.
+
+Isolate traffic and reconcile pending pipeline approvals on v0.1.19 before downgrade. Pause agents and restore the complete v0.1.18 Worker with current keys and the latest store. Preserve grants, revocations, policy, reviews, approvals, usage, audit, replay, receipts and the full journal. The earlier release lacks this read. Check Stop and revocations before reopening.
+
 ## 0.1.18 · 2026-12-20
 
 A company manager can find partner invitations by date and see recorded delivery, recipient assent, current membership and the first retained introduction. Count repeat offers separately and count each partner once across pages. Invitation links and contact details stay private.

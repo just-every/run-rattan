@@ -4,24 +4,13 @@ import { acceptanceFor, contact, records, terms, type Invite } from '../membersh
 import type { Book, Context, Data, Partner } from '../model.ts'
 import { recruitmentReference as reference } from '../revision.ts'
 import { firstReferrals, referralReference } from './first-referrals.ts'
-import { nonblank, utc } from './filters.ts'
-
-export const maxOffers = 100
+import { nonblank, pageWindow, utc } from './filters.ts'
 
 // Policy and execution use the same population. Page in ledger order so
 // appending an invitation never moves another offer onto an earlier page.
 export function invitationPage(book: Book, input: Data, ctx: Context) {
   requireCompany(ctx)
-  const { limit = 50, offset = 0 } = input
-  const start = utc(input.start)
-  const end = input.end === undefined ? ctx.now : utc(input.end, true)
-  if (Object.keys(input).some(key => !['start', 'end', 'limit', 'offset'].includes(key)) ||
-      !start || !end || start > end || start > ctx.now ||
-      typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > maxOffers ||
-      typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) {
-    throw new Error('Supply a UTC start, optional end and a valid invitation page.')
-  }
-  const cutoff = end < ctx.now ? end : ctx.now
+  const { start, cutoff, limit, offset } = pageWindow(input, ctx.now)
   const selected = records(book).filter((row): row is Invite => {
     if (row.kind !== 'invite') return false
     const offeredAt = utc(row.at)

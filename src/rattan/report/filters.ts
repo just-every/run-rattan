@@ -15,6 +15,22 @@ export function nonblank(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
 }
 
+export const maxPageSize = 100
+
+export function pageWindow(input: Data, now: string) {
+  const { limit = 50, offset = 0 } = input
+  const start = utc(input.start)
+  const end = input.end === undefined ? now : utc(input.end, true)
+  if (Object.keys(input).some(key => !['start', 'end', 'limit', 'offset'].includes(key)) ||
+      !start || !end || start > end || start > now ||
+      typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > maxPageSize ||
+      typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) {
+    throw new Error('Supply a UTC start, optional end and a valid page.')
+  }
+  const cutoff = end < now ? end : now
+  return { start, cutoff, limit, offset }
+}
+
 export function reportFilters(book: Book, input: Data, ctx: Context) {
   const email = nonblank(ctx.actor) ? ctx.actor.trim().toLowerCase() : ''
   const company = isCompany(ctx)

@@ -4,7 +4,9 @@ import { exportStatement, receiptEvidence } from '../settlement.ts'
 import { exportRevision, membershipRevision, offerRevision, payoutRevision } from '../revision.ts'
 import { stale } from './answers.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
-import { changedPage, checkInvitationPage, invitationFacts, recruitmentRead } from './recruitment.ts'
+import { pipelineRead } from './pipeline.ts'
+import { recruitmentRead } from './recruitment.ts'
+import { pageSchema } from './report-page.ts'
 import { feed } from '../actions/feed.ts'
 import { ToolRefusal, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { withMoneyDisplay, type MoneyDisplay } from '../../modules/agent-door/page-words.ts'
@@ -63,6 +65,7 @@ const descriptions:Record<string,string>={
   'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId.',
   'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope.',
   'report.recruitment':recruitmentRead.description,
+  'report.pipeline':pipelineRead.description,
   'workspace.read':'List programme, partner, sale and batch IDs with the current company revision.',
   'workspace.revision':'Check whether the saved revision changed without reading partner records.',
   'draft.save':'Save a private company programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
@@ -88,11 +91,12 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     const {readOnly,area,classes,clauses}=describe(name)
     const delegation=companyScope(name)
     const exporting=name==='payout.export'
-    const recruitment=name==='report.recruitment'
+    const pipeline=name==='report.pipeline'
+    const paged=pipeline?pipelineRead:name==='report.recruitment'?recruitmentRead:null
     const requiresPayoutEvidence=exporting||name==='payout.record_receipts'
     // A prior manage grant may have relied on a sending or money veto.
     const primary=exporting?'rattan:payout:inspect'
-      :recruitment?recruitmentRead.scope
+      :paged?paged.scope
       :'rattan:'+area+':'+(readOnly?'read':'manage')
     const readsOffer=name==='partner.read'||name==='partner.record_acceptance'
     function offerInput(data:Data){
@@ -110,6 +114,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         ?await eligibleAdmin(book,person,businessMember):null
       try {
         const now=new Date(ctx.now()).toISOString()
+        if(pipeline&&(ctx.door!=='mcp'||!ctx.consent))throw Error()
         if(person.role!=='owner'&&delegation&&ctx.scopes.includes(delegation)){
           if(!admin)throw Error()
           const context={actor:person.email,role:'delegate' as const,origin:ctx.origin,now}
@@ -148,16 +153,17 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       description:(descriptions[name]??title+'. Supply the operation fields in data. See the operating guide for the record format.')+
         (delegation?' Only a separately signed, eligible roster admin needs both '+primary+' and '+delegation+' on one bearer. The extra alone fails.':''),
       scope:primary,classes,clauses,readOnly,untrusted:true,
-      inputSchema:recruitment?recruitmentRead.inputSchema:{
+      ...(pipeline&&{target:async(args,ctx)=>pipelineRead.target((await guard(args,ctx)).revision)}),
+      inputSchema:paged?pageSchema:{
         type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},
         required:readOnly?[]:['data','revision'],additionalProperties:false,
       },
       outputSchema:{type:'object'},
       async classify(args,ctx,completed){
         const {book,data,context,revision}=await guard(args,ctx)
-        if(recruitment){
-          if(args.revision!==undefined&&args.revision!==revision)throw changedPage(ctx,revision)
-          return invitationFacts(book,data,context)
+        if(paged){
+          if(args.revision!==undefined&&args.revision!==revision)throw paged.changed(ctx,revision)
+          return paged.classify(book,data,context,args.revision)
         }
         // A claimId-only call is a lookup even though this tool also writes.
         // Never replay an obsolete preparation packet as current material.
@@ -223,7 +229,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         const scoped=isCompany(context)?undefined:(snapshot:typeof book)=>
           source?offerRevision(snapshot,source,context):membershipRevision(snapshot,context)
         const visible=scoped?await scoped(book):revision
-        if(recruitment&&args.revision!==undefined&&args.revision!==revision)throw changedPage(ctx,revision)
+        if(paged&&args.revision!==undefined&&args.revision!==revision)throw paged.changed(ctx,revision)
         if(!readOnly&&args.revision!==visible)throw stale(visible)
         const subject=delegate??(!readOnly&&ctx.consent?(await businessMember?.(ctx.person))?.id:null)
         const admission=readOnly?undefined:writeAuthority(ctx,subject??null,context.role==='delegate')
@@ -252,7 +258,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             {next:'Send the call again with the same idempotency_key; the door checks current access and names the reason if it still does not hold.'})
           if(e instanceof Conflict){
             const latest=await current(ctx.db)
-            if(recruitment)throw changedPage(ctx,latest.revision)
+            if(paged)throw paged.changed(ctx,latest.revision)
             throw stale(scoped?await scoped(latest.book):latest.revision)
           }
           // The company's agent reads the command's own sentence and can correct the call.
@@ -262,7 +268,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             :`rattan.${name} refused the data. The reason is withheld because it could name another partner's record.`,
             {...reason?{reason}:{},next:`Correct data to rattan.${name}'s record format (its description and the operating guide) and send it again with the same idempotency_key.`})
         }
-        if(recruitment)await checkInvitationPage(ctx,revision,(outcome.result as {offers:unknown[]}).offers.length)
+        if(paged)await paged.check(ctx,revision,outcome.result)
         return {result:JSON.parse(JSON.stringify(outcome))}
       }
     }
