@@ -70,44 +70,47 @@ function database(t, filename = ':memory:') {
 
 const origin = 'https://rattan.test'
 const business = 'example-business'
+const installationId = 'rattan-test'
 const subject = 'business-owner'
 const email = 'owner@example.test'
-export async function installation(t, filename, createStore = database) {
+export async function installation(t, filename, createStore = database, rosterInstallation = installationId) {
   const key = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
-  const signer = { privateKey: key.privateKey, kid: 'test', issuer: 'https://business.test', installationId: 'rattan-test' }
+  const signer = { privateKey: key.privateKey, kid: 'test', issuer: 'https://business.test', installationId }
   const bindings = {
     AUTH_ORIGIN: origin, OWNER_EMAIL: email, MAIL_FROM: 'app@example.test', SETUP_TOKEN: crypto.randomUUID(), SESSION_SECRET: crypto.randomUUID(),
     RER_OWNER_CLAIM_ISSUER: signer.issuer, RER_OWNER_CLAIM_INSTALLATION_ID: signer.installationId,
     RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ test: await crypto.subtle.exportKey('jwk', key.publicKey) }),
   }
   bindings.RER_BUSINESS_TRUST = JSON.stringify({ v:1, issuer:signer.issuer, audience:origin,
-    subject:signer.installationId, keys:JSON.parse(bindings.RER_OWNER_CLAIM_PUBLIC_KEYS) })
+    subject:rosterInstallation, keys:JSON.parse(bindings.RER_OWNER_CLAIM_PUBLIC_KEYS) })
   const store = await createStore(t, filename, bindings)
   const env = { ...bindings, get DB() { return store.db } }
   const req = (path, body, headers) => new Request(origin + path, {
     method: body === undefined ? 'GET' : 'POST', body: JSON.stringify(body),
     headers: { origin, 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.1', ...headers },
   })
-  const claim = await createAuthHandler(operatorAuth(env))(req('/auth/bootstrap', { token: env.SETUP_TOKEN, displayName: 'Owner' }))
+  const auth = store.dispatch ?? createAuthHandler(operatorAuth(env))
+  const claim = await auth(req('/auth/bootstrap', { token: env.SETUP_TOKEN, displayName: 'Owner' }))
   assert.equal(claim.status, 303)
   const cookie = claim.headers.get('set-cookie').split(';')[0]
-  const session = await operatorAuth(env).getSession(req('/app', undefined, { cookie }))
-  await env.DB.prepare('INSERT INTO bs_settings(singleton,owner_id) VALUES(1,?)').bind(subject).run()
-
   const request = store.dispatch ?? (request => rattan(request,env))
   let rosterRevision = 0
-  // Project only existing synthetic operators. No invitation or mail transport.
-  const roster = async (roles, detached=false) => {
+  const settingsRequest = async (team, detached=false) => {
     const iat=seconds()
-    const team=Object.entries(roles).map(([id,role])=>({ id, name:id, email:id+'@example.test', role, invite:0 }))
     const settings=await signJws(signer.privateKey,signer.kid,'rer-business-settings+jwt',{
-      v:1, iss:signer.issuer, aud:origin, sub:signer.installationId, business, email, owner_id:subject,
+      v:1, iss:signer.issuer, aud:origin, sub:rosterInstallation, business, email, owner_id:subject,
       iat, exp:iat+300, jti:crypto.randomUUID(), rev:++rosterRevision, values:{}, logo:null, team,
       ...(detached?{detached:true}:{}),
     })
-    const response=await request(req('/api/rer/business-settings',{settings}))
-    assert.equal(response.status,200,'signed roster')
+    return request(req('/api/rer/business-settings',{settings}))
   }
+  const roster = async (team, detached=false) => {
+    const response=await settingsRequest(team,detached)
+    assert.equal(response.status,200,'signed roster')
+    return (await response.json()).team
+  }
+  await roster([])
+  const account = (path, body, headers) => auth(req('/auth/'+path,body,headers))
   const dispatch = store.dispatch ?? (request => agentResponse(request, env))
   const send = (path, body, headers) => dispatch(req(path, body, headers))
   const context = { signer, origin, business, person: { sub: subject, email }, surface: { specialist: 'partnerships', tools: [] },
@@ -118,9 +121,13 @@ export async function installation(t, filename, createStore = database) {
     assert.equal(response.status, 200, JSON.stringify(await response.clone().json()))
     Object.assign(context, { revision: envelope.payload.revision, seq: envelope.payload.seq })
   }
-  const call = async (method, params, overrides) => {
+  const authorize = async overrides => {
     const scope = overrides?.scope ?? [...new Set(agentTools(async()=>null).map(tool=>tool.scope))].join(' ')
     const bearer = await accessToken(context, { scope, ...overrides })
+    return (method,params)=>rpc(method,params,bearer)
+  }
+  const call = async (method,params,overrides) => (await authorize(overrides))(method,params)
+  const rpc = async (method,params,bearer) => {
     const version='2026-07-28'
     const _meta={'io.modelcontextprotocol/protocolVersion':version,
       'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}},
@@ -133,5 +140,5 @@ export async function installation(t, filename, createStore = database) {
     return payload.result ?? { status: response.status, error: payload.error }
   }
   const tool = (name, args = {}, overrides, _meta, requestState) => call('tools/call', { name: 'rattan.' + name, arguments: args, _meta, requestState }, overrides)
-  return { send, adopt, tool, call, cookie, get sql() { return store.sql }, reopen:store.reopen, env, request, roster }
+  return { send, adopt, tool, call, authorize, cookie, get sql() { return store.sql }, reopen:store.reopen, env, request, roster, settingsRequest, account }
 }

@@ -19,7 +19,11 @@ export function companyScope(name:string) {
   return delegable.has(name) ? 'rattan:company:'+name : null
 }
 
+// Settings and policy have independent trust bindings. Their signed subjects
+// identify the installation. The bearer's subject identifies a person instead.
 const adminSql = `t.business_role='admin'
+  AND json_extract(b.document,'$.iss')=json_extract(s.envelope,'$.iss')
+  AND json_extract(b.document,'$.sub')=json_extract(s.envelope,'$.sub')
   AND json_extract(b.document,'$.business')=json_extract(s.envelope,'$.business')`
 
 // Both Business admins and outside contacts map to native members. Verify

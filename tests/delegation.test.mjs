@@ -1,11 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,rmSync} from 'node:fs'
-import {tmpdir} from 'node:os'
-import {join} from 'node:path'
-import {installation} from './installation.mjs'
 import {autonomousPolicy} from './agent-signing.mjs'
-import {member,offerFormRevision,prepareOffer} from './recipient.mjs'
+import {companyStore,computers} from './computer.mjs'
+import {offerFormRevision,prepareOffer} from './recipient.mjs'
 import {example,origin,post} from './close.mjs'
 
 const code=r=>r._meta?.['com.runeditrun/error']?.code??r.status
@@ -14,10 +11,7 @@ const write=(data,revision)=>({data,revision,idempotency_key:crypto.randomUUID()
 const lookup='claim.read_crm', link='claim.link_crm', claimId='CRM-672', saleId='payment-408'
 
 async function company(t){
-  const dir=mkdtempSync(join(tmpdir(),'rattan-policy-'))
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const worker=process.env.RATTAN_BUILT_WORKER==='1'?(await import('./worker.mjs')).workerStore:undefined
-  const s=await installation(t,join(dir,'store'),worker)
+  const s=await companyStore(t)
   const challenge=await s.send('/mcp',{})
   assert.equal(challenge.status,401)
   const path='/.well-known/oauth-protected-resource/mcp'
@@ -32,8 +26,7 @@ async function company(t){
   assert.deepEqual(pairs['rattan.claim.link_crm'],['rattan:claim:manage','rattan:company:claim.link_crm'])
 
   await s.adopt(autonomousPolicy())
-  const ops=await member(s,'ops'), partner=await member(s,'stella')
-  const roster=(role='admin',outside='member')=>s.roster({ops:role,stella:outside})
+  const {ops,partner,roster,call}=await computers(s,pairs)
   await roster()
   // No area or company grant is needed to inspect the signed catalogue.
   const discover=(method='tools/list')=>s.call(method,{},{...ops.token,scope:''})
@@ -51,7 +44,6 @@ async function company(t){
   }
   assert.deepEqual(Object.values(pairs).map(pair=>pair[1]).sort(),supported.filter(scope=>scope.startsWith('rattan:company:')))
   // Issue exactly the discovered pair. Owner and partner calls retain just the primary.
-  const call=(name,args,who=ops.token)=>s.tool(name,args,{...who,scope:pairs['rattan.'+name].join(' ')})
   const tool=(name,args,who)=>s.tool(name,args,{scope:scopes.get('rattan.'+name),...who})
   const invite=async(name,args)=>{
     // The sponsor has the pair, but an unanswered kind must not start work.
@@ -78,7 +70,7 @@ async function company(t){
     assert.ok(r.structuredContent,name+' '+code(r))
     return r.structuredContent
   }
-  return {...s,ops,partner,roster,call,tool,discover,native,read,offer,programme,revision,url,stop:()=>s.roster({},true)}
+  return {...s,ops,partner,roster,call,tool,discover,native,read,offer,programme,revision,url,stop:()=>s.roster([],true)}
 }
 
 test('Signed delegation prepares an offer without assent or delivery and respects the company window',async t=>{
@@ -262,9 +254,12 @@ test('A delegated CRM correction survives restart with the dispute, commission a
     assert.equal((await native('/app/payouts',who.cookie)).status,403)
     assert.equal((await native('/app/reports',who.cookie)).status,403)
   }
-  if(process.env.RATTAN_BUILT_WORKER==='1'&&process.env.RATTAN_POLICY_CANDIDATE){
-    await reopen(process.env.RATTAN_POLICY_CANDIDATE)
-    assert.equal((await (await send('/.well-known/oauth-protected-resource/mcp')).json()).rattan_company_scopes,undefined)
+  for(const server of [process.env.RATTAN_POLICY_INPUT,process.env.RATTAN_POLICY_CANDIDATE]){
+    if(process.env.RATTAN_BUILT_WORKER!=='1'||!server)continue
+    await reopen(server)
+    const metadata=await (await send('/.well-known/oauth-protected-resource/mcp')).json()
+    if(server===process.env.RATTAN_POLICY_CANDIDATE)assert.equal(metadata.rattan_company_scopes,undefined)
+    else assert.deepEqual(metadata.rattan_company_scopes['rattan.claim.link_crm'],['rattan:claim:manage','rattan:company:claim.link_crm'])
     assert.deepEqual((await read(lookup,crm.data)).result.history,[first,marker,current])
     assert.deepEqual((await call(link,fix)).structuredContent.result,current)
     assert.deepEqual(await evidence(),before)
@@ -296,11 +291,12 @@ test('Company review and approval, restriction, revocation and Stop apply to sig
     ['rattan:claim:manage','rattan:company:claim.link_crm'])
   assert.equal(code(await tool(link,args,{...ops.token,scope:'rattan:claim:manage rattan:company:claim.record'})),'forbidden')
   assert.equal(code(await tool(link,args,{...ops.token,scope:'rattan:claim:read rattan:company:claim.link_crm'})),403)
-  assert.equal(code(await call(lookup,crm,{...ops.token,consent:''})),401)
-  assert.equal(code(await call(lookup,crm,partner.token)),'forbidden')
-  await roster('admin','admin')
-  assert.equal(code(await call(link,args,partner.token)),'forbidden')
   const metadata=await (await send('/.well-known/oauth-protected-resource/mcp')).json()
+  const paired=(name,args,who)=>tool(name,args,{...who,scope:metadata.rattan_company_scopes['rattan.'+name].join(' ')})
+  assert.equal(code(await paired(lookup,crm,{...ops.token,consent:''})),401)
+  assert.equal(code(await paired(lookup,crm,partner.token)),'forbidden')
+  await roster('admin','admin')
+  assert.equal(code(await paired(link,args,partner.token)),'forbidden')
   assert.ok(metadata.scopes_supported.includes('rattan:company:claim.read_crm'))
   assert.ok(!metadata.scopes_supported.includes('rattan:company:programme.publish'))
 
@@ -354,7 +350,7 @@ test('Company review and approval, restriction, revocation and Stop apply to sig
   await roster('member')
   for(const action of [read,record])assert.equal(code(await action()),'forbidden')
   await roster()
-  await adopt(autonomousPolicy(),{revoked:{agents:[],consents:['consent']}})
+  await adopt(autonomousPolicy(),{revoked:{agents:[],consents:[ops.token.consent]}})
   for(const action of [read,record])assert.equal(code(await action()),401)
   await adopt(autonomousPolicy(),{revoked:{agents:[ops.token.act.sub],consents:[]}})
   assert.equal(code(await record()),401)

@@ -10,9 +10,10 @@ Keep provider accounts and identity documents outside Rattan. Use IDs instead of
 
 ### Company delegation
 
-Keep the signed client under the current sponsor’s authority. An owner’s existing
-scopes still work. For a delegated operation the sponsor must be an active Business
-admin on this installation’s roster, with the same verified address and no partner
+The issuer binds the computer and the person it acts for. Keep that sponsor.
+Owners and partners retain their existing rights with the primary scope.
+For a delegated operation the sponsor must be an active Business admin on
+this installation’s roster, with the same verified address and no partner
 contact role. Ordinary membership, an invitation or a caller-supplied role cannot
 establish company authority. Keep partner and company identities separate.
 
@@ -26,7 +27,7 @@ establish company authority. Keep partner and company identities separate.
    in `scopes_supported`. A missing entry means there is no advertised delegation.
    Never derive a grant from a name, parse prose or request the whole list.
 3. With an existing signed token, check `server/discover` and `tools/list`.
-   If a token is needed first, use the published pair for the authorised operation.
+   For delegated company access, use the published pair for the authorised operation.
    The first string must match
    the tool’s `_meta["com.runeditrun/scope"]`. Check its classes and input schema.
    Public metadata describes capabilities. The signed list can omit tools during
@@ -93,35 +94,59 @@ and only the partner’s own authorised contact can dispute its outcome.
 
 ### Synthetic integration handoff for SD and PR
 
-This is a seed contract tested with a disposable signer. Live issuer support
-and external CRM verification are unconfirmed. With the pinned frozen install,
-run `pnpm run build` followed by
-`RATTAN_BUILT_WORKER=1 node --test --test-concurrency=1 tests/delegation.test.mjs`.
-The [journey](../tests/delegation.test.mjs) uses the emitted Worker, local D1
-and denied outbound traffic. It starts with the public challenge and uses
-only discovered pairs for successful admin operations.
+The [computer journeys](../tests/computer.test.mjs) and [CRM journey](../tests/delegation.test.mjs)
+exercise the built Worker with a disposable signer, local D1, no mail provider
+and denied outbound traffic. After the pinned frozen install and `pnpm run build`,
+run the following from the checkout.
 
-- **SD** can reproduce the shared door behavior with the signed catalogue in
-  that journey. An empty-scope token permits discovery here. The shared
-  `tools/list` entry carries a single primary scope. Keep that field for owners
-  and partners. For shared support, expose the exact pair keyed by full tool
-  name as a conditional requirement for admins, preserve policy filtering and
-  recheck authority on approval and replay. The public
-  Rattan map supplies the pair today. Shared class captions such as “Moving
-  money” describe the policy category. Inspect the operation summary for the
-  actual ledger effect. A more specific shared caption must preserve the gate.
-- **PR** can reproduce issuance using [the signer](../tests/agent-signing.mjs)
-  and [installation fixture](../tests/installation.mjs). Bind the signed Business
-  roster and policy to one installation and business. Issue an ES256 `at+jwt`
-  with trusted `kid`, `iss`, `aud` equal to the resource URL, `business`, active
-  sponsor `sub` and lowercase verified `email`, `act.sub`, `act.name`,
-  `act.specialist` set to `partnerships`, `client_id`, `consent`, unique `jti`,
-  `iat`, `exp` (300 seconds in the fixture, at most 900) and the exact pair
-  in `scope`. Preserve both strings through consent and renewal. On withdrawal
-  propagate revocation of prior consent and stop issuing the withdrawn grant.
-  Check area-only and wrong-operation refusals, success with both, then
-  demotion, consent revocation and Stop against the same read and write key.
-  Rattan cannot mint this authority or establish a live issuer’s scope support.
+```sh
+RATTAN_BUILT_WORKER=1 node --test --test-concurrency=1 tests/computer.test.mjs tests/delegation.test.mjs
+```
+
+**SD** should preserve the single primary in `tools/list`. No tool requires a
+pair unconditionally. For company delegation use the operation’s exact pair
+from the public map. Check the signed catalogue under current policy too.
+Class captions describe the policy category. The summary describes the effect.
+
+| Signed sponsor and purpose | Required scopes | Native limit |
+| --- | --- | --- |
+| Installation owner | Primary | Existing company rights, including publication of agreed terms |
+| Named recipient or partner | Primary | Own offer or membership only. Sales can submit its own claims. Finance can inspect its own statements and reports |
+| Business admin acting for the company | Primary and exact additional scope | Active, matching, separate from partner contacts. No publication, assent or partner dispute |
+| Ordinary member, pending invite or missing binding | No pair confers company access | Resolve eligibility with the company. Never select an admin |
+
+**PR** should bind the approved computer in `act.sub` and `act.name`. The
+issuer supplies the sponsoring Business person in `sub` and their verified
+lowercase `email`. A caller cannot nominate an admin. In the [fixture](../tests/computer.mjs)
+the same signed pair is refused for an ordinary member, succeeds after a
+signed promotion and fails on replay after demotion. The computer ID, person
+ID and native operator ID are distinct. Approval evidence identifies both the
+computer and the native sponsor. The ledger records the sponsor’s address.
+
+- The [test issuer](../tests/agent-signing.mjs) signs an ES256 `at+jwt` with a
+  trusted `kid`, `iss`, resource URL `aud`, `business`, person and computer,
+  `client_id`, `consent`, unique `jti`, `iat`, `exp` and space-separated `scope`.
+  The usual lifetime here is 300 seconds, with a maximum of 900. Use
+  `act.specialist` of `partnerships` for specialist policy.
+- Settings and policy identify the same issuer, installation (`sub`) and
+  Business. Base maps the bearer’s person through `owner_id` or a durable
+  team ID and checks the active native operator and email. Both team roles
+  project to native `member`. For delegation Rattan also checks the current
+  Business admin mapping (`editor`), active roster row and address. After
+  native confirmation, refresh the signed roster and check for `active`.
+  A local role, an invitation or a computer ID alone is insufficient.
+- For eligible ordinary work request only the explicit pair needed by the
+  sponsor. Check [import scopes](#historical-inputs-and-shared-scopes) and any
+  required `/2` receiver qualification for the exact combined grant before
+  requesting management access. Keep the pair together on renewal. A new
+  token with fewer scopes or expiry of the old bearer leaves held work
+  outstanding. To withdraw authority, propagate the revoked consent or agent
+  in signed policy and cease issuance. Verify the pending decision and read
+  the records again. Removal, a tighter policy and Stop can prevent approval.
+- This checks receiver behavior only. Confirm how the issuer binds the actual
+  person, keeps roster IDs and activation current, qualifies a receiver and
+  propagates revocation. If the person cannot be mapped, leave delegation
+  unavailable. Live issuance and external CRM matching remain unverified.
 
 ## Draft the first terms
 
@@ -256,8 +281,15 @@ takes the latest numeric `revision` and a unique `idempotency_key` alongside
    withdraw the current reference with a new reason and repeat verification.
 
 **Rollback with the retained store.** Stop agent traffic and keep the latest
-database, including the policy and replay records. Build `201f38e` already
-understands delegated pairs but lacks the public mapping. Preserve previously
+database, including the policy and replay records. To return to `8d257ac`,
+confirm the roster and policy identify the same issuer and installation
+before resuming. That build checks only the Business ID when comparing them.
+Set `RATTAN_POLICY_INPUT` to its saved `dist/server` directory for the CRM
+journey. It checks the journal, replay, dispute and settlement on the same
+store in both directions.
+
+Build `201f38e` understands delegated pairs but lacks the public mapping.
+Preserve previously
 authorised pairs and suspend new delegated discovery on that build. Check the
 fresh CRM journal, original receipt and settlement as owner before resuming.
 Recheck pending approvals because a changed summary requires a fresh decision.

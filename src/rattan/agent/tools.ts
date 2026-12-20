@@ -96,9 +96,15 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         return {context,data,book,revision}
       } catch(error) {
         if(error instanceof ToolRefusal)throw error
+        let next='Check the required role in the operating guide.'
+        if(delegation&&person.role!=='owner'){
+          next=ctx.scopes.includes(delegation)
+            ?'Both scopes are present. Check that the signed sponsor is a current Business admin on this installation with the same address and no partner contact role. Do not request broader access or select another sponsor.'
+            :'For an eligible Business admin outside partner memberships, check '+primary+' and '+delegation+'. Request only the missing permission once.'
+        }
         throw new ToolRefusal('forbidden',`The sponsor’s role and current grants do not allow rattan.${name} on these records. Nothing ran.`,
           {...(delegation?{rattan_company_scopes:{['rattan.'+name]:[primary,delegation]}}:{}),
-            next:`${roleTools} Use only your own records. ${delegation?'Company delegation requires an active Business admin outside partner memberships and both '+primary+' and '+delegation+'. If both are present, check the roster and sponsor before retrying.':'Check the required role in the operating guide.'}`})
+            next:`${roleTools} Use only your own records. ${next}`})
       }
     }
     const title=name.replace(/[._]/g,' ')

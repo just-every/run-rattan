@@ -59,7 +59,8 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   const response=await createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
     people, tools, capabilities, prompts, answers,
-    instructions: 'Use existing authority under current policy. For an active Business admin outside partner memberships, look up the full tool name in rattan_company_scopes at /.well-known/oauth-protected-resource/mcp. Both scopes are required. Check the first against com.runeditrun/scope in tools/list. No entry means no company delegation. Never grant yourself access or approval. Respect Pause, Stop, consent and no-send choices. ' +
+    instructions: 'Use existing authority under current policy. The issuer binds the computer and its sponsor. Never select an admin. Owners and partners use the primary within their existing rights. ' +
+      'For an active Business admin outside partner memberships, look up the full tool name in rattan_company_scopes at /.well-known/oauth-protected-resource/mcp. Both scopes are required. Check the first against com.runeditrun/scope in tools/list. No entry means no company delegation. Never grant yourself access or approval. Respect Pause, Stop, consent and no-send choices. Bearer expiry alone leaves held work pending. ' +
       'Check rattan.claim.read_crm with data.claimId before delivery and after any write or lost acknowledgement. Replays are historical receipts. Require independent host verification of the CRM account and offering. ' +
       'For a new programme, cite an offering on the company’s own site and label assumptions. Leave unknown terms out. ' +
       'With company access, preview flat terms under data via rattan.programme.preview (read only). Use its revision to save a private rattan.draft.save with data {id, proposal, source?, assumptions?, terms?} and a unique idempotency_key. ' +
