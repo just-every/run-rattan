@@ -1,7 +1,7 @@
 {
-  "version": "0.1.16",
-  "previousVersion": "0.1.15",
-  "publicReleaseNotes": "Managers can count first paying customers across offerings, separate repeats from CRM wins and follow refunds beyond a referral period. After a USD 100 sale at 20% and a USD 25 refund, credit returned to the original agency now shows one sale, USD 75 basis and USD 15 commission. A full refund keeps the historical first buyer with zero basis and commission.",
+  "version": "0.1.17",
+  "previousVersion": "0.1.16",
+  "publicReleaseNotes": "Reading one saved private programme draft now uses one sensitive record, however many partners the programme has. With a one-record allowance, adding a second partner no longer blocks the manager’s lookup. Wider reads keep their own measurements.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -29,5 +29,5 @@
     "0030_business_retired.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "In Reports, set all three UTC dates. For rattan.report.run and rattan.report.export use rattan:report:read with mode, start, end and outcomesThrough. Check coverage and unresolved entries. Current decisions and late evidence can restate observed USD outcomes. Partner finance must supply its own partnerId and cannot see company firsts. Business signs for the owner today. Independent explanations require rattan:claim:read and rattan:commission:read respectively. No changes to authority, allocation, payouts or migrations. Before rollback, isolate traffic and enable Business Stop. Restore the complete v0.1.15 Worker with current keys and the latest stores. Preserve decisions, revocations, grants, usage, replay, audit, receipts and the full journal. Omit outcomesThrough. Quarantine returning credit from reporting and settlement because the prior build can show zero basis beside valid commission. Recheck original decisions and signed lines on the corrected build before reopening. Never repost or repeat a payment."
+  "agentUpdateInstructions": "Use rattan.draft.read with rattan:draft:read and only the saved ID in data.id. Extra data fields were already invalid and now fail before a policy decision. Remove count hints and partner filters. Per-call and cumulative limits still apply. Resume an approved call with the original arguments and request state. No change to grants, approval rules, payouts or migrations. To roll back, pause agent access and isolate traffic. Restore the complete v0.1.16 Worker with the current keys and latest store. Keep proposals, reviews, usage, policy, grants, revocations, approvals, replay, audit and the journal intact. Fresh reads again count the partner roster. Check pending decisions and limits before reopening. Do not widen allowances or reset counters."
 }

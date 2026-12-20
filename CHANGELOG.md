@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.17 · 2026-12-20
+
+Reading one saved private programme draft now uses one sensitive record, however many partners the programme has. With a one-record allowance, adding a second partner no longer blocks the manager’s lookup. Wider reads keep their own measurements.
+
+Use rattan.draft.read with rattan:draft:read and only the saved ID in data.id. Extra data fields were already invalid and now fail before a policy decision. Remove count hints and partner filters. Per-call and cumulative limits still apply. Resume an approved call with the original arguments and request state. No change to grants, approval rules, payouts or migrations.
+
+To roll back, pause agent access and isolate traffic. Restore the complete v0.1.16 Worker with the current keys and latest store. Keep proposals, reviews, usage, policy, grants, revocations, approvals, replay, audit and the journal intact. Fresh reads again count the partner roster. Check pending decisions and limits before reopening. Do not widen allowances or reset counters.
+
 ## 0.1.16 · 2026-12-20
 
 Managers can count first paying customers across offerings, separate repeats from CRM wins and follow refunds beyond a referral period. After a USD 100 sale at 20% and a USD 25 refund, credit returned to the original agency now shows one sale, USD 75 basis and USD 15 commission. A full refund keeps the historical first buyer with zero basis and commission.

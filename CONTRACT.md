@@ -47,7 +47,7 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 
 1. One programme offers a first-sale fixed bounty to affiliates and a time-limited recurring percentage to agency referrers, with terms before enrolment and a readable calculation example for each.
 2. A proposed rate change shows which recorded referrals and future sales it would affect before publication. A later term change leaves accrued entries and the prior terms accessible. Future accrual on an existing referral follows its assigned terms unless there is an evidenced amendment.
-3. With the Business owner as sponsor or, under a separate signed roster contract, explicit company delegation, the agent can save a private proposal before any term is known. The agent reads it by ID and the signed-in owner can reopen it after restart. Both see the proposed terms, assumptions and missing fields. Preview remains read-only. A draft cannot enrol a partner or create a payment obligation.
+3. With the Business owner as sponsor or, under a separate signed roster contract, explicit company delegation, the agent can save a private proposal before any term is known. A fresh read by ID counts one sensitive record regardless of partner count. An approved read can resume without a second charge, subject to current access and policy. The signed-in owner can reopen the proposal after restart. Both see the proposed terms, assumptions and missing fields. Preview remains read-only. A draft cannot enrol a partner or create a payment obligation.
 4. An unsupported incentive rule or missing eligibility term appears as an unresolved term. The system can preserve the historical record and cannot silently assign it a new rate.
 
 #### PARTNER-002 — Partner enrolment
@@ -209,7 +209,8 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 | MCP tool | Job | Core | Risk classes |
 | --- | --- | --- | --- |
 | `workspace.revision`, `workspace.read` | Check freshness or read workspace identifiers | PARTNER-011 | standard, sensitive |
-| `draft.save`, `draft.read` | Save a private proposal and retrieve its assumptions and unresolved terms by ID | PARTNER-001 | standard, sensitive |
+| `draft.save` | Save a private programme proposal for the owner. | PARTNER-001 | standard, sensitive |
+| `draft.read` | Retrieve one saved proposal, its assumptions and unresolved terms by ID. Each fresh read counts as one sensitive record regardless of the number of partners. | PARTNER-001 | sensitive |
 | `programme.read`, `programme.preview`, `programme.publish` | Read terms, preview cohorts and publish a dated programme revision | PARTNER-001 | sensitive, money, commitment, live |
 | `partner.read`, `partner.invite`, `partner.set_membership`, `partner.record_acceptance` | Inspect eligible partners, issue invitations and manage memberships or record evidenced consent | PARTNER-002, PARTNER-012 | standard, external, commitment, accounts, access, sensitive, destructive |
 | `portal.preview`, `portal.publish_material`, `portal.read_partner_view` | Prepare or update kit and assigned assets, inspect the view and statements that a named role can access | PARTNER-003, PARTNER-011 | standard, external, access, sensitive, live |
@@ -319,7 +320,7 @@ Judged from the code and tests at commit `788776c0987e907f3e5cf5aed70ab3564c3bca
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
 | `PARTNER-018` | Historical referral statement | published | done | `tests/open.mjs`, `tests/agent.test.mjs` | |
-| `PARTNER-001` | Programme terms | target | partial | `tests/programme.test.mjs` | Check amendments across a migrated cohort. |
+| `PARTNER-001` | Programme terms | target | partial | `tests/programme.test.mjs`, `tests/drafts.test.mjs`, `tests/draft-policy.test.mjs` | Check amendments across a migrated cohort. |
 | `PARTNER-002` | Partner enrolment | target | partial | `tests/membership.test.mjs`, `tests/recipient.test.mjs` | Validate an authorised delivery and read-back with a named partner. |
 | `PARTNER-003` | Partner portal and materials | target | partial | `tests/portal.test.mjs` | Check published materials and revocation across a connected agency. |
 | `PARTNER-004` | Affiliate link and code attribution | target | partial | `tests/tracking.test.mjs` | Verify an authorised checkout across the originating site and provider. |

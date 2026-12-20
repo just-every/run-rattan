@@ -1,3 +1,4 @@
+import { selectDraft } from '../programme/drafts.ts'
 import { exportEvidence } from '../payout/index.ts'
 import { exportStatement, receiptEvidence } from '../settlement.ts'
 import { exportRevision, membershipRevision, offerRevision, payoutRevision } from '../revision.ts'
@@ -63,7 +64,7 @@ const descriptions:Record<string,string>={
   'workspace.read':'List programme, partner, sale and batch IDs with the current company revision.',
   'workspace.revision':'Check whether the saved revision changed without reading partner records.',
   'draft.save':'Save a private company programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
-  'draft.read':'Read a private programme proposal by data.id, including assumptions and terms unresolved at save time.',
+  'draft.read':'Read one private programme proposal using only data.id, including assumptions and terms unresolved at save time. Each fresh read counts as one sensitive record.',
 }
 const listed=(names:Set<string>)=>[...names].map(name=>'rattan.'+name).join(', ')
 const roleTools=`Business currently signs only for the owner. With separate signed sponsors, a partner's agent can use ${listed(partnerTools)}. A sales contact's agent can use ${listed(salesIntake)}.`
@@ -155,6 +156,16 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           // The door validates admission against today's catalogue, then
           // evaluates the full original audit facts under current policy.
           return structuredClone(exporting?completed.filter(c=>c.class==='sensitive'):[...completed])
+        }
+        if(name==='draft.read'){
+          try {
+            const selected=selectDraft(book,data,context)
+            return [{class:'sensitive',facts:{measure:selected.length,kind:'programme draft'}}]
+          } catch {
+            if(ctx.approvers.length)throw new ToolRefusal('approval_evidence_changed','The saved draft is no longer available.')
+            throw new ToolRefusal('invalid_arguments','Supply an existing draft ID only.',
+              {next:'Use only the ID returned by rattan.draft.save in data.id.'})
+          }
         }
         if(!requiresPayoutEvidence)return facts(classes,data,book,context)
         try {
