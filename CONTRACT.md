@@ -324,7 +324,7 @@ Judged from the code and tests at commit `788776c0987e907f3e5cf5aed70ab3564c3bca
 | `PARTNER-007` | Paid revenue evidence | target | partial | `tests/billing.test.mjs` | Verify endpoint coverage with an authorised billing installation. |
 | `PARTNER-008` | Commission calculation | target | done | `tests/commission.test.mjs`, `tests/agent.test.mjs` |  |
 | `PARTNER-009` | Refunds, disputes and reversals | target | done | `tests/commission.test.mjs`, `tests/agent.test.mjs`, `tests/payout.test.mjs` |  |
-| `PARTNER-010` | Payout reconciliation | target | partial | `tests/payout.test.mjs`, `tests/settlement.test.mjs`, `tests/agent.test.mjs`, `tests/receipt-policy.test.mjs` | Verify a permitted external finance workflow and its item receipts. |
+| `PARTNER-010` | Payout reconciliation | target | partial | `tests/payout.test.mjs`, `tests/settlement.test.mjs`, `tests/agent.test.mjs`, `tests/receipt-policy.test.mjs`, `tests/export-policy.test.mjs` | Verify a permitted external finance workflow and its item receipts. |
 | `PARTNER-011` | Programme reporting | target | done | `tests/report.test.mjs` |  |
 | `PARTNER-012` | Move-in and continuity | target | partial | `tests/migration.test.mjs` | Compare a full incumbent export and verify routing at cutover. |
 | `PARTNER-013` | Complete and verify partner actions | target | partial | `tests/actions.test.mjs` | Verify a permitted delivery with an authorised company action source. |

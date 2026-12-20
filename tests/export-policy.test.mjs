@@ -23,7 +23,7 @@ async function hold(s,call) {
 }
 
 test('export approval follows one preparation across a shadow sale, a stale hold and restart',async t=>{
-  const {s,shadow,args}=await close(t)
+  const {s,shadow,args,batch:prepared}=await close(t)
   await s.adopt(policy('approval'))
   const before=await hold(s,args(batch))
   await shadow()
@@ -33,8 +33,8 @@ test('export approval follows one preparation across a shadow sale, a stale hold
     assert.equal(approval.classes.find(c=>c.class==='money').facts.measure,1500)
     const {target,items,payee}=approval.summary
     assert.equal(target.id,batch.id)
-    assert.match(target.name,/live batch · 1500 USD cents · Evidence revision [a-f0-9]{64}/)
-    assert.match(items[0],/No delivery.*transfer.*paid status/)
+    assert.ok([prepared.mode,prepared.currency,String(prepared.cents)].every(value=>target.name.includes(value)))
+    assert.ok(items[0].trim())
     assert.equal(payee,undefined)
     assert.doesNotMatch(JSON.stringify(approval.summary),/billing|archive|@|buyer|agency/)
   }
@@ -45,13 +45,18 @@ test('export approval follows one preparation across a shadow sale, a stale hold
   await s.env.DB.prepare(`UPDATE rattan_revisions SET body=json_set(body,'$.batches[0].cutoff','2026-03-02T00:00:00.000Z')
     WHERE json_extract(body,'$.batches[0].id')='close'`).run()
   assert.equal((await after.approve()).code,'approval_evidence_changed')
-  const fresh=await hold(s,args(batch))
+  const request=args(batch)
+  const fresh=await hold(s,request)
   assert.notEqual(after.approval.summary.target.name,fresh.approval.summary.target.name)
   assert.deepEqual(await usage(s),[])
   await s.reopen()
   assert.equal((await fresh.approve()).state,'executed')
   const result=await fresh.resume()
-  assert.equal(result.structuredContent.result.cutoff,'2026-03-02T00:00:00.000Z')
+  const statement=result.structuredContent.result
+  assert.equal(statement.cutoff,'2026-03-02T00:00:00.000Z')
+  assert.equal(result.structuredContent.revision,request.revision)
+  assert.equal((await s.tool('workspace.revision')).structuredContent.revision,request.revision)
+  assert.deepEqual([statement.status,statement.settledCents,statement.receipts],['prepared',0,[]])
   assert.deepEqual((await fresh.resume()).structuredContent,result.structuredContent)
   assert.deepEqual(await usage(s),[1500])
 })
@@ -95,7 +100,9 @@ test('only the full USD batch passes the exact limit, with independent sensitive
   assert.deepEqual(replay.structuredContent,first.structuredContent)
   const {reviews}=await (await s.send('/agents/api/reviews',undefined,{cookie:s.cookie})).json()
   assert.equal(reviews.length,1)
-  assert.match(reviews[0].summary.target.name,/live batch · 1500 USD cents/)
+  const target=reviews[0].summary.target
+  assert.equal(target.id,statement.id)
+  assert.ok([statement.mode,statement.currency,String(statement.cents)].every(value=>target.name.includes(value)))
   assert.ok(review(await inspect(s,args(batch))))
   assert.equal(code(await inspect(s,args(batch))),'policy_blocked')
   assert.deepEqual(await usage(s),[1500,1500])

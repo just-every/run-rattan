@@ -6,6 +6,10 @@ Rattan records finance evidence. It never holds or transfers money. **Outstandin
 
 For a different partner with $35.00 earned and $10.00 confirmed settled, $25.00 remains outstanding. If $20.00 is on hold, another $5.00 remains unconfirmed. Check pending attempts and the agreement minimum before assuming any amount can be submitted.
 
+## Check an export
+
+The owner’s agent can [export one prepared statement](programme.md#export-one-prepared-batch) for inspection. Check the batch ID, mode and USD cents against finance. A 1500-cent batch is USD 15.00 even if a shared policy caption displays “1,500 USD”. Export leaves the balance and payment status unchanged. If a failed attempt has a replacement, follow its reference and reconcile both statements before taking any action.
+
 ## Settlement states
 
 Open **Payouts**, choose the batch and compare its commission entries with finance receipts.

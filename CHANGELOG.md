@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.14 · 2026-12-20
+
+An authorised company agent can export instructions for one verified payout batch. A USD 15 batch counts as 1500 cents even after an unrelated USD 120 sale. Export sends nothing, moves no money and leaves paid status unchanged.
+
+Business signs for the owner today. Use the original batch ID, current revision and a fresh key. Check the mode, USD cents, evidence revision and prior attempts. Sensitive and external rules still apply. Each fresh export counts the full batch even after partial settlement. Replay a lost response with the same arguments and key. Recheck held decisions after upgrade. No new migration.
+
+Before returning to v0.1.13, enable Business Stop and isolate agent traffic. Keep exports paused on that version because unrelated sales affect its limits. Restore the complete previous Worker with the latest store and keys. Preserve revisions, receipts, decisions, grants, revocations, audit, replay and daily usage. Reconcile pending work before resuming on the corrected build. Never repeat a transfer.
+
 ## 0.1.13 · 2026-12-20
 
 When the owner’s agent records an external payout receipt, policy measures the full prepared batch. A USD 15 batch counts as USD 15 even after unrelated live, test or shadow sales. Recording evidence never authorises or initiates payment.

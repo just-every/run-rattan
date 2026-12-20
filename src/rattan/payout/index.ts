@@ -201,7 +201,7 @@ export function exportEvidence(book: Book, input: Data, ctx: Context,
                                posted: { book: Book; preparedBy: string; preparedAt: string }) {
   requireOperator(ctx)
   const id = exportId(input)
-  const { item } = selectHistory(book, findBatch(book, id))
+  const { item, earlier: prior } = selectHistory(book, findBatch(book, id))
   const { item: original, earlier } = selectHistory(posted.book, findBatch(posted.book, id))
   const now = utc(ctx.now, 'Context time')
   // Supersession is the only later change to the preparation itself.
@@ -213,6 +213,17 @@ export function exportEvidence(book: Book, input: Data, ctx: Context,
   }
   verifyBatch(book, item, earlier, posted.book)
   verifyReceipts(book, item, now)
+  // A positive preparation closes over the previous allocations. Only the
+  // next positive close in this scope can replace a failed remainder.
+  if (item.batch.cents > 0) {
+    if (JSON.stringify(prior) !== JSON.stringify(earlier)) throw Error('Prior payout history changed')
+    const state = progress(item)
+    const next = book.batches.slice(book.batches.indexOf(item.batch) + 1).find(batch =>
+      batch.mode === item.batch.mode && batch.partnerId === item.batch.partnerId && batch.cents > 0)
+    const replacement = state.outstandingCents > 0 ? next : undefined
+    if (replacement && state.last?.status !== 'failed' ||
+        item.snapshot.supersededBy !== (replacement?.id ?? null)) throw Error('Invalid payout replacement')
+  } else if (item.snapshot.supersededBy !== null) throw Error('Invalid payout replacement')
   return item
 }
 
