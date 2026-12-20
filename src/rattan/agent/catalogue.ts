@@ -17,7 +17,7 @@ const additional:Record<string,ClassId[]>={
   'claim.record':['live','commitment'], 'claim.link_crm':['external','live'], 'claim.resolve':['money','live'],
   'claim.record_dispute':['live'], 'source.configure':['security','live'],
   'source.reconcile':['money','live'], 'commission.reconcile':['money','live'], 'payout.prepare':['money'],
-  'payout.export':['sensitive','external','money'], 'payout.record_receipts':['money'],
+  'payout.record_receipts':['money'],
   'migration.apply':['money','access'], 'migration.activate':['live','money'],
   'migration.rollback':['live','destructive'], 'handoff.assign':['gated','external','commitment'], 'handoff.sync':['external'],
 }
@@ -26,7 +26,8 @@ export function describe(name:string) {
   const readOnly=read.has(name)
   if(name==='workspace.revision')return {area,readOnly,classes:['standard'] as ClassId[],clauses:['PARTNER-AGENT-001']}
   const classes:ClassId[]=[...new Set<ClassId>(['sensitive',...additional[name]??[]])]
-  if (!readOnly && classes.length===1) classes.push('standard')
+  // Inspection keeps a keyed decision and summary but changes no programme record.
+  if (!readOnly && name!=='payout.export' && classes.length===1) classes.push('standard')
   if(name==='claim.reconcile_shadow')return {area,readOnly,classes,clauses:['PARTNER-AGENT-001','PARTNER-005','PARTNER-006','PARTNER-008','PARTNER-009']}
   return {area,readOnly,classes,clauses:['PARTNER-AGENT-001',...groups[area].map(n=>'PARTNER-'+String(n).padStart(3,'0'))]}
 }
@@ -35,7 +36,7 @@ export function facts(classes:ClassId[],data:Data,book:Book,context:Context,payo
   // Decision metadata is returned even on held and refused calls. A partner's
   // read or referral cannot disclose company balances or the size of the roster.
   const company=isCompany(context)
-  // An export or receipt concerns the whole verified preparation, even
+  // A receipt concerns the whole verified preparation, even
   // when only part remains outstanding or nothing is available to submit.
   const measure=company?(payout?payout.batch.cents:companyExposure(data,book)):0
   const records=company?Math.max(1,book.partners.length):1

@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url)
 const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve('wrangler'))('miniflare')
 
 export async function workerStore(t, filename, bindings) {
+  let outboundRequests = 0
   function start(root = resolve('dist/server')) {
     const config = JSON.parse(readFileSync(resolve(root, 'wrangler.json'), 'utf8'))
     return new Miniflare(convertV4MiniflareOptions({
@@ -17,7 +18,10 @@ export async function workerStore(t, filename, bindings) {
         .map(path => ({ type: 'ESModule', path: resolve(root, path) })),
       compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags,
       bindings: { ...bindings, MAIL_PROVIDER: 'none' }, d1Databases: ['DB'],
-      outboundService: () => new Response(null, { status: 403 }),
+      outboundService: () => {
+        outboundRequests++
+        return new Response(null, { status: 403 })
+      },
     }))
   }
   let worker = start()
@@ -30,6 +34,7 @@ export async function workerStore(t, filename, bindings) {
   }
   return {
     get db() { return db },
+    get outboundRequests() { return outboundRequests },
     async reopen(root) {
       await worker.dispose()
       worker = start(root)

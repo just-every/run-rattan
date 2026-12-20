@@ -140,5 +140,6 @@ export async function installation(t, filename, createStore = database, rosterIn
     return payload.result ?? { status: response.status, error: payload.error }
   }
   const tool = (name, args = {}, overrides, _meta, requestState) => call('tools/call', { name: 'rattan.' + name, arguments: args, _meta, requestState }, overrides)
-  return { send, adopt, tool, call, authorize, cookie, get sql() { return store.sql }, reopen:store.reopen, env, request, roster, settingsRequest, account }
+  return { send, adopt, tool, call, authorize, cookie, get sql() { return store.sql }, reopen:store.reopen, env, request, roster, settingsRequest, account,
+    get outboundRequests() { return store.outboundRequests } }
 }

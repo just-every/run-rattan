@@ -81,6 +81,7 @@ keep only `_meta` in `params` and omit `Mcp-Name`.
 | Prepare, link, withdraw or correct | `rattan:claim:manage` | `rattan:company:claim.link_crm` |
 | Inspect disputes and competing evidence | `rattan:claim:read` | `rattan:company:claim.explain` |
 | Explain a commission | `rattan:commission:read` | `rattan:company:commission.explain` |
+| Privately inspect a prepared payout statement | `rattan:payout:inspect` | `rattan:company:payout.export` |
 
 A missing policy decision stops that kind of work. When the company elects
 review, the call runs and returns a result and `_meta["com.runeditrun/review"].id`.
@@ -95,7 +96,8 @@ Verify source identity and consent separately before acting.
 The company’s policy classes still guard sensitive operations. In particular,
 `commitment` covers importing prior membership and recording an evidenced claim.
 `money` covers resolving credit, reconciling collections and commissions, staging
-a batch, exporting its statement and recording external receipts.
+a batch and recording external receipts. Private inspection of one prepared
+statement uses only `sensitive` and a separate company grant.
 A recorded introduction preserves the original sales contact as `actor` and
 the recording sponsor as `recordedBy`. It enters no new agreement. A receipt
 changes the recorded balance and initiates no payment. Only an owner sponsor
@@ -346,32 +348,37 @@ A refused company call answers `invalid_arguments` with the command's own `reaso
 
 ### Export one prepared batch
 
-An export prepares payment instructions for inspection. It sends nothing,
-moves no money and leaves paid status unchanged. Delivery needs separate
-authority. Only the owner approves and initiates payment in finance.
+The company can allow private inspection while blocking sending and moving
+money. Decide who may inspect statements and grant `rattan:payout:inspect`
+explicitly on the signed MCP connection. An existing `rattan:payout:manage`
+grant cannot open statements through this tool. Leave inspection ungranted
+if the company wants to keep access closed. Inspection grants no authority
+to prepare, deliver, approve, pay or mark paid. Only the owner approves and
+initiates payment in finance.
 
-1. Check [company authority](#company-delegation), Pause and Stop. Use the
-   owner's primary `rattan:payout:manage` and the signed MCP door. After
-   reconciliation, call `rattan.payout.prepare` once with
-   `data: {id, partnerId, mode, cutoff}`, the current numeric `revision`
-   and a unique `idempotency_key`. For an existing preparation, get the
-   batch ID and revision from `rattan.workspace.read` under its own grant.
-2. Call `rattan.payout.export` with the returned revision and a fresh key.
-   Only the original batch ID goes in `data`. For example, a batch called
+1. Check [company authority](#company-delegation), Pause and Stop. Get the
+   prepared batch ID and current numeric revision from the company or
+   `rattan.workspace.read` under its own grant. If a new preparation is needed,
+   that separate job uses `rattan:payout:manage` and `rattan.payout.prepare`
+   once after reconciliation with `data: {id, partnerId, mode, cutoff}`,
+   the current `revision` and a unique `idempotency_key`.
+2. Call `rattan.payout.export` with the current revision and a fresh key.
+   The door records the decision and uses the key to recognise retries.
+   Inspection leaves the programme revision unchanged. Only the original
+   batch ID goes in `data`. For example, a batch called
    `march-close` prepared at revision 7 takes these arguments.
 
    ```json
    {"data":{"id":"march-close"},"revision":7,"idempotency_key":"inspect-march-1"}
    ```
 
-3. Sensitive and external rules still apply. Each fresh export measures the
-   full prepared USD cents, even after partial settlement. A USD 15 batch
-   measures 1500 with or without an unrelated USD 120 shadow sale. It fits
-   a maximum of 1500 and exceeds 1499. Preparation has its own policy check.
-   An export and a receipt under the same daily rule count 3000 together.
-   For review or approval, check the batch ID, mode, **USD cents** and
-   evidence revision in the summary. Shared money captions can show
-   `1,500 USD` for 1500 cents. Approval covers only this export.
+3. Each fresh inspection counts as one sensitive record. Three inspections
+   of a USD 15 batch use three sensitive records, zero recipients and zero
+   money allowance. In `/agents`, check the batch ID, mode, full prepared
+   amount (1500 USD cents and $15.00) and evidence revision. A partial
+   settlement changes the evidence while the prepared amount stays the same.
+   Review follows inspection. Approval holds the statement until the chosen
+   person agrees to this inspection alone.
 4. Match `result` to the intended partner, mode, cutoff, lines and receipts.
    Check `stale`, `changes`, `withheld`, `pendingTransfer`, `supersededBy` and
    `availableToSubmitCents`. Test and shadow statements offer zero. Stop on
@@ -384,18 +391,27 @@ authority. Only the owner approves and initiates payment in finance.
    and a new key. [Record only verified finance outcomes](#record-an-external-payout-receipt)
    and export again to reconcile the balance.
 
-For an offline upgrade and rollback check, save v0.1.13's built `dist/server`
+**Earlier decisions.** Old exports retain their original rules, reviews and
+usage, including any daily money and recipient counts. Replaying one requires
+the current inspection grant and checks current policy against the original
+facts. Do not reuse a pending approval as new permission. Check the old request
+in `/agents`, decline obsolete work and request a fresh inspection if authorised.
+In historical money captions, `1,500 USD` can mean 1500 cents. Check the
+explicit USD cents and the statement before acting.
+
+For an offline upgrade and rollback check, save v0.1.14's built `dist/server`
 outside the checkout. After rebuilding, run
 `RATTAN_BUILT_WORKER=1 RATTAN_BASE_WORKER=/absolute/path/to/saved/server node --test tests/export-policy.test.mjs`.
 The [signed export journeys](../tests/export-policy.test.mjs) use disposable
 local stores. Decisions and daily usage recorded before the update keep their
-original measures. Recheck pending approvals against the current evidence.
+original measures. The tests also check blocked grants and pending approvals.
 
 To undo this change, enable Business Stop and isolate agent traffic. Restore
-the complete v0.1.13 Worker with the latest store and existing keys. Retain
+the complete v0.1.14 Worker with the latest store and existing keys. Retain
 all revisions, receipts, grants, revocations, decisions, audit, replay and
-daily usage records. Keep exports paused on that build because unrelated
-sales affect its limits. Verify statements and outstanding attempts against
+daily usage records. Keep exports paused on that build because management
+grants again cover export and each fresh call counts as sending and moving
+money. Verify statements and outstanding attempts against
 finance. Restore the corrected build and recheck policy, access and pending
 work before lifting Stop. Never repeat a transfer as part of rollback.
 
@@ -407,10 +423,11 @@ treat a file, draft or request as payment. When a provider reserves a step for
 someone else, give that person the exact permitted step and reason, then
 independently verify the result before continuing.
 
-1. Use [company authority](#company-delegation) and the signed MCP door. The
-   owner's primary scope is `rattan:payout:manage`. Prepare the eligible balance
-   once with `rattan.payout.prepare`. For an existing batch, inspect
-   `rattan.payout.export` with `data: {id}`. Both calls require the current
+1. Use [company authority](#company-delegation) and the signed MCP door.
+   Preparation and receipt recording use `rattan:payout:manage`. Prepare the
+   eligible balance once with `rattan.payout.prepare`. For an existing batch,
+   [inspect privately](#export-one-prepared-batch) under `rattan:payout:inspect`
+   using `rattan.payout.export` with `data: {id}`. Both calls require the current
    numeric workspace revision and an idempotency key. Match the original ID,
    partner, mode, cutoff, USD cents, prior receipts and pending transfer to
    finance. Shadow and test batches offer zero for submission.

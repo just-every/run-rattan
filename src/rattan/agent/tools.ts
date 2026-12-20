@@ -33,7 +33,7 @@ const descriptions:Record<string,string>={
   'commission.preview':'Preview entries and issues for data.saleId or omit it for the whole programme.',
   'commission.reconcile':'Post commission entries under existing terms with empty data. Check issues and read back the resulting balances. This makes no payment.',
   'payout.prepare':'Stage a statement with data.id, partnerId, mode and cutoff (UTC). No transfer is made or authorised.',
-  'payout.export':'Export one prepared statement with only data.id. Policy measures the full batch in USD cents. Check mode, holds and prior receipts. This sends nothing, moves no funds and leaves paid status unchanged.',
+  'payout.export':'Privately inspect one sensitive payout statement with only data.id, the current revision and a fresh idempotency_key. Requires separate company permission to inspect. Check mode, holds and prior receipts. No delivery, payment approval, transfer or change to paid status.',
   'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment.',
   'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Finance must include its own partnerId. Follow sales[].saleId to claim.explain for credit and source.',
   'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope.',
@@ -57,13 +57,14 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
   }
   // The door passes the same arguments from classification through execution.
   // Keep concurrent calls separate, even when they share a batch or retry key.
-  const payoutBooks=new WeakMap<Data,{body:string;label:string;preparation?:Admission}>()
+  const payoutBooks=new WeakMap<Data,{body:string;summary:PayoutSummary;preparation?:Admission}>()
   return Object.keys(commands).sort().map((name):ToolDefinition=>{
     const {readOnly,area,classes,clauses}=describe(name)
     const delegation=companyScope(name)
     const exporting=name==='payout.export'
     const requiresPayoutEvidence=exporting||name==='payout.record_receipts'
-    const primary='rattan:'+area+':'+(readOnly?'read':'manage')
+    // A prior manage grant may have relied on a sending or money veto.
+    const primary=exporting?'rattan:payout:inspect':'rattan:'+area+':'+(readOnly?'read':'manage')
     const readsOffer=name==='partner.read'||name==='partner.record_acceptance'
     function offerInput(data:Data){
       return readsOffer&&(data.inviteId!==undefined||data.applicationId!==undefined)
@@ -112,7 +113,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             next:`${roleTools} Use only your own records. ${next}`})
       }
     }
-    const title=name.replace(/[._]/g,' ')
+    const title=exporting?'Inspect a prepared payout statement':name.replace(/[._]/g,' ')
     return {
       name:'rattan.'+name,title,
       description:(descriptions[name]??title+'. Supply the operation fields in data. See the operating guide for the record format.')+
@@ -127,7 +128,11 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         if(completed&&name==='claim.link_crm'&&Object.keys(data).length===1&&args.revision!==revision){
           throw stale(revision)
         }
-        if(completed&&isCompany(context))return structuredClone([...completed])
+        if(completed&&isCompany(context)){
+          // The door validates admission against today's catalogue, then
+          // evaluates the full original audit facts under current policy.
+          return structuredClone(exporting?completed.filter(c=>c.class==='sensitive'):[...completed])
+        }
         if(!requiresPayoutEvidence)return facts(classes,data,book,context)
         try {
           if(args.revision!==revision)throw stale(revision)
@@ -140,14 +145,19 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             :await payoutRevision(item)
           const {mode,cents}=item.batch
           const label=`${mode} batch · ${cents} USD cents · Evidence revision ${evidence}`
-          payoutBooks.set(args,{body:JSON.stringify(book),label,preparation:posted?.guard})
+          payoutBooks.set(args,{body:JSON.stringify(book),summary:{id:item.batch.id,label,cents},preparation:posted?.guard})
+          // One verified statement, independent of the size of the partner roster.
+          if(exporting)return [{class:'sensitive',facts:{measure:1,kind:'payout statement'}}]
           return facts(classes,data,book,context,item)
         } catch(error) {
           if(ctx.approvers.length)throw new ToolRefusal('approval_evidence_changed','The payout evidence changed before approval.')
           if(error instanceof ToolRefusal)throw error
-          const reason=error instanceof Error&&error.constructor===Error?error.message:'Check the payout records.'
+          // Verification runs before sensitive policy. A ledger error can
+          // identify a different batch or commission in the same history.
           if(exporting)throw new ToolRefusal('invalid_arguments','The prepared batch could not be verified.',
-            {reason,next:'Supply only the original batch id. Reconcile its preparation and receipt history before exporting.'})
+            {reason:'Expected one batch ID with consistent preparation and receipt history.',
+              next:'Supply only the original batch ID. Reconcile the payout records before inspecting again.'})
+          const reason=error instanceof Error&&error.constructor===Error?error.message:'Check the payout records.'
           throw new ToolRefusal('invalid_arguments',`The receipt could not be verified. ${reason}`,
             {reason,next:'Export the original batch and reconcile the event, amount and external reference before recording it.'})
         }
@@ -160,7 +170,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           throw new ToolRefusal('self_escalation',`rattan.${name} would widen the access of the person this agent acts for, or of this agent. Nothing ran.`)
         return {subject:String(data.id??data.partnerId??'partner'),widens:true}
       },
-      summary:args=>operationSummary(name,title,(args.data??{}) as Data,payoutBooks.get(args)?.label),
+      summary:args=>operationSummary(name,title,(args.data??{}) as Data,payoutBooks.get(args)?.summary),
       async run(args,ctx){
         const {context,data,book,revision,delegate}=await guard(args,ctx)
         const source=offerInput(data)
@@ -184,7 +194,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           }
         }
         try {
-          const outcome=await execute(ctx.db,commands,name,data,context,!readOnly,revision,scoped,admission)
+          const outcome=await execute(ctx.db,commands,name,data,context,!readOnly&&!exporting,revision,scoped,admission)
           return {result:JSON.parse(JSON.stringify(outcome))}
         } catch (e) {
           if(e instanceof AuthorityChanged&&exporting)throw new ToolRefusal('forbidden',
@@ -210,8 +220,9 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
 }
 
 
-// Payout labels come from the validated batch. Other fields describe the submitted arguments.
-function operationSummary(name:string,title:string,data:Data,payoutLabel?:string){
+// Payout amounts come from the validated batch. Other fields describe the submitted arguments.
+type PayoutSummary={id:string;label:string;cents:number}
+function operationSummary(name:string,title:string,data:Data,payout?:PayoutSummary){
   // Distinguish the effect from the policy classes. Omit contact and evidence fields.
   const target={id:String(data.id??'programme')}
   if(name==='partner.invite')return {target,items:[data.deliveryStatus===undefined
@@ -227,10 +238,13 @@ function operationSummary(name:string,title:string,data:Data,payoutLabel?:string
     'Resolve referral credit under existing terms.',data.claimId===null?'Withhold credit':String(data.claimId??'Apply the programme rule')]}
   if(name==='commission.reconcile')return {target,items:['Post earned commissions and adjustments. No funds move.']}
   if(name==='payout.prepare')return {target,items:['Stage a batch without submitting a payment.',String(data.partnerId)]}
-  if(name==='payout.record_receipts')return {target:{id:String(data.batchId),name:payoutLabel},items:[
+  if(name==='payout.record_receipts')return {target:{id:String(data.batchId),name:payout?.label},items:[
     'Record external payment evidence. No funds move.',String(data.id),String(data.status),String(data.cents)+' USD cents']}
-  if(name==='payout.export')return {target:{...target,name:payoutLabel},items:[
-    'Export the prepared statement only. No delivery, payment approval, transfer or change to paid status.']}
+  if(name==='payout.export'){
+    if(!payout)throw Error('Missing verified payout statement')
+    return {target:{id:payout.id,name:payout.label},amount:{value:payout.cents/100,currency:'USD'},items:[
+      'Private inspection only. No delivery, payment approval, transfer or change to paid status.']}
+  }
   if(name!=='claim.link_crm')return {items:[title],target}
   const action=data.action??(data.externalRef?'link':'prepare')
   const items=[title,action,data.expectedRef,data.externalRef].filter(Boolean).map(String)

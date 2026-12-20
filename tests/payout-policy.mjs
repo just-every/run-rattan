@@ -59,9 +59,13 @@ async function close(t) {
   return {s,write,args,record,shadow,batch}
 }
 
-async function usage(s) {
+export async function reservations(s) {
   const {results}=await s.env.DB.prepare("SELECT classes FROM agent_door_usage WHERE agent='recorder' ORDER BY rowid").all()
-  return results.map(row=>JSON.parse(row.classes).find(c=>c.class==='money').facts.measure)
+  return results.map(row=>JSON.parse(row.classes))
+}
+
+async function usage(s) {
+  return (await reservations(s)).map(classes=>classes.find(c=>c.class==='money').facts.measure)
 }
 
 export {operation,recorder,code,decision,money,usd,event,policy,close,usage}

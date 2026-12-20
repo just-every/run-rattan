@@ -12,7 +12,7 @@ const jobs:Record<string,string>={
   claim:'Compare the introduction, attribution window and competing claim. Keep disputed evidence.',
   source:'Reconcile collections and adjustments from authorised sources.',
   commission:'Explain earnings, rounding, maturity and corrections.',
-  payout:'Prepare a batch and reconcile observed outcomes. No tool transfers money.',
+  payout:'The company can grant private inspection separately from preparing a batch or recording receipts. No tool transfers money.',
   report:'Check period totals and export supporting references.',
   migration:'Compare an incumbent close before changing routing.',
   handoff:'Check authority, prepare the permitted action and verify its outcome.',
@@ -25,7 +25,7 @@ export function guide(brand:string){
     const entries=members.map(tool=>`<section class="panel"><h3>${esc(tool.name)}</h3>
       <p>${esc(tool.description)}</p>${row('Primary scope',tool.scope)}
       ${row('Conditional admin scope',companyScope(tool.name.slice('rattan.'.length))??'No company delegation')}
-      ${row('Access',tool.readOnly?'Read':'Write')}
+      ${row('Access',tool.name==='rattan.payout.export'?'Private inspection with a recorded decision':tool.readOnly?'Read':'Write')}
       ${row('Policy classes',tool.classes.join(', '))}${row('Contract',tool.clauses.join(', '))}</section>`).join('')
     return `<details id="${area}"><summary>${esc(area)} · ${members.length}</summary><div class="detail"><p>${esc(job)}</p>${entries}</div></details>`
   }).join('')
