@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {operation,recorder,code,decision,money,usd,event,policy,close,usage} from './payout-policy.mjs'
+import {operation,recorder,code,decision,money,usd,event,policy,close,usage,ownerPage,queueRow,approvalViews} from './payout-policy.mjs'
 
 test('USD 50 policy sees the same USD 15 close before and after a USD 120 shadow sale',async t=>{
   const {s,shadow,args,record,write}=await close(t)
@@ -209,4 +209,66 @@ test('replacing a batch at the same revision after policy admission cannot commi
   assert.equal(JSON.parse(row.body).batches[0].cutoff,'2026-03-02T00:00:00.000Z')
   assert.deepEqual(JSON.parse(row.body).receipts,[])
   assert.deepEqual(await usage(s),[])
+})
+
+async function evidence(s) {
+  const tables=['agent_door_approvals','agent_door_reviews','agent_door_usage','agent_door_audit',
+    'agent_door_calls','agent_door_events','rattan_revisions']
+  const db=s.env.DB
+  const rows=await db.batch(tables.map(table=>db.prepare('SELECT * FROM '+table+' ORDER BY rowid')))
+  return JSON.stringify(rows.map(r=>r.results))
+}
+
+test('receipt review and pending approval show the batch separately from each event across a display rollback',async t=>{
+  const {s,args,record}=await close(t)
+  const previous=process.env.RATTAN_BUILT_WORKER==='1'&&process.env.RATTAN_DISPLAY_BASE_WORKER
+  if(previous)await s.reopen(previous)
+  await s.adopt(policy('review'))
+  const first=await record(args(event('partial',400)))
+  const review=first._meta['com.runeditrun/review'].id
+  await s.adopt(policy('approval'))
+  const call=args(event('rest',1100))
+  const held=await record(call)
+  const id=held._meta['com.runeditrun/approval'].id
+  const path='/agents/api/approvals/'+id
+  const owner={cookie:s.cookie}
+  const read=async()=> (await (await s.send(path,undefined,owner)).json()).approval
+  const approval=await read()
+  assert.equal(approval.state,'pending')
+  assert.equal(approval.classes.find(c=>c.class==='money').facts.measure,1500)
+  assert.equal(approval.summary.amount,undefined)
+  const saved=await evidence(s)
+  const oldPages=async()=>{
+    assert.match(queueRow(await ownerPage(s),'review',review),/Moving money: 1,500 USD/)
+    assert.match(await ownerPage(s,'/agents/approvals/'+id),/1,500 USD/)
+    assert.ok(await evidence(s)===saved)
+  }
+  if(previous)await oldPages()
+  for(const build of previous?[undefined,previous,undefined]:[undefined]){
+    await s.reopen(build)
+    if(build){
+      await oldPages()
+      continue
+    }
+    const row=queueRow(await ownerPage(s),'review',review)
+    assert.match(row,/400 USD cents/)
+    const views=await approvalViews(s,approval)
+    for(const html of views)assert.match(html,/1100 USD cents/)
+    for(const html of [row,...views]){
+      assert.match(html.split('<button')[0],/Financial actions: USD 15\.00, a known counterparty/)
+      assert.match(html,/1500 USD cents.*Record external payment evidence\. No funds move\./)
+      assert.doesNotMatch(html,/1,500 USD|Amount:|Payee:|finance\/|unit unknown/)
+    }
+    assert.deepEqual(await read(),approval)
+    assert.deepEqual(await usage(s),[1500])
+    assert.ok(await evidence(s)===saved)
+  }
+  const {revision,summary_sha256}=approval
+  const approved=await s.send(path+'/approve',{revision,summary_sha256},owner)
+  assert.equal((await approved.json()).approval.state,'executed')
+  const result=await record(call,held.requestState)
+  assert.equal(result.structuredContent.result.settledCents,1500)
+  assert.deepEqual((await record(call,held.requestState)).structuredContent,result.structuredContent)
+  assert.deepEqual(await usage(s),[1500,1500])
+  if(process.env.RATTAN_BUILT_WORKER==='1')assert.equal(s.outboundRequests,0)
 })

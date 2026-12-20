@@ -8,7 +8,7 @@ For a different partner with $35.00 earned and $10.00 confirmed settled, $25.00 
 
 ## Check an export
 
-Grant `rattan:payout:inspect` separately for the owner’s agent to [inspect one prepared statement](programme.md#export-one-prepared-batch). The sensitive information rule governs each inspection, even with sending and money movement blocked. Check the batch ID, mode, amount and evidence revision in **Agents**. A 1500-cent batch is USD 15.00 even if an older money caption displays “1,500 USD”.
+Grant `rattan:payout:inspect` separately for the owner’s agent to [inspect one prepared statement](programme.md#export-one-prepared-batch). The sensitive information rule governs each inspection, even with sending and money movement blocked. Check the batch ID, mode, amount and evidence revision in **Agents**. A 1500-cent batch shows **USD 15.00**. On older exports, **Financial actions** can show programme-wide exposure. Use the prepared statement to verify the batch total.
 
 Inspection sends nothing and leaves the balance and payment status unchanged. If a failed attempt has a replacement, follow its reference and reconcile both statements before taking any action.
 

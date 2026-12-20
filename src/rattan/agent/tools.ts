@@ -5,6 +5,7 @@ import { stale } from './answers.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
 import { feed } from '../actions/feed.ts'
 import { ToolRefusal, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
+import { withMoneyDisplay, type MoneyDisplay } from '../../modules/agent-door/page-words.ts'
 import { commands as product } from '../commands.ts'
 import { eligibleAdmin, partnerTools, salesIntake } from './discovery.ts'
 import { companyScope, writeAuthority } from './authority.ts'
@@ -12,6 +13,28 @@ import { type Admission, AuthorityChanged, Conflict, current, execute, payoutPre
 import { isCompany, scope } from '../access.ts'
 import type { Data, Commands } from '../model.ts'
 import { describe, facts } from './catalogue.ts'
+
+// Saved USD policy facts use cents, whether they measure exposure, a verified
+// batch or a privacy zero. Keep this list independent of today's classes.
+// Earlier acceptances carried commitment and earlier exports carried money.
+// Only the inspection summary stores a separate amount, already in dollars.
+const cents={USD:'minor'} as const
+const displayUnits:Record<string,MoneyDisplay|undefined>={
+  'programme.publish':{money:cents,commitment:cents},
+  'partner.set_membership':{commitment:cents},
+  'partner.record_acceptance':{commitment:cents},
+  'tracking.inspect':{money:cents},
+  'claim.record':{commitment:cents},
+  'claim.resolve':{money:cents},
+  'source.reconcile':{money:cents},
+  'commission.reconcile':{money:cents},
+  'payout.prepare':{money:cents},
+  'payout.export':{money:cents,summary:{USD:'major'}},
+  'payout.record_receipts':{money:cents},
+  'migration.apply':{money:cents},
+  'migration.activate':{money:cents},
+  'handoff.assign':{commitment:cents},
+}
 
 const descriptions:Record<string,string>={
   'tracking.observe':'Record verified destination, code, click or checkout evidence in data. For a consented click use kind "click", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind "checkout", id, saleId, linkId, linkSource "click", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect.',
@@ -114,7 +137,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       }
     }
     const title=exporting?'Inspect a prepared payout statement':name.replace(/[._]/g,' ')
-    return {
+    const tool:ToolDefinition={
       name:'rattan.'+name,title,
       description:(descriptions[name]??title+'. Supply the operation fields in data. See the operating guide for the record format.')+
         (delegation?' Only a separately signed, eligible roster admin needs both '+primary+' and '+delegation+' on one bearer. The extra alone fails.':''),
@@ -216,9 +239,10 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         }
       }
     }
+    const units=displayUnits[name]
+    return units?withMoneyDisplay(tool,units):tool
   })
 }
-
 
 // Payout amounts come from the validated batch. Other fields describe the submitted arguments.
 type PayoutSummary={id:string;label:string;cents:number}

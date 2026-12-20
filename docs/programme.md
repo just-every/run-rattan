@@ -375,7 +375,7 @@ initiates payment in finance.
 3. Each fresh inspection counts as one sensitive record. Three inspections
    of a USD 15 batch use three sensitive records, zero recipients and zero
    money allowance. In `/agents`, check the batch ID, mode, full prepared
-   amount (1500 USD cents and $15.00) and evidence revision. A partial
+   amount (1500 USD cents and USD 15.00) and evidence revision. A partial
    settlement changes the evidence while the prepared amount stays the same.
    Review follows inspection. Approval holds the statement until the chosen
    person agrees to this inspection alone.
@@ -396,17 +396,31 @@ usage, including any daily money and recipient counts. Replaying one requires
 the current inspection grant and checks current policy against the original
 facts. Do not reuse a pending approval as new permission. Check the old request
 in `/agents`, decline obsolete work and request a fresh inspection if authorised.
-In historical money captions, `1,500 USD` can mean 1500 cents. Check the
-explicit USD cents and the statement before acting.
 
-For an offline upgrade and rollback check, save v0.1.14's built `dist/server`
-outside the checkout. After rebuilding, run
-`RATTAN_BUILT_WORKER=1 RATTAN_BASE_WORKER=/absolute/path/to/saved/server node --test tests/export-policy.test.mjs`.
-The [signed export journeys](../tests/export-policy.test.mjs) use disposable
-local stores. Decisions and daily usage recorded before the update keep their
-original measures. The tests also check blocked grants and pending approvals.
+**Read the evidence.** On approvals and reviews, **Financial actions** and
+**Commitments** show the saved policy measure. A measure of 1500 USD cents
+reads as USD 15.00. Earlier exports can measure the whole programme’s exposure
+or one verified batch. A partner’s zero can protect private balances. None of
+these figures proves what was paid. Check the statement and finance receipts.
+If the page says **unit unknown**, verify the original record before deciding.
 
-To undo this change, enable Business Stop and isolate agent traffic. Restore
+For an offline upgrade check, keep separate copies of the built `dist/server`
+from v0.1.14 and from the private inspection build before the display fix.
+After rebuilding, exercise the [export](../tests/export-policy.test.mjs)
+and [receipt](../tests/receipt-policy.test.mjs) journeys on disposable stores.
+
+```sh
+RATTAN_BUILT_WORKER=1 RATTAN_BASE_WORKER=/path/to/v0.1.14/server \
+  RATTAN_DISPLAY_BASE_WORKER=/path/to/inspection/server \
+  node --test tests/export-policy.test.mjs tests/receipt-policy.test.mjs tests/owner-evidence.test.mjs
+```
+
+To undo only the display fix, restore the preceding private inspection Worker
+with the same store. The separate inspection grant still applies. Its old
+captions can show `1,500 USD` for 1500 cents. Check the original statement
+before acting. No data conversion or decision reversal is needed.
+
+To undo private inspection itself, enable Business Stop and isolate agent traffic. Restore
 the complete v0.1.14 Worker with the latest store and existing keys. Retain
 all revisions, receipts, grants, revocations, decisions, audit, replay and
 daily usage records. Keep exports paused on that build because management
@@ -451,11 +465,9 @@ independently verify the result before continuing.
    add nothing to this measure. Two admitted updates on that batch count 3000
    towards a matching daily limit, even if only 400 cents settled. Other
    operations under that rule also count. Respect review and approval.
-   Compare the batch amount and event amount separately. In the shared review
-   and approval details, the money class can display `1,500 USD` for a measure
-   of 1500 cents. Use the batch summary in USD cents and the original statement
-   to verify the USD 15 amount. An approval covers only this recording against
-   the evidence reviewed.
+   In approvals and reviews, compare **Financial actions** (USD 15.00 for
+   the full batch) with the event (400 USD cents for this partial receipt).
+   An approval covers only this recording against the evidence reviewed.
 5. After a lost reply, repeat identical arguments and key. Current policy and
    access still apply. A completed replay is historical and reserves no new
    usage. A new key starts a fresh policy decision. After a conflict or

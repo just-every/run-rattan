@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {computers} from './computer.mjs'
 import {autonomousPolicy} from './agent-signing.mjs'
-import {recorder,code,decision,money,usd,event,policy,close,reservations} from './payout-policy.mjs'
+import {recorder,code,decision,money,usd,event,policy,close,reservations,ownerPage,queueRow,approvalViews} from './payout-policy.mjs'
 
 const operation='payout.export'
 const review=r=>r._meta?.['com.runeditrun/review']?.id
@@ -54,18 +54,27 @@ async function hold(s,call,who=inspector) {
 
 test('export approval follows one preparation across a shadow sale, a stale hold and restart',async t=>{
   const {s,shadow,args,batch:prepared}=await close(t)
+  const previous=process.env.RATTAN_BUILT_WORKER==='1'&&process.env.RATTAN_DISPLAY_BASE_WORKER
+  if(previous)await s.reopen(previous)
   await s.adopt(inspectionPolicy('approval'))
   const before=await hold(s,args(batch))
   await shadow()
   const after=await hold(s,args(batch))
+  if(previous){
+    for(const html of await approvalViews(s,after.approval))assert.match(html,/Amount \$15\.00/)
+    await s.reopen()
+    assert.deepEqual(await after.read(),after.approval)
+  }
   for(const {approval} of [before,after]){
     assert.equal(approval.tool,'rattan.payout.export')
     assert.deepEqual(approval.classes,sensitive)
     checkSummary(approval.summary,prepared)
-    const html=await (await s.send('/agents/approvals/'+approval.id,undefined,owner(s))).text()
-    assert.match(html,/Amount \$15\.00/)
-    assert.match(html,/1500 USD cents/)
-    assert.doesNotMatch(html,/1,500 USD|Moving money|Sending outside|billing\/sale|agency/i)
+    for(const html of await approvalViews(s,approval)){
+      assert.match(html.split('<button')[0],/Amount: USD 15\.00<\/p>/)
+      assert.match(html,/1500 USD cents/)
+      assert.match(html,/Private inspection only/)
+      assert.doesNotMatch(html,/1,500 USD|Moving money|Financial actions|Sending outside|billing\/sale|agency|unit unknown/i)
+    }
   }
   assert.deepEqual(before.approval.summary,after.approval.summary)
   assert.equal((await before.approve()).code,'approval_evidence_changed')
@@ -188,11 +197,10 @@ test('sensitive policy controls one statement even with other partners and money
   assert.equal(entry.id,review(first))
   assert.deepEqual(entry.classes,sensitive)
   checkSummary(entry.summary,statement)
-  const html=await (await s.send('/agents',undefined,owner(s))).text()
-  const row=html.match(/<li data-review-id="[^"]+"[\s\S]*?<\/form><\/div><\/li>/)?.[0]
-  assert.match(row,/Amount \$15\.00/)
+  const row=queueRow(await ownerPage(s),'review',entry.id)
+  assert.match(row,/Amount: USD 15\.00<\/p>/)
   assert.match(row,/1500 USD cents/)
-  assert.doesNotMatch(row,/Moving money|Sending outside|1,500 USD|billing|@|agency/)
+  assert.doesNotMatch(row,/Moving money|Financial actions|Sending outside|1,500 USD|billing|@|agency|unit unknown/)
   const marked=await s.send('/agents/api/reviews/'+entry.id+'/reviewed',{},owner(s))
   assert.equal((await marked.json()).review.state,'reviewed')
   const ids=new Set([entry.id])
@@ -295,6 +303,9 @@ test('mode and holds stay on their own statement even when nothing can be submit
     const result=await inspect(s,args({id}))
     assert.deepEqual(classes(result),sensitive)
     checkSummary((await reviews(s)).find(r=>r.id===review(result)).summary,{id,mode,cents})
+    const row=queueRow(await ownerPage(s),'review',review(result))
+    assert.ok(row.includes('Amount: USD '+(cents/100).toFixed(2)+'</p>'))
+    assert.doesNotMatch(row,/Financial actions|Sending outside|unit unknown/)
     const statement=result.structuredContent.result
     assert.deepEqual([statement.id,statement.mode,statement.cents,statement.availableToSubmitCents],
       [id,mode,cents,0])
@@ -441,7 +452,13 @@ test('pending evidence stays with the original decision and an owner refusal sur
     // Even if the issuer supplied both scopes during a rollback, the old
     // approval covered different classes and a different display summary.
     const both=await hold(s,args(batch),{...recorder,scope:recorder.scope+' '+inspector.scope})
+    assert.match(await ownerPage(s,'/agents/approvals/'+legacy.approval.id),/1,500 USD/)
     await s.reopen()
+    for(const html of await approvalViews(s,legacy.approval)){
+      assert.match(html.split('<button')[0],/Financial actions: USD 15\.00/)
+      assert.match(html,/1500 USD cents.*Export the prepared statement only/)
+      assert.doesNotMatch(html,/1,500 USD|Amount:|unit unknown/)
+    }
     assert.deepEqual(await legacy.read(),legacy.approval)
     assert.deepEqual(await both.read(),both.approval)
     assert.equal((await legacy.approve()).code,'insufficient_scope')
@@ -482,9 +499,15 @@ test('retained reviews and daily usage survive upgrade, rollback and new inspect
     assert.equal(code(await s.tool(operation,args(batch),recorder)),'policy_blocked')
     priorReviews=await reviews(s)
     assert.equal(priorReviews.length,2)
+    const before=queueRow(await ownerPage(s),'review',review(first))
+    assert.match(before,/Moving money: 1,500 USD/)
     await shadow()
     await s.reopen()
     assert.deepEqual(await reviews(s),priorReviews)
+    const after=queueRow(await ownerPage(s),'review',review(first))
+    assert.match(after,/Financial actions: USD 15\.00/)
+    assert.match(after,/Sending outside the company: 1 recipient/)
+    assert.doesNotMatch(after,/1,500 USD|Amount:|unit unknown/)
     assert.equal(code(await s.tool(operation,original,recorder)),403)
     // A new grant cannot bypass the old decision's money limit on replay.
     assert.equal(code(await inspect(s,original)),'policy_blocked')
