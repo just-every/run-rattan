@@ -140,7 +140,7 @@ function explain(book: Book, input: Data, ctx: Context) {
       sale, firstSale, current: book.decisions.find(row => row.saleId === saleId) ?? null,
       evaluated: decision, flags, correction: correction ?? null,
       candidates: candidates.map(candidate => {
-        const { outcome, reason } = candidateOutcome(candidate, decision, candidates)
+        const { outcome, reason } = candidateOutcome(candidate, decision, candidates, !!correction)
         return { ...candidate, outcome, reason }
       }),
       history: (book.extra.decision ?? []).filter(row => row.saleId === saleId),
@@ -150,24 +150,22 @@ function explain(book: Book, input: Data, ctx: Context) {
 
   const { sale, current, claims } = partnerOutcome(book, saleId, ctx)
   const evaluation = evaluate(book, sale)
-  const ranked = (claimId: string) => {
-    const candidate = evaluation.candidates.find(row => row.claim.id === claimId)
-    return sameDecision(current, evaluation.decision) && candidate
-      ? candidateOutcome(candidate, evaluation.decision, evaluation.candidates).ranking : null
-  }
+  const matches = sameDecision(current, evaluation.decision)
   return {
     saleId,
     claims: claims.map(claim => {
-      const check = sameDecision(current, evaluation.decision)
-        ? evaluation.candidates.find(row => row.claim.id === claim.id)?.check
+      const candidate = matches
+        ? evaluation.candidates.find(row => row.claim.id === claim.id)
         : undefined
       const outcome = current.claimId === claim.id ? 'credited' : 'not_credited'
+      const reason = candidate
+        ? candidateOutcome(candidate, evaluation.decision, evaluation.candidates, !!evaluation.correction).partnerReason
+        : null
       return {
         claimId: claim.id,
         outcome,
-        reason: outcome === 'credited' ? 'The recorded decision credited this claim.'
-          : check && check.status !== 'eligible' ? check.reason
-          : ranked(claim.id) ?? 'The recorded attribution policy did not award credit to this claim.',
+        reason: reason ?? (outcome === 'credited' ? 'The recorded decision credited this claim.'
+          : 'The recorded attribution policy did not award credit to this claim.'),
       }
     }),
     disputes: disputes.filter(row => row.partnerId === ctx.partnerId && row.actor === ctx.actor

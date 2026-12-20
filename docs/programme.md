@@ -138,6 +138,44 @@ A refused owner call answers `invalid_arguments` with the command's own `reason`
 
 Prepare a batch from eligible unpaid entries. The finance system owns disbursement. Deliver only within the current role; a call outside it is refused with `forbidden`. Read actual item outcomes from the provider and use `payout.record_receipts` to record them. Preserve the external ID on retries. A positive batch reserves the amount from preparation because it may already have been sent to finance. A late adjustment removes the amount available to submit while keeping the original reservation. Even after a refund, record the verified settlement against the original batch. Use the same evidence reference for updates to one unresolved attempt. Reconcile that attempt in finance before offering another batch. Record a verified failure with zero cents to close an unpaid remainder after finance establishes it will not settle. Partial receipts stay credited and the next batch applies the refund against what was actually settled. Never treat a file, draft or request as payment. When a provider requires someone else to act, give that person the exact permitted step and reason, then independently read back the result and resume.
 
+### Dispute a lost referral after settlement
+
+Use signed MCP `tools/call` with the `rattan.` prefix. The arguments below show
+`data`. For each write add the caller's latest `revision` and a fresh
+`idempotency_key` alongside `data`. Retry an uncertain call with the same
+arguments and key. Respect Pause, approvals and the current contact role.
+
+1. **Partner finance** calls `portal.read_partner_view({partnerId})`. With detail
+   sharing, each own claim lists the live decisions' `saleIds`, including losses.
+   Summary and sales views omit these references. If a reference is missing,
+   ask the programme contact for the permitted reference. Never guess IDs.
+2. Call `claim.explain({partnerId, saleId})` for the relevant sale. Check the
+   outcome for your claim and use this read's opaque revision for
+   `claim.record_dispute({partnerId, saleId, claimId, evidence})`. Supply a
+   nonblank evidence reference. Read back your submission in `disputes`.
+   These steps use `rattan:portal:read`, `rattan:claim:read` and
+   `rattan:claim:manage`. The last scope is shared. A partner cannot adjudicate.
+3. **Owner** reads `claim.explain({saleId})` for both candidates, the dispute
+   and history. Verify the evidence independently. To credit an eligible claim
+   using its recorded evidence on the first collection, call
+   `claim.resolve({saleId, claimId, evidenceId: claimId})` with the owner's
+   numeric revision. A submission alone grants no credit. Check
+   `commission.preview({saleId})`, then `commission.preview({})` before
+   `commission.reconcile({})`, which posts all pending differences.
+4. **Each finance contact** repeats the first two reads and calls
+   `commission.explain({partnerId, lineId})` with `rattan:commission:read`
+   for each own `finance.items[].id`. Check the rule, basis and signed cents.
+   Subtract settled receipts from the sum of items. Include unstated entries
+   once. Use `portal.read_partner_view({partnerId, statementId})` for an
+   existing batch. The original receipt stays on that statement. A reversal
+   links to the original item through `adjusts`.
+5. **Owner** checks `payout.prepare({id, partnerId, mode: "live", cutoff})`
+   only when authorised to prepare a batch. A collection already settled to
+   another partner is withheld as `collection-reserved`. In this case the new
+   credit is outstanding and unstated. The partner can verify the amount in
+   `finance.items` but cannot inspect the other settlement or release the hold.
+   A matured commission alone does not authorise another payment.
+
 ## Move an existing programme
 
 `/app/import` compares one historical sale. For an incumbent programme, use

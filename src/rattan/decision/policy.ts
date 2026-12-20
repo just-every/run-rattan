@@ -174,21 +174,25 @@ export function evaluatePolicy(book: Book, sale: Fact) {
 
 // Why one considered claim did or did not earn the entitlement. Partner-facing
 // wording names only the kind of claim that ranked ahead, never its record.
-export function candidateOutcome(candidate: Candidate, decision: Decision, candidates: Candidate[]) {
+export function candidateOutcome(candidate: Candidate, decision: Decision, candidates: Candidate[], corrected: boolean) {
   const { claim, check } = candidate
-  if (decision.claimId === claim.id) return { outcome: 'credited' as const, reason: decision.reason, ranking: null }
-  if (check.status !== 'eligible') return { outcome: 'not_credited' as const, reason: check.reason, ranking: null }
+  if (decision.claimId === claim.id) return {
+    outcome: 'credited' as const, reason: decision.reason,
+    partnerReason: corrected ? 'An evidenced correction credited this claim.' : 'The recorded decision credited this claim.',
+  }
+  if (check.status !== 'eligible') return { outcome: 'not_credited' as const, reason: check.reason, partnerReason: check.reason }
   const winner = candidates.find(row => row.claim.id === decision.claimId)
-  if (!winner) return { outcome: 'unresolved' as const, reason: decision.reason, ranking: null }
+  if (!winner) return { outcome: 'unresolved' as const, reason: decision.reason, partnerReason: null }
   const precedence = check.terms.precedence
-  const ranking = precedence === 'introduction' && isNamed(winner.claim) && !isNamed(claim)
-    ? 'A named introduction ranks ahead of link and code claims under these terms.'
-    : precedence === 'code' && !isNamed(winner.claim) && isNamed(claim)
-      ? 'A link or code claim ranks ahead of a named introduction under these terms.'
-      : 'An earlier eligible claim ranks ahead under these terms.'
+  const partnerReason = corrected ? 'An evidenced correction awarded credit to another eligible claim.'
+    : precedence === 'introduction' && isNamed(winner.claim) && !isNamed(claim)
+      ? 'A named introduction ranks ahead of link and code claims under these terms.'
+      : precedence === 'code' && !isNamed(winner.claim) && isNamed(claim)
+        ? 'A link or code claim ranks ahead of a named introduction under these terms.'
+        : 'An earlier eligible claim ranks ahead under these terms.'
   return {
     outcome: 'not_credited' as const,
-    reason: `${ranking} Credited claim ${winner.claim.id} (${winner.claim.kind}, ${winner.claim.occurredAt}, terms ${winner.claim.termsId}).`,
-    ranking,
+    reason: `${partnerReason} Credited claim ${winner.claim.id} (${winner.claim.kind}, ${winner.claim.occurredAt}, terms ${winner.claim.termsId}).`,
+    partnerReason,
   }
 }

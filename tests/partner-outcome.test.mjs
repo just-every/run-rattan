@@ -8,8 +8,7 @@ import {autonomousPolicy} from './agent-signing.mjs'
 // introduction and an overlapping affiliate code, one $100 sale at 20%, a $25 refund,
 // one batch and the partner's own statement. No payment leaves Rattan.
 const error=result=>result._meta?.['com.runeditrun/error']
-function agent(tool){
-  let revision=0
+function agent(tool,revision=0){
   const call=async(name,data)=>{
     const response=await tool(name,{data,revision,idempotency_key:crypto.randomUUID()})
     if(!error(response))revision=response.structuredContent.revision
@@ -174,4 +173,67 @@ test('A consented click and a qualified introduction reach only their own financ
     assert.doesNotMatch(JSON.stringify(report),hidden)
     assert.doesNotMatch(JSON.stringify(report),/private-event|site\/visit|crm\/qualification|cs_408|account-841/)
   }
+})
+
+test('Finance disputes a lost claim and verifies a correction after settlement',async t=>{
+  const {step,state,write,read}=await programme(t)
+  await step.intro();await step.sale();await step.code();await step.resolve();await step.commission()
+  await step.prepare('close-1')
+  await write('payout.record_receipts',{id:'journal-1',batchId:'close-1',status:'settled',cents:2000,
+    evidence:'finance/journal-1',occurredAt:iso(Date.now())})
+
+  async function finance(partnerId){
+    const {token}=await member(state,partnerId)
+    return (name,data={},args={})=>state.tool(name,{data:{partnerId,...data},...args},token)
+  }
+  const affiliate=await finance('stella'),agency=await finance('sage')
+  const portal='portal.read_partner_view'
+  const [claim]=(await affiliate(portal)).structuredContent.result.claims
+  assert.equal(claim.status,'not_credited')
+  assert.deepEqual(claim.saleIds,['payment-408'])
+  const sale={saleId:claim.saleIds[0]}
+  const {revision,result}=(await affiliate('claim.explain',sale)).structuredContent
+  assert.match(result.claims[0].reason,/named introduction ranks ahead/)
+  assert.doesNotMatch(JSON.stringify(result),/sage|CRM-672|intro-672/)
+  const args={revision,idempotency_key:'dispute'}
+  const evidence={...sale,claimId:claim.id,evidence:'checkout/review-42'}
+  const dispute=()=>affiliate('claim.record_dispute',evidence,args)
+  const saved=(await dispute()).structuredContent
+  assert.equal(saved.result.actor,'stella@example.test')
+  assert.deepEqual((await dispute()).structuredContent,saved)
+  const correction={...sale,claimId:claim.id,evidenceId:claim.id}
+  assert.equal(error(await affiliate('claim.resolve',correction,{revision:saved.revision,idempotency_key:'rule'})).code,'forbidden')
+
+  const review=await state.tool('claim.explain',{data:sale})
+  assert.deepEqual(review.structuredContent.result.disputes,[saved.result])
+  const owner=agent(state.tool,review.structuredContent.revision)
+  await owner.write('claim.resolve',correction)
+  await owner.write('commission.reconcile',{})
+  await owner.write('claim.resolve',correction)
+  assert.deepEqual((await owner.write('commission.reconcile',{})).lines,[])
+  const {history,candidates}=await read('claim.explain',sale)
+  assert.equal(history.length,2)
+  assert.deepEqual(history[0],review.structuredContent.result.history[0])
+  assert.equal(history[1].actor,'owner@example.test')
+  assert.match(candidates[0].reason,/correction/)
+  const batch=await owner.write('payout.prepare',{id:'corrected',partnerId:'stella',mode:'live',cutoff:iso(Date.now())})
+  assert.equal(batch.availableToSubmitCents,0)
+  assert.deepEqual(batch.withheld.map(row=>row.hold),['collection-reserved'])
+  const credited=(await affiliate('claim.explain',sale)).structuredContent.result
+  assert.match(credited.claims[0].reason,/correction credited this claim/)
+  assert.deepEqual(credited.disputes,[saved.result])
+  const revised=(await affiliate(portal)).structuredContent.result.finance
+  assert.equal(revised.balance.outstandingCents,2000)
+  assert.deepEqual(revised.balance.unstatedItemIds,[revised.items[0].id])
+  assert.deepEqual(revised.statements,[])
+  const line=(await affiliate('commission.explain',{lineId:revised.items[0].id})).structuredContent.result
+  assert.deepEqual([line.line.basis,line.rule.rateBps,line.line.cents],[10000,2000,2000])
+  assert.doesNotMatch(JSON.stringify([credited,revised,line]),/sage|CRM-672|journal-1|close-1/)
+  const prior=(await agency(portal)).structuredContent.result.finance
+  assert.deepEqual(prior.items.map(i=>[i.cents,i.adjusts]),[[2000,null],[-2000,prior.items[0].id]])
+  assert.equal(prior.balance.outstandingCents,-2000)
+  assert.equal(prior.statements[0].receipts[0].id,'journal-1')
+  const lost=(await agency('claim.explain',sale)).structuredContent.result
+  assert.match(lost.claims[0].reason,/correction/)
+  assert.doesNotMatch(JSON.stringify([prior,lost]),/stella|cs_408|review-42/)
 })

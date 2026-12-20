@@ -176,6 +176,7 @@ test('scopes statements, reports sourced adjustments and excludes finance fields
   })
 
   const summary = read(book, { statementId }, finance)
+  assert.equal('saleIds' in read(book, {}, finance).claims[0], false)
   assert.equal(summary.items[0].cents, 2_000)
   for (const field of ['saleId', 'basis', 'reason']) assert.equal(field in summary.items[0], false)
 
@@ -197,6 +198,7 @@ test('scopes statements, reports sourced adjustments and excludes finance fields
   const salesView = read(book, {}, sales)
   assert.equal('finance' in salesView, false)
   assert.equal('rateBps' in salesView.terms, false)
+  assert.equal('saleIds' in salesView.claims[0], false)
   assert.equal(salesView.claims[0].status, 'credited')
   assert.throws(() => read(book, { statementId }, sales), /Partner view unavailable/)
   for (const inaccessible of ['statement-b', 'mixed', 'future-statement', 'missing']) {

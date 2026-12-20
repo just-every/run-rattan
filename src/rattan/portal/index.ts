@@ -66,13 +66,15 @@ function trackingLinks(book: Book, partnerId: string, now: number) {
   return links
 }
 
-function visibleClaims(book: Book, partnerId: string, now: number) {
+function visibleClaims(book: Book, partnerId: string, now: number, shareSales: boolean) {
   const ownClaims = book.claims.filter(claim =>
     claim.partnerId === partnerId && millis(claim.occurredAt) <= now)
-  const status = new Map<string, ClaimStatus>(ownClaims.map(claim => [claim.id, 'recorded']))
-  const liveSales = new Set(book.facts.filter(fact =>
+  const outcomes = new Map(ownClaims.map(claim => [claim.id, {
+    claim, status: 'recorded' as ClaimStatus, saleIds: [] as string[],
+  }]))
+  const liveSales = new Map(book.facts.filter(fact =>
     fact.kind === 'sale' && fact.mode === 'live' && fact.id === fact.saleId &&
-    millis(fact.occurredAt) <= now).map(fact => fact.id))
+    millis(fact.occurredAt) <= now).map(fact => [fact.id, fact]))
 
   const decisions = new Map<string, { claimId: string | null; considered: Set<string> }>()
   for (const { saleId, claimId, considered } of book.decisions) {
@@ -85,19 +87,26 @@ function visibleClaims(book: Book, partnerId: string, now: number) {
     decisions.set(saleId, review)
   }
 
-  for (const { claimId, considered } of decisions.values()) {
+  for (const [saleId, { claimId, considered }] of decisions) {
+    const sale = liveSales.get(saleId)!
     for (const id of considered) {
-      const previous = status.get(id)
-      if (previous === undefined || previous === 'credited') continue
-      if (id === claimId) status.set(id, 'credited')
-      else if (claimId === null) status.set(id, 'unresolved')
-      else if (previous === 'recorded') status.set(id, 'not_credited')
+      const own = outcomes.get(id)
+      if (!own) continue
+      // Match claim.explain's scope even when this claim earned no commission.
+      if (shareSales && own.claim.customer === sale.customer && own.claim.offering === sale.offering) {
+        own.saleIds.push(saleId)
+      }
+      if (own.status === 'credited') continue
+      if (id === claimId) own.status = 'credited'
+      else if (claimId === null) own.status = 'unresolved'
+      else if (own.status === 'recorded') own.status = 'not_credited'
     }
   }
 
-  return ownClaims.map(({ id, kind, offering, occurredAt, termsId }) => ({
-    id, kind, offering, occurredAt, termsId, status: status.get(id)!,
-  }))
+  return ownClaims.map(({ id, kind, offering, occurredAt, termsId }) => {
+    const { status, saleIds } = outcomes.get(id)!
+    return { id, kind, offering, occurredAt, termsId, status, ...(shareSales ? { saleIds } : {}) }
+  })
 }
 
 function buildView(book: Book, partner: Partner, role: Role, now: number) {
@@ -114,7 +123,7 @@ function buildView(book: Book, partner: Partner, role: Role, now: number) {
     dispute,
     materials,
     links: active ? trackingLinks(book, partner.id, now) : [],
-    claims: visibleClaims(book, partner.id, now),
+    claims: visibleClaims(book, partner.id, now, role === 'finance' && statementSharing === 'detail'),
     ...(role === 'finance' ? { finance: financeView(book, partner.id, statementSharing, now) } : {}),
   }
 }
