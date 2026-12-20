@@ -23,6 +23,7 @@
  * The host reconciles source lines and verifies external receipt identities and
  * status before calling these commands.
  */
+import { isCompany } from '../access.ts'
 import type { Batch, Book, Commands, Context, Data, Receipt } from '../model.ts'
 import type { History, Row, Scope, Snapshot } from './ledger.ts'
 import { allocations, cents, changes, hasPayableChanges, plan, progress, snapshotsKey, sum, utc } from './ledger.ts'
@@ -47,8 +48,8 @@ function textField(input: Data, key: string): string {
   return value
 }
 
-function owner(ctx: Context) {
-  if (ctx.role !== 'owner') throw new Error('Payout requires the owner role')
+function requireOperator(ctx: Context) {
+  if (!isCompany(ctx)) throw new Error('Payout evidence requires owner or delegated company access')
 }
 
 function historyFor(book: Book, scope: Pick<Scope, 'partnerId' | 'mode'>): History[] {
@@ -87,14 +88,14 @@ function partnerRow(row: Row) {
 }
 
 function statement(
-  book: Book, item: History, earlier: History[], now: string, isOwner: boolean,
+  book: Book, item: History, earlier: History[], now: string, companyView: boolean,
   newRecord?: ReceiptRecord,
 ) {
   const { batch, snapshot } = item
   const state = progress(item)
   const { status, last, settledCents, outstandingCents, pending } = state
   const differences = changes(snapshot.rows, plan(book, batch, earlier))
-  const exposeRow = isOwner ? (row: Row) => ({ ...row }) : partnerRow
+  const exposeRow = companyView ? (row: Row) => ({ ...row }) : partnerRow
   const selected = allocations(snapshot.rows, settledCents)
   const records = new Map((book.extra[RECEIPTS] as ReceiptRecord[] | undefined ?? [])
     .map(record => [record.receiptId, record]))
@@ -105,19 +106,19 @@ function statement(
     const netCents = receipt.status === 'settled' && feeCents !== null ? receipt.cents - feeCents : null
     return {
       ...receipt, feeCents, netCents,
-      ...(isOwner && record ? { recordedAt: record.recordedAt, recordedBy: record.recordedBy } : {}),
+      ...(companyView && record ? { recordedAt: record.recordedAt, recordedBy: record.recordedBy } : {}),
     }
   })
   const settled = receipts.filter(receipt => receipt.status === 'settled')
   const feesUnknown = settled.some(receipt => receipt.feeCents === null)
   const stale = hasPayableChanges(differences)
-  const availableToSubmitCents = isOwner && !stale && !snapshot.supersededBy &&
+  const availableToSubmitCents = companyView && !stale && !snapshot.supersededBy &&
     !pending && last?.status !== 'failed' ? outstandingCents : 0
 
   return {
     ...batch, lineIds: [...batch.lineIds], currency: 'USD',
     statementAt: now, preparedAt: snapshot.preparedAt,
-    ...(isOwner ? { preparedBy: snapshot.preparedBy } : {}),
+    ...(companyView ? { preparedBy: snapshot.preparedBy } : {}),
     status, stale, supersededBy: snapshot.supersededBy,
     pendingTransfer: pending && last ? {
       evidence: last.evidence,
@@ -141,7 +142,7 @@ function statement(
 const statuses: ReadonlySet<unknown> = new Set(['submitted', 'settled', 'failed', 'unknown'])
 
 function prepare(book: Book, input: Data, ctx: Context) {
-  owner(ctx)
+  requireOperator(ctx)
   inputKeys(input, ['id', 'partnerId', 'mode', 'cutoff'])
   const id = textField(input, 'id')
   const partnerId = textField(input, 'partnerId')
@@ -189,23 +190,23 @@ function prepare(book: Book, input: Data, ctx: Context) {
 }
 
 function exportStatement(book: Book, input: Data, ctx: Context) {
-  const isOwner = ctx.role === 'owner'
-  if (!isOwner && (ctx.role !== 'finance' || !ctx.partnerId)) throw new Error('Payout statement access denied')
+  const companyView = isCompany(ctx)
+  if (!companyView && (ctx.role !== 'finance' || !ctx.partnerId)) throw new Error('Payout statement access denied')
   inputKeys(input, ['id'])
   const id = textField(input, 'id')
   const batch = book.batches.find(batch => batch.id === id)
-  if (!batch && isOwner) throw new Error('Unknown payout batch')
-  if (!batch || (!isOwner && (batch.partnerId !== ctx.partnerId || !book.partners
+  if (!batch && companyView) throw new Error('Unknown payout batch')
+  if (!batch || (!companyView && (batch.partnerId !== ctx.partnerId || !book.partners
     .find(partner => partner.id === ctx.partnerId)?.contacts
     .some(contact => contact.email === ctx.actor && contact.role === 'finance')))) {
     throw new Error('Payout statement access denied')
   }
   const { item, earlier } = selectHistory(book, batch)
-  return statement(book, item, earlier, utc(ctx.now, 'Context time'), isOwner)
+  return statement(book, item, earlier, utc(ctx.now, 'Context time'), companyView)
 }
 
 function recordReceipt(book: Book, input: Data, ctx: Context) {
-  owner(ctx)
+  requireOperator(ctx)
   inputKeys(input, ['id', 'batchId', 'status', 'cents', 'evidence', 'occurredAt', 'feeCents'])
   const id = textField(input, 'id')
   const batchId = textField(input, 'batchId')

@@ -35,6 +35,11 @@ and the [migration tools](docs/programme.md#move-an-existing-programme) for an i
 
 ## Work on Rattan
 
+Check [company delegation](docs/programme.md#company-delegation) before using
+the signed door. Reuse current authority. Respect no-send decisions and keep
+partner identities separate. Use `rattan.claim.read_crm` for fresh status.
+Replayed writes are historical. The host independently verifies CRM identity.
+
 For a new programme, [draft terms for the owner](docs/programme.md#draft-the-first-terms)
 from the company’s own site. Save privately with `rattan.draft.save`, read back
 with `rattan.draft.read` and leave missing terms open. See `README.md` for other work.

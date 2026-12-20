@@ -1,5 +1,5 @@
 /**
- * Owner-only programme commands. Preview and publish take the same flat terms.
+ * Company reads and previews. Publication requires owner authority. Preview and publish take the same flat terms.
  * For example, publish these fields.
  * {
  *   id: 'affiliate-v1', programme: 'referrals', track: 'affiliate', offering: 'pro',
@@ -29,6 +29,7 @@
  * Read lists and preview's recorded referrals accept offset (default 0) and
  * limit (default 50, max 100). Dates without a time start at midnight UTC.
  */
+import { requireCompany } from '../access.ts'
 import type { Book, Commands, Context, Data, Terms } from '../model.ts'
 import {
   examples, field, nonnegative, opaqueId, termFields, text, track, unknownFields, utc, validateTerms,
@@ -38,8 +39,8 @@ import type { Issue, ProgrammeTerms } from './terms.ts'
 const storedFields = [...termFields, 'publishedAt', 'publishedBy']
 const previewFields = [...termFields, 'cohort', 'partnerIds', 'offset', 'limit']
 
-function owner(input: Data, ctx: Context) {
-  if (ctx.role !== 'owner' || ctx.partnerId !== undefined) throw new Error('Owner access required.')
+function companyInput(input: Data, ctx: Context) {
+  requireCompany(ctx)
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected a flat input object.')
 }
 
@@ -85,7 +86,7 @@ function optionalFilter<T>(input: Data, name: string, parse: (value: unknown) =>
 }
 
 function read(book: Book, input: Data, ctx: Context) {
-  owner(input, ctx)
+  companyInput(input, ctx)
   if (Object.hasOwn(input, 'id')) {
     const id = opaqueId(input.id)
     if (!id || Object.keys(input).length !== 1) throw new Error('Read by id accepts only a non-empty id.')
@@ -208,7 +209,7 @@ function referralImpact(
 }
 
 function preview(book: Book, input: Data, ctx: Context) {
-  owner(input, ctx)
+  companyInput(input, ctx)
   const { terms, timeline, issues } = proposal(book, input, previewFields)
   if (!terms || !timeline || issues.length) return { status: 'unresolved', unresolved: issues, examples: [] }
 
@@ -241,7 +242,8 @@ function preview(book: Book, input: Data, ctx: Context) {
 }
 
 function publish(book: Book, input: Data, ctx: Context) {
-  owner(input, ctx)
+  if (ctx.role !== 'owner') throw new Error('Owner access required for publication.')
+  companyInput(input, ctx)
   const { terms, existing, issues } = proposal(book, input, termFields)
   if (!terms || issues.length) {
     const detail = issues.map(issue => issue.field + ' — ' + issue.reason).join(' ')

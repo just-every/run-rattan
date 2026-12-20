@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {setTimeout as delay} from 'node:timers/promises'
+import {autonomousPolicy,seconds} from './agent-signing.mjs'
+import {companyStore,computers} from './computer.mjs'
+import {origin} from './close.mjs'
+
+const code=r=>r._meta?.['com.runeditrun/error']?.code??r.status
+const draft=id=>({data:{id,proposal:'Check referral terms'},revision:0,idempotency_key:crypto.randomUUID()})
+
+async function setup(t,rosterInstallation){
+  const s=await companyStore(t,rosterInstallation)
+  const {rattan_company_scopes:pairs}=await (await s.send('/.well-known/oauth-protected-resource/mcp')).json()
+  const computer=await computers(s,pairs)
+  await computer.roster()
+  return {...s,...computer,pairs,stop:()=>s.roster([],true)}
+}
+
+test('The same signed pair follows the computer sponsor’s live roster while the owner still needs only the primary',async t=>{
+  const s=await companyStore(t)
+  const {rattan_company_scopes:pairs}=await (await s.send('/.well-known/oauth-protected-resource/mcp')).json()
+  const {ops,roster,authorize}=await computers(s,pairs)
+  const policy=autonomousPolicy()
+  policy.rules.push({id:'inspect',class:'standard',do:'review'})
+  policy.reviewers=['role:owner']
+  await s.adopt(policy)
+  const args=draft('private')
+  const save=await authorize('draft.save')
+  assert.equal(code(await save(args)),'forbidden')
+  const scope=pairs['rattan.draft.save'].join(' ')
+  assert.equal(code(await s.tool('draft.save',args,{...ops.token,scope,sub:ops.operator.id})),401)
+  assert.equal(code(await s.tool('draft.save',args,{...ops.token,scope,email:'different@example.test'})),401)
+  await roster()
+  const saved=await save(args)
+  assert.equal(saved.structuredContent.revision,1)
+  const id=saved._meta['com.runeditrun/review'].id
+  const {reviews}=await (await s.send('/agents/api/reviews',undefined,{cookie:s.cookie})).json()
+  assert.deepEqual(reviews.find(r=>r.id===id).prepared_by,{agent:ops.token.act.name,for:ops.operator.displayName})
+  await roster('member')
+  assert.equal(code(await save(args)),'forbidden')
+
+  // With no sponsor override the signer binds the installation owner.
+  const owner={act:{sub:'computer-51',name:'Owner computer'}}
+  const read={data:{id:args.data.id}}
+  const [primary,extra]=pairs['rattan.draft.read']
+  const first=await s.tool('draft.read',read,{...owner,scope:primary})
+  assert.equal(first.structuredContent.result.savedBy,ops.operator.email)
+  const both=await s.tool('draft.read',read,{...owner,scope:[primary,extra].join(' ')})
+  assert.deepEqual(both.structuredContent,first.structuredContent)
+})
+
+test('Delegation requires the roster and policy to identify the same installation',async t=>{
+  const {adopt,call}=await setup(t,'another-installation')
+  await adopt(autonomousPolicy())
+  assert.equal(code(await call('workspace.revision',{})),'forbidden')
+  assert.equal(code(await call('draft.save',draft('elsewhere'))),'forbidden')
+})
+
+async function held(s,args,submit){
+  const pending=await submit(args)
+  assert.equal(pending.resultType,'input_required')
+  const path='/agents/api/approvals/'+pending._meta['com.runeditrun/approval'].id
+  const {approval}=await (await s.send(path,undefined,{cookie:s.cookie})).json()
+  assert.equal(approval.prepared_by.agent.id,s.ops.token.act.sub)
+  assert.equal(approval.prepared_by.for.id,s.ops.operator.id)
+  assert.equal(approval.summary.target.id,args.data.id)
+  const {revision,summary_sha256}=approval
+  return {
+    approve:()=>s.send(path+'/approve',{revision,summary_sha256},{cookie:s.cookie}),
+    resume:()=>s.call('draft.save',args,pending.requestState),
+  }
+}
+
+function draftPolicy(){
+  const policy=autonomousPolicy()
+  policy.rules=[{id:'read',class:'sensitive',do:'autonomous'},
+    {id:'save',class:'standard',do:'approval',approver:['role:owner'],wait:'PT1H'}]
+  return policy
+}
+
+test('A held draft survives bearer expiry and restart while the same computer and sponsor retain authority',async t=>{
+  const s=await setup(t)
+  await s.adopt(draftPolicy())
+  const args=draft('retained')
+  const [primary]=s.pairs['rattan.draft.save']
+  assert.equal(code(await s.tool('draft.save',args,{...s.ops.token,scope:primary})),'forbidden')
+  const exp=seconds()+3
+  const submit=await s.authorize('draft.save',exp)
+  const pending=await held(s,args,submit)
+  await s.reopen()
+  await delay(Math.max(0,exp*1000-Date.now()+50))
+  assert.equal(code(await submit(args)),401)
+  // Issuing only the primary also cannot withdraw an earlier approval request.
+  assert.equal(code(await s.tool('draft.save',args,{...s.ops.token,scope:primary})),'forbidden')
+  const {approval}=await (await pending.approve()).json()
+  assert.equal(approval.state,'executed')
+  const result=await pending.resume()
+  assert.deepEqual(result.structuredContent,{revision:1,result:{id:args.data.id}})
+  assert.deepEqual(result._meta['com.runeditrun/receipt'].prepared_by,approval.prepared_by)
+  const read=await s.call('draft.read',{data:{id:args.data.id}})
+  assert.equal(read.structuredContent.result.savedBy,s.ops.operator.email)
+  assert.equal(code(await s.tool('draft.save',args,{...s.ops.token,scope:primary})),'forbidden')
+  await s.roster('member')
+  assert.equal(code(await pending.resume()),'forbidden')
+  const owner=await s.tool('draft.read',{data:{id:args.data.id}},{scope:s.pairs['rattan.draft.read'][0]})
+  assert.deepEqual(owner.structuredContent,read.structuredContent)
+})
+
+test('Removal, policy restriction, consent withdrawal and Stop each prevent a held computer write after restart',async t=>{
+  const s=await setup(t)
+  const policy=draftPolicy()
+  await s.adopt(policy)
+  const hold=async id=>held(s,draft(id),await s.authorize('draft.save'))
+  const refused=async pending=>{
+    await s.reopen()
+    const {approval}=await (await pending.approve()).json()
+    assert.equal(approval.state,'refused')
+  }
+  const demoted=await hold('demoted')
+  await s.roster('member')
+  await refused(demoted)
+  assert.equal(code(await demoted.resume()),'forbidden')
+  await s.roster()
+
+  const removed=await hold('removed')
+  await s.remove()
+  await refused(removed)
+  assert.equal(code(await removed.resume()),401)
+  await s.roster()
+  assert.equal((await removed.resume()).isError,true)
+
+  const restricted=await hold('restricted')
+  const block=draftPolicy()
+  block.rules[1]={id:'closed',class:'standard',do:'blocked'}
+  await s.adopt(block)
+  await refused(restricted)
+  assert.equal(code(await restricted.resume()),'policy_blocked')
+  await s.adopt(policy)
+
+  const withdrawn=await hold('withdrawn')
+  await s.adopt(policy,{revoked:{agents:[],consents:[s.ops.token.consent]}})
+  await s.reopen()
+  assert.equal((await withdrawn.approve()).status,409)
+  assert.equal(code(await withdrawn.resume()),401)
+  await s.adopt(policy)
+  assert.equal((await withdrawn.approve()).status,409)
+  assert.equal((await s.tool('programme.preview',{},{scope:'rattan:programme:read'})).structuredContent.revision,0)
+
+  const stopped=await hold('stopped')
+  await s.stop()
+  await s.reopen()
+  assert.equal((await stopped.approve()).status,403)
+  assert.equal(code(await stopped.resume()),401)
+  const view=await s.request(new Request(origin+'/app/drafts',{headers:{cookie:s.cookie}}))
+  assert.equal(view.status,200)
+  assert.doesNotMatch(await view.text(),/Check referral terms/)
+})

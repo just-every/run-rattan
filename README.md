@@ -14,7 +14,7 @@ The comparison covers a first sale, a single partial refund and agreed terms com
 
 ## Work through the agent
 
-The agent uses the signed `/mcp` interface under an active sponsor. People manage company policy and Pause at `/agents`. Owners can inspect the installed tool scopes and policy classes at `/docs/agents`. Read `rattan.workspace.read` for the current revision. Tool arguments go in `data`. For writes, send the revision and a unique `idempotency_key` alongside it. Reuse that key only for the same operation. After a conflict, read the affected records again.
+The agent uses the signed `/mcp` interface under an active sponsor. People manage company policy and Pause at `/agents`. [Company delegation](docs/programme.md#company-delegation) requires explicit permission per operation for a Business admin outside partner memberships. For CRM work, read `rattan.claim.read_crm` afresh after every write or uncertain result. Owners can inspect the installed tool scopes and policy classes at `/docs/agents`. Read `rattan.workspace.read` for the current revision. Tool arguments go in `data`. For writes, send the revision and a unique `idempotency_key` alongside it. Reuse that key only for the same operation. After a conflict, read the affected records again.
 
 Before agreeing terms, [save a private programme draft](docs/programme.md#draft-the-first-terms). An owner can open **Programme drafts** from Statements to review assumptions and missing terms.
 

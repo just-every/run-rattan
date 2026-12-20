@@ -1,5 +1,5 @@
 /**
- * Owners can call commission.explain({ saleId: 'sale-1' }),
+ * The company can call commission.explain({ saleId: 'sale-1' }),
  * commission.preview({ saleId: 'sale-1' }), commission.reconcile({}).
  * Explain also takes { lineId }. Finance contacts can explain only their own line IDs.
  *
@@ -21,6 +21,7 @@
  * Reversals of obsolete amounts retain the maturity of the entry they adjust.
  */
 
+import { isCompany } from '../access.ts'
 import type { Book, Commands, Data, Line } from '../model.ts'
 import { plan } from './ledger.ts'
 
@@ -79,7 +80,7 @@ function explainLine(book: Book, line: Line, partnerView: boolean) {
 export const commands: Commands = {
   'commission.explain'(book, input, ctx) {
     const partnerView = ctx.role === 'finance' && Boolean(ctx.partnerId)
-    if (ctx.role !== 'owner' && !partnerView) throw new Error('Commission explanation requires owner or partner finance access')
+    if (!isCompany(ctx) && !partnerView) throw new Error('Commission explanation requires company or partner finance access')
     const selected = selector(input, partnerView ? ['lineId'] : ['saleId', 'lineId'])
     if (!selected) throw new Error('A commission saleId or lineId is required')
     const [kind, id] = selected
@@ -110,7 +111,7 @@ export const commands: Commands = {
   },
 
   'commission.preview'(book, input, ctx) {
-    if (ctx.role !== 'owner') throw new Error('Commission preview requires owner access')
+    if (!isCompany(ctx)) throw new Error('Commission preview requires company access')
     const id = selector(input, ['saleId'])?.[1]
     const { lines, issues } = plan(book)
     return id === undefined ? { lines, issues } : {
@@ -120,7 +121,7 @@ export const commands: Commands = {
   },
 
   'commission.reconcile'(book, input, ctx) {
-    if (ctx.role !== 'owner') throw new Error('Commission reconciliation requires owner access')
+    if (!isCompany(ctx)) throw new Error('Commission reconciliation requires company access')
     selector(input, [])
     const { lines, issues, audit } = plan(book)
     if (lines.length) {

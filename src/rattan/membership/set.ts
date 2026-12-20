@@ -1,7 +1,7 @@
 import type { Book, Command, Data, Partner } from '../model.ts'
 import {
   append, contact, currentApplications, email, memberForEmail, memberForOffer,
-  optional, owner, ownerEmail, records, required, role, terms, utc,
+  optional, companyActor, ownerEmail, records, required, role, terms, utc,
 } from './records.ts'
 import type { Application, Offer } from './records.ts'
 
@@ -156,7 +156,7 @@ function importMembership(book: Book, input: Data, id: string, actor: string, at
 }
 
 export const setMembership: Command = (book, input, ctx) => {
-  const actor = owner(ctx)
+  const actor = companyActor(ctx)
   const at = utc(ctx.now, 'now')
   if (input.applicationId !== undefined) return setApplication(book, input, actor, at)
   const id = required(input.id, 'id')

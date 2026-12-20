@@ -1,5 +1,5 @@
 /**
- * Owner inputs (flat):
+ * Company inputs (flat):
  *   tracking.issue { partnerId: 'partner-1', url: 'https://example.com/pricing',
  *                    expiresAt: '2027-01-01T00:00:00Z', requestId: 'request-1' }
  *   tracking.map_code { id: issued.id, code: 'DEMO' }
@@ -26,6 +26,7 @@
  * tracking.attributions records the sale-bound outcome and, when applicable, claimId.
  * Use that association when consuming these claims, including the canonical sale's mode.
  */
+import { requireCompany } from '../access.ts'
 import type { Book, Claim, Commands, Context, Data, Fact, Partner } from '../model.ts'
 
 const dayMs = 86_400_000
@@ -92,8 +93,8 @@ function href(ctx: Context, id: string): string {
   return new URL(`/r/${encodeURIComponent(id)}`, site).href
 }
 
-function requireOwner(ctx: Context): void {
-  if (ctx.role !== 'owner') throw new Error('Owner access required')
+function requireOperator(ctx: Context): void {
+  requireCompany(ctx)
   required(ctx.actor, 'actor')
 }
 
@@ -122,7 +123,7 @@ export function resolve(book: Book, id: string, now: string): string {
 }
 
 const issue: Commands[string] = (book, input, ctx) => {
-  requireOwner(ctx)
+  requireOperator(ctx)
   const partnerId = required(input.partnerId, 'partnerId')
   const requestId = required(input.requestId, 'requestId')
   const url = allowedUrl(book, input.url)
@@ -155,7 +156,7 @@ const issue: Commands[string] = (book, input, ctx) => {
 }
 
 const mapCode: Commands[string] = (book, input, ctx) => {
-  requireOwner(ctx)
+  requireOperator(ctx)
   const id = required(input.id, 'id')
   const code = required(input.code, 'code')
   const links = records(book, 'tracking')
@@ -257,7 +258,7 @@ function choose(candidates: Candidate[]): { winner?: Eligible; reason: string } 
 }
 
 const inspect: Commands[string] = (book, input, ctx) => {
-  requireOwner(ctx)
+  requireOperator(ctx)
   const saleId = required(input.saleId, 'saleId')
   const outcomes = records(book, 'tracking.attributions')
   const previous = outcomes.find(outcome => outcome.saleId === saleId)

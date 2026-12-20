@@ -1,5 +1,5 @@
 /**
- * PARTNER-002. For example, an owner can call partner.invite with
+ * PARTNER-002. For example, the company can call partner.invite with
  * { id: 'invite-1', partnerId: 'partner-1', name: 'Example Agency',
  *   email: 'agent@example.test', role: 'sales', termsId: 'agency-v1',
  *   expiresAt: '2026-12-20T12:00:00Z' }.
@@ -11,7 +11,7 @@
  * at /partner/invitations and reconciles any ambiguous transport attempt
  * before using replacement delivery material.
  *
- * partner.read accepts partnerId, inviteId, or applicationId. The owner can
+ * partner.read accepts partnerId, inviteId, or applicationId. The company can
  * also list records with limit and offset. An authenticated recipient accepts
  * the displayed version with { inviteId, termsId, evidence } or the equivalent
  * approved applicationId. The host supplies evidence of the actual action.
@@ -23,10 +23,11 @@
  * name, email, role, termsId, outcome, evidence, identityEvidence }.
  * The host verifies form provenance and identity evidence before approval.
  */
+import { isCompany } from '../access.ts'
 import type { Book, Command, Commands, Context, Partner } from '../model.ts'
 import {
   acceptanceFor, append, authenticated, contact, currentApplications,
-  optional, owner, ownerEmail, records, required, terms, utc,
+  optional, companyActor, ownerEmail, records, required, terms, utc,
 } from './records.ts'
 import type { Application, Delivery, Invite, Offer } from './records.ts'
 import { offerInput, routeOffer, sameOffer, setMembership } from './set.ts'
@@ -119,7 +120,7 @@ function recordDelivery(book: Book, invite: Invite, status: unknown, evidence: s
 }
 
 const invitePartner: Command = (book, input, ctx) => {
-  const actor = owner(ctx)
+  const actor = companyActor(ctx)
   const at = utc(ctx.now, 'now')
   const id = required(input.id, 'id')
   const all = invitations(book)
@@ -202,8 +203,8 @@ function checkRecipient(ctx: Context, source: Offer, actor: string, partnerId: s
 
 function partnerView(book: Book, partner: Partner, ctx: Context, actor: string, now: string) {
   const history = records(book).filter(entry => 'partnerId' in entry && entry.partnerId === partner.id)
-  const grant = ctx.role === 'owner' ? undefined : contact(partner, actor)
-  if (ctx.role !== 'owner' && (ctx.partnerId !== partner.id || grant?.role !== ctx.role)) {
+  const grant = isCompany(ctx) ? undefined : contact(partner, actor)
+  if (!isCompany(ctx) && (ctx.partnerId !== partner.id || grant?.role !== ctx.role)) {
     throw new Error('Membership is unavailable')
   }
   const version = terms(book, partner.termsId)
@@ -247,14 +248,14 @@ const readPartner: Command = (book, input, ctx) => {
     if (partnerId !== undefined) throw new Error('Specify a membership or enrolment source')
     const source = sourceLookup(book, inviteId, applicationId)
     const accepted = acceptanceFor(book, source.kind, source.id)
-    if (ctx.role !== 'owner') {
+    if (!isCompany(ctx)) {
       if (source.email !== actor) throw new Error('Enrolment source is unavailable')
       checkRecipient(ctx, source, actor, accepted?.partnerId ?? eligibility(book, source).id)
     }
     const version = terms(book, source.termsId)
     const status = source.kind === 'invite' ? inviteStatus(book, source, now) :
       accepted ? 'accepted' : source.outcome === 'approved' && eligibility(book, source).blocked ? 'revoked' : source.outcome
-    if (ctx.role === 'owner') {
+    if (isCompany(ctx)) {
       const history = source.kind === 'application'
         ? records(book).filter(entry => entry.kind === 'application' && entry.id === source.id)
         : deliveryHistory(book, source.id)
@@ -264,9 +265,9 @@ const readPartner: Command = (book, input, ctx) => {
     return structuredClone({ id: source.id, name: source.name, terms: version, status,
       expiresAt: source.kind === 'invite' ? source.expiresAt : null, acceptedAt: accepted?.at ?? null })
   }
-  if (partnerId !== undefined || ctx.role !== 'owner') {
+  if (partnerId !== undefined || !isCompany(ctx)) {
     const id = partnerId ?? ctx.partnerId
-    if (ctx.role !== 'owner' && id !== ctx.partnerId) throw new Error('Membership is unavailable')
+    if (!isCompany(ctx) && id !== ctx.partnerId) throw new Error('Membership is unavailable')
     const partner = book.partners.find(candidate => candidate.id === id)
     if (!partner) throw new Error('Membership is unavailable')
     return structuredClone(partnerView(book, partner, ctx, actor, now))
@@ -286,6 +287,7 @@ const readPartner: Command = (book, input, ctx) => {
 }
 
 const recordAcceptance: Command = (book, input, ctx) => {
+  if (ctx.role === 'delegate') throw new Error('Named recipient assent required')
   const actor = authenticated(ctx)
   const at = utc(ctx.now, 'now')
   const source = sourceLookup(book, optional(input.inviteId, 'inviteId'), optional(input.applicationId, 'applicationId'))

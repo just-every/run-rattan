@@ -1,3 +1,4 @@
+import { isCompany } from '../access.ts'
 import type { Book, Context, Data } from '../model.ts'
 
 export function utc(value: unknown, endOfDay = false): string | undefined {
@@ -16,8 +17,8 @@ export function nonblank(value: unknown): value is string {
 
 export function reportFilters(book: Book, input: Data, ctx: Context) {
   const email = nonblank(ctx.actor) ? ctx.actor.trim().toLowerCase() : ''
-  const owner = ctx.role === 'owner' && ctx.partnerId === undefined
-  if (!email || (!owner && (ctx.role !== 'finance' || !nonblank(ctx.partnerId)
+  const company = isCompany(ctx)
+  if (!email || (!company && (ctx.role !== 'finance' || !nonblank(ctx.partnerId)
     || !book.partners.some(partner => partner.id === ctx.partnerId
       && partner.contacts.some(contact => contact.role === 'finance'
         && contact.email.trim().toLowerCase() === email))))) {
@@ -29,7 +30,7 @@ export function reportFilters(book: Book, input: Data, ctx: Context) {
   }
 
   const partnerId = Object.hasOwn(input, 'partnerId') ? input.partnerId : ctx.partnerId
-  if ((partnerId !== undefined && !nonblank(partnerId)) || (!owner && partnerId !== ctx.partnerId)) {
+  if ((partnerId !== undefined && !nonblank(partnerId)) || (!company && partnerId !== ctx.partnerId)) {
     throw new Error('Report access denied')
   }
   if (partnerId !== undefined && !book.partners.some(partner => partner.id === partnerId)) {

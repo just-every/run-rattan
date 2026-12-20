@@ -9,13 +9,14 @@
  * Use kind 'settings' with version, brandName, optional logoUrl, disputeEmail and
  * statementSharing ('summary' or 'detail'). Detail adds saleId, basis and sourced reason.
  *
- * Owners select a partner view with { partnerId: 'agency-1', role: 'finance' }.
+ * Company operators select a partner view with { partnerId: 'agency-1', role: 'finance' }.
  * Partner calls may send {}. An optional statementId selects one finance statement.
  * Statements default to summary sharing. Finance shows live entries and recorded receipt
  * statuses. Ended contacts with current grants retain historical access.
  * For partnerView(), the host must authenticate and authorize the current contact first.
  * Render values as text and gate statement links with the same authorization as the view.
  */
+import { isCompany } from '../access.ts'
 import type { Book, Commands, Context, Data, Partner } from '../model.ts'
 import { kit, preparePublication } from './materials.ts'
 import { financeView } from './statements.ts'
@@ -139,7 +140,7 @@ function readPartnerView(book: Book, input: Data, ctx: Context): object {
     throw new Error('Unexpected partner view field')
   }
 
-  if (ctx.role === 'owner') {
+  if (isCompany(ctx)) {
     if (!isRole(role)) return unavailable()
     return readScope(findPartner(book, partnerId), role)
   }

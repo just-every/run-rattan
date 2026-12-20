@@ -4,22 +4,40 @@ import { recipient, reconcileAcceptance } from './recipient.ts'
 import { feed } from '../actions/feed.ts'
 import { ToolRefusal, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { commands as product } from '../commands.ts'
-import { writeAuthority } from './authority.ts'
+import { checkDelegate, companyScope, writeAuthority } from './authority.ts'
 import { AuthorityChanged, Conflict, current, execute } from '../store.ts'
-import { scope } from '../access.ts'
+import { isCompany, scope } from '../access.ts'
 import type { Data, Commands } from '../model.ts'
 import { describe, facts } from './catalogue.ts'
 
 const descriptions:Record<string,string>={
   'tracking.observe':'Record verified destination, code, click or checkout evidence in data. For a consented click use kind "click", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind "checkout", id, saleId, linkId, linkSource "click", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect.',
-  'claim.read_crm':'Owner only. Supply data.claimId for current CRM link or null, status and chronological evidence history. No contact packet.',
-  'claim.link_crm':'Owner only. Supply claimId to prepare once qualified or inspect existing status. Record externalRef, matching readBackRef, distinct deliveryEvidence and readBackEvidence, readBackAt (UTC). To withdraw use action "withdraw", expectedRef and reason with claimId. To replace a withdrawn link use action "correct", expectedRef, reason and fresh proof after withdrawal. Verify externally and check claim.read_crm before acting.',
-  'claim.record':'Record an evidenced introduction or registration in data. To qualify a recorded enquiry as owner, supply a new event id, claimId, status "qualified", occurredAt (UTC) and evidence.',
+  'claim.read_crm':'Company access. Supply data.claimId for current CRM link or null, status and chronological evidence history. No contact packet.',
+  'claim.link_crm':'Company access. Supply claimId to prepare once qualified or inspect existing status. Record externalRef, matching readBackRef, distinct deliveryEvidence and readBackEvidence, readBackAt (UTC). To withdraw use action "withdraw", expectedRef and reason with claimId. To replace a withdrawn link use action "correct", expectedRef, reason and fresh proof after withdrawal. The host must independently verify the account, offering and upstream identity. Read claim.read_crm before acting and after each write. A replay is historical.',
+  'claim.draft':'Prepare an account-only claim in data with id, partnerId, actor (verified sales contact email), customer, offering, kind (introduction or registration) and optional occurredAt (UTC). A draft sends nothing and establishes no credit.',
+  'claim.record':'Record prior evidence in data with id, partnerId, actor (original verified sales contact email), customer, offering, kind (introduction or registration), occurredAt (UTC) and evidence. The sponsor is recorded separately. Omit contact details for account-only claims. To qualify a recorded enquiry with company access, supply a new event id, claimId, status "qualified", occurredAt (UTC) and evidence.',
+  'claim.resolve':'Apply the rule to data.saleId. To correct the first sale include claimId and evidenceId. Reconcile commissions after a change.',
+  'claim.record_dispute':'A partner submits its own evidence with data.partnerId, saleId, claimId and evidence, using its membership revision.',
+  'claim.explain':'Inspect a decision by data.saleId. Company access includes disputes and competing claims. Partners include their own partnerId.',
+  'commission.explain':'Trace the basis and adjustments by data.saleId or lineId. Partner finance supplies its own partnerId and lineId.',
+  'partner.invite':'Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Preparation sends nothing. Respect delivery restrictions.',
+  'partner.set_membership':'To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence.',
+  'partner.read':'Inspect by data.partnerId, inviteId or applicationId. Company access includes acceptance evidence.',
+  'partner.record_acceptance':'Retrieve your own native assent receipt by data.inviteId or applicationId and termsId. Only the named recipient can assent in person.',
+  'programme.read':'Read published terms by data.id or list versions to find the agreed termsId for a partner.',
+  'programme.publish':'Owner sponsor required. Publish only terms already agreed by the owner.',
+  'source.reconcile':'Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind "sale", customer, offering, occurredAt (UTC), mode, cents and evidence. No charge is made.',
+  'commission.preview':'Preview entries and issues for data.saleId or omit it for the whole programme.',
+  'commission.reconcile':'Post commission entries under existing terms with empty data. Check issues and read back the resulting balances. This makes no payment.',
+  'payout.prepare':'Stage a statement with data.id, partnerId, mode and cutoff (UTC). No transfer is made or authorised.',
+  'payout.export':'Inspect a prepared batch by data.id. Verify outstanding and pending amounts before any separately authorised finance action.',
+  'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). This updates the ledger only. Never retry an unknown payment.',
   'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Finance must include its own partnerId. Follow sales[].saleId to claim.explain for credit and source.',
   'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope.',
+  'workspace.read':'List programme, partner, sale and batch IDs with the current company revision.',
   'workspace.revision':'Check whether the saved revision changed without reading partner records.',
-  'draft.save':'Save an owner-only programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
-  'draft.read':'Read a private programme proposal by data.id, including assumptions and terms unresolved at save time. Owner sponsor required.',
+  'draft.save':'Save a private company programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
+  'draft.read':'Read a private programme proposal by data.id, including assumptions and terms unresolved at save time.',
 }
 const partnerTools=new Set(['portal.read_partner_view','claim.record_dispute','claim.explain',
   'commission.explain','partner.read','report.run','report.export'])
@@ -39,6 +57,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
   }
   return Object.keys(commands).sort().map((name):ToolDefinition=>{
     const {readOnly,area,classes,clauses}=describe(name)
+    const delegation=companyScope(name)
+    const primary='rattan:'+area+':'+(readOnly?'read':'manage')
     const readsOffer=name==='partner.read'||name==='partner.record_acceptance'
     function offerInput(data:Data){
       return readsOffer&&(data.inviteId!==undefined||data.applicationId!==undefined)
@@ -53,12 +73,19 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       const {book,revision}=await current(ctx.db)
       try {
         const now=new Date(ctx.now()).toISOString()
+        if(person.role!=='owner'&&delegation&&ctx.scopes.includes(delegation)){
+          const subject=await businessMember?.(person)
+          if(subject?.role!=='editor')throw Error()
+          await checkDelegate(ctx,book,subject.id)
+          const context={actor:person.email,role:'delegate' as const,origin:ctx.origin,now}
+          return {context,data,book,revision,delegate:subject.id}
+        }
         if(name==='partner.record_acceptance'||person.role!=='owner'&&offerInput(data)){
           const context=recipient(book,data,person.email,ctx.origin,now)
           return {context,data,book,revision}
         }
         const context=scope(book,person.email,person.role==='owner',data.partnerId,ctx.origin,now)
-        if(context.role!=='owner'){
+        if(!isCompany(context)){
           if(salesIntake.has(name)){
             if(context.role!=='sales'||Object.hasOwn(data,'claimId'))throw Error()
           }else if(!partnerTools.has(name))throw Error()
@@ -69,14 +96,23 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         return {context,data,book,revision}
       } catch(error) {
         if(error instanceof ToolRefusal)throw error
-        throw new ToolRefusal('forbidden',`The person this agent acts for has no role here that allows rattan.${name} on these records. Nothing ran.`,
-          {next:`${roleTools} Use one of those for your own records; the programme owner does the rest in the app.`})
+        let next='Check the required role in the operating guide.'
+        if(delegation&&person.role!=='owner'){
+          next=ctx.scopes.includes(delegation)
+            ?'Both scopes are present. Check that the signed sponsor is a current Business admin on this installation with the same address and no partner contact role. Do not request broader access or select another sponsor.'
+            :'For an eligible Business admin outside partner memberships, check '+primary+' and '+delegation+'. Request only the missing permission once.'
+        }
+        throw new ToolRefusal('forbidden',`The sponsor’s role and current grants do not allow rattan.${name} on these records. Nothing ran.`,
+          {...(delegation?{rattan_company_scopes:{['rattan.'+name]:[primary,delegation]}}:{}),
+            next:`${roleTools} Use only your own records. ${next}`})
       }
     }
     const title=name.replace(/[._]/g,' ')
     return {
-      name:'rattan.'+name,title,description:descriptions[name]??title+'. Supply the operation fields in data. See the Rattan operating guide for the record format.',
-      scope:'rattan:'+area+':'+(readOnly?'read':'manage'),classes,clauses,readOnly,untrusted:true,
+      name:'rattan.'+name,title,
+      description:(descriptions[name]??title+'. Supply the operation fields in data. See the Rattan operating guide for the record format.')+
+        (delegation?' Delegated Business admins also need '+delegation+'.':''),
+      scope:primary,classes,clauses,readOnly,untrusted:true,
       inputSchema:{type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},required:readOnly?[]:['data','revision'],additionalProperties:false},
       outputSchema:{type:'object'},
       async classify(args,ctx,completed){
@@ -86,27 +122,27 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         if(completed&&name==='claim.link_crm'&&Object.keys(data).length===1&&args.revision!==revision){
           throw stale(revision)
         }
-        if(completed&&context.role==='owner')return structuredClone([...completed])
+        if(completed&&isCompany(context))return structuredClone([...completed])
         return facts(classes,data,book,context)
       },
       async authority(args,ctx) {
         if(!classes.includes('access'))return null
         const {data}=await guard(args,ctx)
-        const raw=JSON.stringify(data).toLowerCase()
+        const raw=JSON.stringify(data,(_key,v)=>typeof v==='string'?v.trim().toLowerCase():v)
         if ([ctx.person.email,ctx.person.id,ctx.agent.id].some(id=>raw.includes(JSON.stringify(id.toLowerCase()))))
           throw new ToolRefusal('self_escalation',`rattan.${name} would widen the access of the person this agent acts for, or of this agent. Nothing ran.`)
         return {subject:String(data.id??data.partnerId??'partner'),widens:true}
       },
-      summary:args=>({items:[title],target:{id:String((args.data as Data)?.id??'programme')}}),
+      summary:args=>operationSummary(name,title,(args.data??{}) as Data),
       async run(args,ctx){
-        const {context,data,book,revision}=await guard(args,ctx)
+        const {context,data,book,revision,delegate}=await guard(args,ctx)
         const source=offerInput(data)
-        const scoped=context.role==='owner'?undefined:(snapshot:typeof book)=>
+        const scoped=isCompany(context)?undefined:(snapshot:typeof book)=>
           source?offerRevision(snapshot,source,context):membershipRevision(snapshot,context)
         const visible=scoped?await scoped(book):revision
         if(!readOnly&&args.revision!==visible)throw stale(visible)
-        const subject=!readOnly&&ctx.consent?await businessMember?.(ctx.person):null
-        const admission=readOnly?undefined:writeAuthority(ctx,subject?.id??null)
+        const subject=delegate??(!readOnly&&ctx.consent?(await businessMember?.(ctx.person))?.id:null)
+        const admission=readOnly?undefined:writeAuthority(ctx,subject??null,context.role==='delegate')
         try {
           const outcome=await execute(ctx.db,commands,name,data,context,!readOnly,revision,scoped,admission)
           return {result:JSON.parse(JSON.stringify(outcome))}
@@ -118,9 +154,9 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             const latest=await current(ctx.db)
             throw stale(scoped?await scoped(latest.book):latest.revision)
           }
-          // The owner's agent reads the command's own sentence and can correct the call.
+          // The company's agent reads the command's own sentence and can correct the call.
           // A partner's reason stays withheld: it could name another partner's record.
-          const reason=context.role==='owner'&&e instanceof Error?e.message:undefined
+          const reason=isCompany(context)&&e instanceof Error?e.message:undefined
           throw new ToolRefusal('invalid_arguments',reason?`rattan.${name} refused the data: ${reason}`
             :`rattan.${name} refused the data. The reason is withheld because it could name another partner's record.`,
             {...reason?{reason}:{},next:`Correct data to rattan.${name}'s record format (its description and the operating guide) and send it again with the same idempotency_key.`})
@@ -128,4 +164,31 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       }
     }
   })
+}
+
+
+// Summary fields come from the submitted arguments, before command validation.
+function operationSummary(name:string,title:string,data:Data){
+  // Distinguish the effect from the policy classes. Omit contact and evidence fields.
+  const target={id:String(data.id??'programme')}
+  if(name==='partner.invite')return {target,items:[data.deliveryStatus===undefined
+    ? 'Prepare an invitation without sending it or accepting terms.'
+    : 'Record the observed delivery outcome.',String(data.deliveryStatus??data.termsId)]}
+  if(name==='partner.set_membership'&&data.applicationId===undefined&&data.termsId!==undefined)
+    return {target,items:['Import an existing agreement and set partner access. No new assent.',String(data.termsId)]}
+  if(name==='claim.record')return {target:{id:String(data.claimId??data.id)},items:[
+    'Record referral evidence under existing terms. No new commitment or contact.',
+    String(data.status??data.kind),String(data.id)]}
+  if(name==='source.reconcile')return {target,items:['Reconcile billing evidence. No charge or refund is issued.']}
+  if(name==='claim.resolve')return {target:{id:String(data.saleId)},items:[
+    'Resolve referral credit under existing terms.',data.claimId===null?'Withhold credit':String(data.claimId??'Apply the programme rule')]}
+  if(name==='commission.reconcile')return {target,items:['Post earned commissions and adjustments. No funds move.']}
+  if(name==='payout.prepare')return {target,items:['Stage a batch without submitting a payment.',String(data.partnerId)]}
+  if(name==='payout.record_receipts')return {target:{id:String(data.batchId)},items:[
+    'Record external payment evidence. No funds move.',String(data.id),String(data.status),String(data.cents)+' USD cents']}
+  if(name==='payout.export')return {target,items:['Export a statement without submitting a payment.']}
+  if(name!=='claim.link_crm')return {items:[title],target}
+  const action=data.action??(data.externalRef?'link':'prepare')
+  const items=[title,action,data.expectedRef,data.externalRef].filter(Boolean).map(String)
+  return {items,target:{id:String(data.claimId??'')}}
 }

@@ -1,3 +1,4 @@
+import { isCompany, requireCompany } from '../access.ts'
 import type { Book, Context, Data, Partner, Terms } from '../model.ts'
 
 export type Role = Partner['contacts'][number]['role']
@@ -120,12 +121,12 @@ export function role(value: unknown): Role {
 }
 
 export function authenticated(ctx: Context): string {
-  if (ctx.role !== 'owner') role(ctx.role)
+  if (!isCompany(ctx)) role(ctx.role)
   return email(ctx.actor)
 }
 
-export function owner(ctx: Context): string {
-  if (ctx.role !== 'owner') throw new Error('Owner access required')
+export function companyActor(ctx: Context): string {
+  requireCompany(ctx)
   return authenticated(ctx)
 }
 
