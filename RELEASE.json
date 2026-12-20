@@ -1,7 +1,7 @@
 {
-  "version": "0.1.19",
-  "previousVersion": "0.1.18",
-  "publicReleaseNotes": "Company agents can find agency introductions by submission date and see which have no recorded follow-through. The report distinguishes milestones, disputes, conflicting evidence and corrected CRM links. A repeated win leaves one introduction.",
+  "version": "0.1.20",
+  "previousVersion": "0.1.19",
+  "publicReleaseNotes": "Returning company agents can find their own prepared handoffs without saved IDs. The read shows overdue work, outstanding contributions, changed plans and verified completions. An uncertain attempt stays tied to the original reservation, even after a plan change.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -29,5 +29,5 @@
     "0030_business_retired.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Use rattan.report.pipeline with separate rattan:report:pipeline consent. Business signs for the owner today. Supply data.start and optional data.end in UTC. Pass revision and nextOffset as revision and data.offset to continue. Restart on change and seek fresh approval for a changed page. Each returned introduction costs one sensitive record. Missing evidence does not establish inactivity or permission to contact anyone. No change to attribution, payouts or migrations. Isolate traffic and reconcile pending pipeline approvals on v0.1.19 before downgrade. Pause agents and restore the complete v0.1.18 Worker with current keys and the latest store. Preserve grants, revocations, policy, reviews, approvals, usage, audit, replay, receipts and the full journal. The earlier release lacks this read. Check Stop and revocations before reopening."
+  "agentUpdateInstructions": "Grant rattan:handoff:cases separately and call rattan.handoff.cases with empty data. Business signs for the owner today. Continue with revision and data.offset from nextOffset. Restart on change and renew any approval. Each returned case costs one sensitive record. Use ordinary case IDs only with separately authorised tools. References beginning with ~ are for comparison only. Verify the original attempt only. This read grants no dispatch, reassignment, contact or financial authority. Isolate traffic, reconcile all case holds on v0.1.20 and pause agents. Restore the complete signed v0.1.19 Worker against the latest store with current keys. Keep the journal, reservations, evidence, grants, approvals, reviews, policy, usage, receipts, audit, replay history and revocations. Check Pause, Stop and revoked access before reopening. The case list is unavailable on v0.1.19. No migration, rewind or repeat action is needed."
 }

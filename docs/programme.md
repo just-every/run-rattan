@@ -82,6 +82,7 @@ keep only `_meta` in `params` and omit `Mcp-Name`.
 | Inspect disputes and competing evidence | `rattan:claim:read` | `rattan:company:claim.explain` |
 | Read invitations and first introductions | `rattan:report:recruitment` | `rattan:company:report.recruitment` |
 | Find introductions and their current progress | `rattan:report:pipeline` | `rattan:company:report.pipeline` |
+| Find my retained handoffs | `rattan:handoff:cases` | `rattan:company:handoff.cases` |
 | Read cohort outcomes | `rattan:report:read` | `rattan:company:report.run` |
 | Export report rows | `rattan:report:read` | `rattan:company:report.export` |
 | Explain a commission | `rattan:commission:read` | `rattan:company:commission.explain` |
@@ -915,6 +916,110 @@ Retain the prior application revision and take a private backup before changing 
 Call `rattan.claim.reconcile_shadow` with the same evidence as the signed-in form. Supply strings for `programme`, `offering`, `terms`, `customer`, `agency`, `intro`, `affiliate`, `code`, `sale` and `refund`. Use YYYY-MM-DD for `accepted`, `introduced`, `sold` and `returned`. Use a percentage string for `rate`, the agreed positive whole number of days for `window`, and decimal USD strings for `amount` and `offset`. These form inputs are converted to integer cents at intake. Use the returned sale ID with `rattan.commission.explain`.
 
 ## Action evidence
+
+### Find my retained handoffs
+
+Use the signed company read `rattan.handoff.cases` with its own
+`rattan:handoff:cases` grant. Business currently signs for the owner. See
+[company delegation](#company-delegation) for the conditional admin pair.
+Partner sales and finance roles have no access. A handoff management grant
+does not include this read. The read grants no write or dispatch authority.
+
+After a restart use these `tools/call` parameters with the protocol metadata
+above. No ID, write key, source connection or prior revision is needed.
+
+```json
+{"name":"rattan.handoff.cases","arguments":{"data":{}}}
+```
+
+Read `structuredContent.result.cases`. The first preparation records the
+sponsoring actor who owns the case. Another computer for that same actor can
+resume. A later preparation or contribution by someone else cannot transfer
+ownership. Other actors’ cases, plans synced without a first preparation,
+source-only work, removed records and claims without handoffs cannot be
+found here. Unsynced changes at the source remain unknown.
+
+Verified completions come last. Within each group the earliest prepared
+deadline comes first, then case ID. `dueAt` comes from the last preparation.
+`overdue` marks an unverified case at or past that deadline at `asOf` (UTC).
+`planChanged` means the last synced plan differs from the last preparation.
+Check this flag even for an open attempt. Only a recorded verification can
+complete the case. Syncing evidence alone leaves the recorded state intact.
+
+| State | What to check with separate authority |
+| --- | --- |
+| `verify_original` | Reconcile the original `attemptId`. A reservation, submission, unknown result or failure requires verification even if the plan changed. Never start another dispatch from this page. |
+| `waiting_for_contribution` | Check the existing request for evidence from the actual speaker. A missed deadline can also require a contact check while `waitingForContribution` stays true. |
+| `plan_changed` | Recheck the new plan with `handoff.prepare`. The old packet is stale. |
+| `needs_contact_check` | Verify current restrictions. After an attempt, a repeat requires terminal evidence of absence and a fresh clear check covering the original attempt. |
+| `prepared`, `needs_contribution` | Inspect the current packet before further work. Preparation can write. |
+| `blocked`, `skipped`, `completed` | Respect the restriction, ban or verified outcome. No follow-up tool is proposed. |
+
+`nextTool` names a separately controlled operation. Use the ordinary
+`caseId` there. A reference beginning with `~` replaces an unsafe ID such as
+a phone number or free text. Compare it across pages only. Recover the
+original from an authorised source before any follow-up. The page omits
+contacts, notes, routes, evidence text, claim and financial details. It
+makes no assignment, changes no claim and never calls the action service.
+
+### Reproduce the signed read and undo in the local lab
+
+From the pinned frozen install run these tests with synthetic data, disabled
+mail and blocked outbound requests. To exercise undo, set `RATTAN_BASE_WORKER`
+to the absolute path of a saved copy of the original build’s `dist/server`.
+
+```sh
+corepack pnpm@10.12.4 run build:app
+RATTAN_BUILT_WORKER=1 node --experimental-strip-types --test --test-concurrency=1 tests/cases.test.mjs tests/cases-policy.test.mjs
+```
+
+The first journey reserves `try-8` for `intro-8` and restarts. The empty-data
+call finds `verify_original` with `attemptState="reserved"`. The same call
+after a reported failure and a changed plan still identifies `try-8`.
+In this synthetic journey only, the existing management tools can sync
+delayed proof at revision 14 and record it at revision 15. Always take
+the actual workspace revision and matching evidence ID from the responses.
+
+```json
+{"name":"rattan.handoff.sync","arguments":{"data":{"caseId":"intro-8"},"revision":14,"idempotency_key":"lab-sync-late-8"}}
+```
+
+```json
+{"name":"rattan.handoff.record_outcome","arguments":{"data":{"caseId":"intro-8","evidenceId":"late-8"},"revision":15,"idempotency_key":"lab-record-late-8"}}
+```
+
+Read again after each step. The result stays `verify_original` after sync
+and becomes `completed` after recording. A replay of the reservation still
+describes the historical attempt. It never authorises another dispatch.
+
+In the separate three-case journey the first page at revision 12 finds
+`missed-1` and `changed-3`. The second finds `speaker-2` waiting for the
+speaker. Use the response’s `revision` and `nextOffset` until the latter is null.
+
+```json
+{"name":"rattan.handoff.cases","arguments":{"data":{"limit":2}}}
+```
+
+```json
+{"name":"rattan.handoff.cases","arguments":{"data":{"limit":2,"offset":2},"revision":12}}
+```
+
+The default limit is 50 and the maximum is 100. A positive offset requires
+the revision. Restart from page one after any revision change. Each fresh
+page charges one sensitive record per returned case, zero for an empty page.
+An approval binds even the first page to the revision and arguments. Resume
+with the same consent and `requestState` under current policy without a
+second charge. Changed pages need fresh approval even at the same size.
+
+For undo, isolate traffic, resolve pending case approvals on this version
+and pause agents. Restore the complete signed v0.1.19 Worker with the latest retained
+stores and current keys. Keep the journal, reservations, evidence,
+replays, grants, revocations, usage, reviews, approvals and audit history.
+Confirm Pause, Stop and revoked access before reopening. Check that the
+case read is absent and the original reservation is intact. Restoring the updated Worker makes the same cases visible again.
+No migration, data rewind or repeat dispatch is needed.
+
+### Connect the action source
 
 For action cases, bind the company’s authorised case service as `RATTAN_ACTIONS`. The adapter reads only the service binding’s `/cases/{caseId}` endpoint. `handoff.sync` accepts a case ID and imports the scoped plan, materials and observed evidence [specified by the adapter](../src/rattan/actions/index.ts). Partner notes and provider text cannot change that authority. After `handoff.prepare`, persist the reservation with `handoff.assign`. Use the permitted external channel and reconcile the original attempt with `handoff.record_outcome`. An unknown result requires read-back before a repeat.
 

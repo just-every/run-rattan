@@ -6,7 +6,8 @@ import { stale } from './answers.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
 import { pipelineRead } from './pipeline.ts'
 import { recruitmentRead } from './recruitment.ts'
-import { pageSchema } from './report-page.ts'
+import { caseRead } from './cases.ts'
+import { listCases } from '../actions/cases.ts'
 import { feed } from '../actions/feed.ts'
 import { ToolRefusal, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { withMoneyDisplay, type MoneyDisplay } from '../../modules/agent-door/page-words.ts'
@@ -40,6 +41,8 @@ const displayUnits:Record<string,MoneyDisplay|undefined>={
   'handoff.assign':{commitment:cents},
 }
 
+const pageReads=new Map([caseRead,pipelineRead,recruitmentRead].map(read=>[read.tool,read]))
+
 const descriptions:Record<string,string>={
   'tracking.observe':'Record verified destination, code, click or checkout evidence in data. For a consented click use kind "click", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind "checkout", id, saleId, linkId, linkSource "click", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect.',
   'claim.read_crm':'Company access. Supply data.claimId for current CRM link or null, status and chronological evidence history. No contact packet.',
@@ -64,8 +67,6 @@ const descriptions:Record<string,string>={
   'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment.',
   'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId.',
   'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope.',
-  'report.recruitment':recruitmentRead.description,
-  'report.pipeline':pipelineRead.description,
   'workspace.read':'List programme, partner, sale and batch IDs with the current company revision.',
   'workspace.revision':'Check whether the saved revision changed without reading partner records.',
   'draft.save':'Save a private company programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
@@ -77,7 +78,7 @@ const roleTools=`Business currently signs only for the owner. With separate sign
 export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:Fetcher,
                            businessMember?:PeopleAdapter['businessMember']):ToolDefinition[] {
   const sync=feed(source)
-  const commands:Commands={...product,'handoff.sync':sync,'partner.record_acceptance':reconcileAcceptance}
+  const commands:Commands={...product,'handoff.cases':listCases,'handoff.sync':sync,'partner.record_acceptance':reconcileAcceptance}
   // An assignment can release a dispatch packet. Re-read the installation's
   // current contact permission and restrictions before reserving an attempt.
   commands['handoff.assign']=async(book,data,ctx)=>{
@@ -91,8 +92,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     const {readOnly,area,classes,clauses}=describe(name)
     const delegation=companyScope(name)
     const exporting=name==='payout.export'
-    const pipeline=name==='report.pipeline'
-    const paged=pipeline?pipelineRead:name==='report.recruitment'?recruitmentRead:null
+    const paged=pageReads.get('rattan.'+name)
     const requiresPayoutEvidence=exporting||name==='payout.record_receipts'
     // A prior manage grant may have relied on a sending or money veto.
     const primary=exporting?'rattan:payout:inspect'
@@ -114,7 +114,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         ?await eligibleAdmin(book,person,businessMember):null
       try {
         const now=new Date(ctx.now()).toISOString()
-        if(pipeline&&(ctx.door!=='mcp'||!ctx.consent))throw Error()
+        if(paged?.revisionBound&&(ctx.door!=='mcp'||!ctx.consent))throw Error()
         if(person.role!=='owner'&&delegation&&ctx.scopes.includes(delegation)){
           if(!admin)throw Error()
           const context={actor:person.email,role:'delegate' as const,origin:ctx.origin,now}
@@ -150,11 +150,11 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     const title=exporting?'Inspect a prepared payout statement':name.replace(/[._]/g,' ')
     const tool:ToolDefinition={
       name:'rattan.'+name,title,
-      description:(descriptions[name]??title+'. Supply the operation fields in data. See the operating guide for the record format.')+
+      description:(paged?.description??descriptions[name]??title+'. Supply the operation fields in data. See the operating guide for the record format.')+
         (delegation?' Only a separately signed, eligible roster admin needs both '+primary+' and '+delegation+' on one bearer. The extra alone fails.':''),
       scope:primary,classes,clauses,readOnly,untrusted:true,
-      ...(pipeline&&{target:async(args,ctx)=>pipelineRead.target((await guard(args,ctx)).revision)}),
-      inputSchema:paged?pageSchema:{
+      ...(paged?.revisionBound&&{target:async(args,ctx)=>paged.target((await guard(args,ctx)).revision)}),
+      inputSchema:paged?.schema??{
         type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},
         required:readOnly?[]:['data','revision'],additionalProperties:false,
       },

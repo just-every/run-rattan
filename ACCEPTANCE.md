@@ -234,8 +234,9 @@ Core · target · **partial**
 1. The agent prepares context for both sides from a known relationship and the programme's facts, then sends and verifies the introduction when authorised with traceable disclosure and attribution. If the relationship holder's own attestation is required, the agent requests it through the scoped partner channel, records its actual speaker and continues once it has evidence. The case distinguishes preparation, waiting for that contribution, submission and evidenced completion.
 2. The agent resolves asset or disclosure questions within its authority and provides the partner the current materials. The portal attributes the partner's own claim and optional acknowledgement to the partner and attributes case notes to their actual author.
 3. After a missed date or an ambiguous send, the agent checks the original attempt and contact state before any repeat. Prior attempts and evidence remain visible, open work stays assigned to the agent or the exact outstanding counterparty dependency, and a draft or request alone never completes the case.
+4. With separate company permission, a returning agent can find retained cases first prepared by its current sponsor without supplying IDs. Each page distinguishes missed dates, outstanding contributions, changed plans, attempts requiring verification and recorded completion. A new plan cannot clear an uncertain attempt. The read contacts no source, reveals no contact, notes or amounts and grants no dispatch. A new workspace revision invalidates continued and held pages.
 
-**Evidence.** `tests/actions.test.mjs`
+**Evidence.** `tests/actions.test.mjs`, `tests/cases.test.mjs`, `tests/cases-policy.test.mjs`
 **Gap.** Verify a permitted delivery with an authorised company action source.
 
 ## Agent surface
@@ -269,6 +270,7 @@ Agent surface · target · **partial**
 | `report.pipeline` | Find evidenced introductions and current progress by submission date with a separate `rattan:report:pipeline` grant. Each returned introduction counts as one sensitive record. | PARTNER-005, PARTNER-006, PARTNER-011 | sensitive |
 | `report.export` | Export the same scoped report and supporting rows as CSV | PARTNER-011 | sensitive |
 | `migration.preview`, `migration.reconcile`, `migration.apply`, `migration.activate`, `migration.rollback` | Map files, compute differences, retain provenance, set the live cutoff and restore prior routing where the company controls it | PARTNER-012 | standard, sensitive, live, money, external, destructive |
+| `handoff.cases` | Find the current actor’s prepared cases with a separate `rattan:handoff:cases` grant. Each returned case counts as one sensitive record. | PARTNER-013 | sensitive |
 | `handoff.sync`, `handoff.prepare`, `handoff.assign`, `handoff.record_outcome` | Run the action case, route an expressly reserved contribution to its actual actor and record the verified outcome | PARTNER-005, PARTNER-010, PARTNER-013 | standard, external, gated, commitment, sensitive |
 
 Resources expose scoped programmes and terms, leads and claims, sales and adjustment evidence, statements, reports, migration previews and unresolved cases. Events report maturity, conflicts, expiries, source failures, adjustments, settlement and migration differences with stable record IDs. Document prompts for reviewing a claim, comparing a migration and assembling a close, with results linked back to evidence. List, export and replay actions take bounded filters and paginated or asynchronous jobs. Validated source facts drive computations. Partner notes, imports and provider text carry no tool authority. Repeated writes use idempotency keys and stale revisions identify the changed record.

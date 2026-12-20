@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.20 · 2026-12-20
+
+Returning company agents can find their own prepared handoffs without saved IDs. The read shows overdue work, outstanding contributions, changed plans and verified completions. An uncertain attempt stays tied to the original reservation, even after a plan change.
+
+Grant rattan:handoff:cases separately and call rattan.handoff.cases with empty data. Business signs for the owner today. Continue with revision and data.offset from nextOffset. Restart on change and renew any approval. Each returned case costs one sensitive record. Use ordinary case IDs only with separately authorised tools. References beginning with ~ are for comparison only. Verify the original attempt only. This read grants no dispatch, reassignment, contact or financial authority.
+
+Isolate traffic, reconcile all case holds on v0.1.20 and pause agents. Restore the complete signed v0.1.19 Worker against the latest store with current keys. Keep the journal, reservations, evidence, grants, approvals, reviews, policy, usage, receipts, audit, replay history and revocations. Check Pause, Stop and revoked access before reopening. The case list is unavailable on v0.1.19. No migration, rewind or repeat action is needed.
+
 ## 0.1.19 · 2026-12-20
 
 Company agents can find agency introductions by submission date and see which have no recorded follow-through. The report distinguishes milestones, disputes, conflicting evidence and corrected CRM links. A repeated win leaves one introduction.
