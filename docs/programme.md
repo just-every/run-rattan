@@ -335,9 +335,9 @@ Use stable, opaque IDs and source references. Keep contact details, credentials 
 
 Open **Reports** as the owner. Set **From** and **Through** for referral intake,
 then **Outcomes through** for follow-up. The track selector filters the activity
-lists. The cohort covers named introductions and registrations. For example,
-[March referrals through April](/app/reports?mode=live&start=2026-03-01&end=2026-03-31&outcomesThrough=2026-04-30)
-keeps the March activity totals and follows those referrals for another month.
+lists. The cohort covers named introductions and registrations. To follow March
+referrals through April, enter March 1 and March 31, 2026 for the activity
+period and April 30, 2026 for the outcome cutoff. Select **Update**.
 Leave the third date blank for the original activity report and CSV.
 
 For the same read through MCP, use the [signed door](#company-delegation) with
