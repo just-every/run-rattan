@@ -16,12 +16,52 @@ admin on this installation’s roster, with the same verified address and no par
 contact role. Ordinary membership, an invitation or a caller-supplied role cannot
 establish company authority. Keep partner and company identities separate.
 
-For each permitted kind of work, grant the tool’s normal area scope **and**
-`rattan:company:<area>.<operation>` to that admin’s client. Ask once for the
-missing permission. Reuse standing authority while it remains valid. Check
-`tools/list` for the exact spelling, classes and access. The protected resource
-metadata at `/.well-known/oauth-protected-resource/mcp` lists supported scopes.
-An existing area grant alone gives no new access.
+1. On the installation origin, GET `/.well-known/oauth-protected-resource/mcp`
+   without credentials. An unsigned POST to `/mcp` also returns this URL in the
+   401 bearer challenge. `/.well-known/oauth-protected-resource` has the same fields.
+   Check that `resource` is the intended installation’s `/mcp`.
+2. Look up the **full tool name** in `rattan_company_scopes`. For example,
+   `rattan_company_scopes["rattan.claim.read_crm"]` is
+   `["rattan:claim:read","rattan:company:claim.read_crm"]`. Both strings must be
+   in `scopes_supported`. A missing entry means there is no advertised delegation.
+   Never derive a grant from a name, parse prose or request the whole list.
+3. With an existing signed token, check `server/discover` and `tools/list`.
+   If a token is needed first, use the published pair for the authorised operation.
+   The first string must match
+   the tool’s `_meta["com.runeditrun/scope"]`. Check its classes and input schema.
+   Public metadata describes capabilities. The signed list can omit tools during
+   Pause or before the company answers a class. Listing alone grants nothing.
+4. Reuse existing authority. Ask once for the missing permission for this kind of
+   work. The admin’s signed token needs **both** strings in its space-separated
+   `scope`. An existing area grant alone gives no new access. A company grant
+   for a different operation in the same area does not substitute.
+5. Call `tools/call` with the full `name` and `arguments`. For a CRM read use
+   `{"data":{"claimId":"CRM-672"}}`. Inspect `structuredContent.result` and
+   `structuredContent.revision`. Check the fresh result after writes.
+   An absent primary gives HTTP 403 `insufficient_scope`. A missing additional
+   grant or ineligible sponsor can give a tool error `forbidden`. Its
+   `_meta["com.runeditrun/error"].rattan_company_scopes` repeats the public
+   mapping for a delegable operation. If the pair is present, check the role
+   and membership separately. Never broaden access to resolve a role refusal.
+
+For MCP 2026-07-28, POST JSON-RPC to `/mcp` with bearer authorization,
+`Content-Type: application/json`, `MCP-Protocol-Version: 2026-07-28` and
+`Mcp-Method` matching the method. For `tools/call`, set `Mcp-Name` to the full
+tool name. A minimal read body follows. For `tools/list` or `server/discover`,
+keep only `_meta` in `params` and omit `Mcp-Name`.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"},
+    "name": "rattan.claim.read_crm",
+    "arguments": {"data": {"claimId": "CRM-672"}}
+  }
+}
+```
 
 | Job | Area scope | Additional scope for the delegated admin |
 | --- | --- | --- |
@@ -31,12 +71,57 @@ An existing area grant alone gives no new access.
 | Inspect disputes and competing evidence | `rattan:claim:read` | `rattan:company:claim.explain` |
 | Explain a commission | `rattan:commission:read` | `rattan:company:commission.explain` |
 
-A missing policy decision stops that kind of work. A review records the action
-for review. An approval holds it until the designated person decides. Never
-approve your own work. Respect Pause, Stop, revocation and every no-send choice.
+A missing policy decision stops that kind of work. When the company elects
+review, the call runs and returns a result and `_meta["com.runeditrun/review"].id`.
+Only chosen reviewers can inspect and mark the review in `/agents`. Approval
+holds the call (`input_required` on MCP 2026-07-28). Keep the arguments and key,
+give the supplied URL to the designated person and resume with the returned
+`requestState` after their decision. Never approve your own work. Respect Pause, Stop, revocation and every no-send choice.
 Leave provider sign-ins and approvals, account creation, payments, paid plans and
 legal commitments to the owner. A prepared packet grants no delivery authority.
 Verify source identity and consent separately before acting.
+
+The company’s policy classes still guard sensitive operations. In particular,
+`commitment` covers importing prior membership and recording an evidenced claim.
+`money` covers resolving credit, reconciling collections and commissions, staging
+a batch and recording external receipts. Those gates protect changes to the books.
+A recorded introduction preserves the original sales contact as `actor` and
+the recording sponsor as `recordedBy`. It enters no new agreement. A receipt
+changes the recorded balance and initiates no payment. Only an owner sponsor
+can publish agreed terms. Only the recipient can assent in their session,
+and only the partner’s own authorised contact can dispute its outcome.
+
+### Synthetic integration handoff for SD and PR
+
+This is a seed contract tested with a disposable signer. Live issuer support
+and external CRM verification are unconfirmed. With the pinned frozen install,
+run `pnpm run build` followed by
+`RATTAN_BUILT_WORKER=1 node --test --test-concurrency=1 tests/delegation.test.mjs`.
+The [journey](../tests/delegation.test.mjs) uses the emitted Worker, local D1
+and denied outbound traffic. It starts with the public challenge and uses
+only discovered pairs for successful admin operations.
+
+- **SD** can reproduce the shared door behavior with the signed catalogue in
+  that journey. An empty-scope token permits discovery here. The shared
+  `tools/list` entry carries a single primary scope. Keep that field for owners
+  and partners. For shared support, expose the exact pair keyed by full tool
+  name as a conditional requirement for admins, preserve policy filtering and
+  recheck authority on approval and replay. The public
+  Rattan map supplies the pair today. Shared class captions such as “Moving
+  money” describe the policy category. Inspect the operation summary for the
+  actual ledger effect. A more specific shared caption must preserve the gate.
+- **PR** can reproduce issuance using [the signer](../tests/agent-signing.mjs)
+  and [installation fixture](../tests/installation.mjs). Bind the signed Business
+  roster and policy to one installation and business. Issue an ES256 `at+jwt`
+  with trusted `kid`, `iss`, `aud` equal to the resource URL, `business`, active
+  sponsor `sub` and lowercase verified `email`, `act.sub`, `act.name`,
+  `act.specialist` set to `partnerships`, `client_id`, `consent`, unique `jti`,
+  `iat`, `exp` (300 seconds in the fixture, at most 900) and the exact pair
+  in `scope`. Preserve both strings through consent and renewal. On withdrawal
+  propagate revocation of prior consent and stop issuing the withdrawn grant.
+  Check area-only and wrong-operation refusals, success with both, then
+  demotion, consent revocation and Stop against the same read and write key.
+  Rattan cannot mint this authority or establish a live issuer’s scope support.
 
 ## Draft the first terms
 
@@ -171,7 +256,17 @@ takes the latest numeric `revision` and a unique `idempotency_key` alongside
    withdraw the current reference with a new reason and repeat verification.
 
 **Rollback with the retained store.** Stop agent traffic and keep the latest
-database, including the policy and replay records. The previous v0.1.10 Worker
+database, including the policy and replay records. Build `201f38e` already
+understands delegated pairs but lacks the public mapping. Preserve previously
+authorised pairs and suspend new delegated discovery on that build. Check the
+fresh CRM journal, original receipt and settlement as owner before resuming.
+Recheck pending approvals because a changed summary requires a fresh decision.
+To reproduce, save that build’s `dist/server` as a separate directory before
+building this revision. Run the synthetic journey above with
+`RATTAN_POLICY_CANDIDATE` set to the absolute saved directory. It reopens the
+same D1 store with both builds, including a return to the current Worker.
+
+**Rollback before delegation.** The released v0.1.10 Worker
 understands the corrected link journal and settlement. It denies the new
 delegated company calls. Verify the three events and original settlement with
 an authorised owner on an isolated copy. Recheck authority before resuming.

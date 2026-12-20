@@ -59,24 +59,28 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   const response=await createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
     people, tools, capabilities, prompts, answers,
-    instructions: 'Use existing authority under current policy. A delegated Business admin outside partner memberships needs both the listed tool scope and its explicit rattan:company:<area>.<operation> grant. Never grant yourself access or approval. Respect Pause, Stop, consent and no-send choices. ' +
+    instructions: 'Use existing authority under current policy. For an active Business admin outside partner memberships, look up the full tool name in rattan_company_scopes at /.well-known/oauth-protected-resource/mcp. Both scopes are required. Check the first against com.runeditrun/scope in tools/list. No entry means no company delegation. Never grant yourself access or approval. Respect Pause, Stop, consent and no-send choices. ' +
       'Check rattan.claim.read_crm with data.claimId before delivery and after any write or lost acknowledgement. Replays are historical receipts. Require independent host verification of the CRM account and offering. ' +
       'For a new programme, cite an offering on the company’s own site and label assumptions. Leave unknown terms out. ' +
       'With company access, preview flat terms under data via rattan.programme.preview (read only). Use its revision to save a private rattan.draft.save with data {id, proposal, source?, assumptions?, terms?} and a unique idempotency_key. ' +
-      'Read back via rattan.draft.read with data {id}. Return the ID, assumptions, example or unresolved terms for the owner’s decision. A refused call answers with message (what happened) and next (how to proceed); follow next. On insufficient_scope, request that scope once, quote the refusal and resume with the same idempotency_key. ' +
+      'Read back via rattan.draft.read with data {id}. Return the ID, assumptions, example or unresolved terms for the owner’s decision. A refused call answers with message (what happened) and next (how to proceed); follow next. For a missing permission, check the whole pair and request only what is missing once. Resume the same call with the same idempotency_key. ' +
       'Drafting grants no financial approval. Do not publish or invite during drafting. ' +
       'Use the programme terms and verified source evidence. Act within the current role and policy. Skip banned promotion. Leave provider sign-ins and approvals, account creation, payments, paid plans and legal commitments to the owner. For a reserved act, name the act, the record ID and the refusal code, keep working on the rest, then read the result back and resume.',
   }).handle(request)
-  // The shared door advertises one primary scope per tool. Publish the
-  // additional per-operation scopes here so a client can request just one.
+  // A host needs the pair before requesting a token. Publish only static
+  // requirements here. The signed list and policy still govern availability.
   if(response?.ok&&url.pathname.startsWith('/.well-known/oauth-protected-resource')){
     const metadata=await response.json<{scopes_supported:string[]}>()
+    const rattan_company_scopes:Record<string,[string,string]>={}
     for(const tool of tools){
+      if(tool.exposure==='invoke')continue
       const extra=companyScope(tool.name.slice(seed.length+1))
-      if(extra)metadata.scopes_supported.push(extra)
+      if(!extra)continue
+      rattan_company_scopes[tool.name]=[tool.scope,extra]
+      metadata.scopes_supported.push(extra)
     }
     metadata.scopes_supported.sort()
-    return Response.json(metadata,{headers:response.headers})
+    return Response.json({...metadata,rattan_company_scopes},{headers:response.headers})
   }
   return response
 }

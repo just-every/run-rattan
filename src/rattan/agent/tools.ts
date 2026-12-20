@@ -14,17 +14,27 @@ const descriptions:Record<string,string>={
   'tracking.observe':'Record verified destination, code, click or checkout evidence in data. For a consented click use kind "click", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind "checkout", id, saleId, linkId, linkSource "click", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect.',
   'claim.read_crm':'Company access. Supply data.claimId for current CRM link or null, status and chronological evidence history. No contact packet.',
   'claim.link_crm':'Company access. Supply claimId to prepare once qualified or inspect existing status. Record externalRef, matching readBackRef, distinct deliveryEvidence and readBackEvidence, readBackAt (UTC). To withdraw use action "withdraw", expectedRef and reason with claimId. To replace a withdrawn link use action "correct", expectedRef, reason and fresh proof after withdrawal. The host must independently verify the account, offering and upstream identity. Read claim.read_crm before acting and after each write. A replay is historical.',
-  'claim.record':'Record an evidenced introduction or registration in data. To qualify a recorded enquiry with company access, supply a new event id, claimId, status "qualified", occurredAt (UTC) and evidence.',
+  'claim.draft':'Prepare an account-only claim in data with id, partnerId, actor (verified sales contact email), customer, offering, kind (introduction or registration) and optional occurredAt (UTC). A draft sends nothing and establishes no credit.',
+  'claim.record':'Record prior evidence in data with id, partnerId, actor (original verified sales contact email), customer, offering, kind (introduction or registration), occurredAt (UTC) and evidence. The sponsor is recorded separately. Omit contact details for account-only claims. To qualify a recorded enquiry with company access, supply a new event id, claimId, status "qualified", occurredAt (UTC) and evidence.',
   'claim.resolve':'Apply the rule to data.saleId. To correct the first sale include claimId and evidenceId. Reconcile commissions after a change.',
   'claim.record_dispute':'A partner submits its own evidence with data.partnerId, saleId, claimId and evidence, using its membership revision.',
   'claim.explain':'Inspect a decision by data.saleId. Company access includes disputes and competing claims. Partners include their own partnerId.',
   'commission.explain':'Trace the basis and adjustments by data.saleId or lineId. Partner finance supplies its own partnerId and lineId.',
-  'partner.invite':'Prepare an agreed offer with data.id, partnerId, name, email, role, termsId and expiresAt. Preparation sends nothing. Respect delivery restrictions.',
+  'partner.invite':'Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Preparation sends nothing. Respect delivery restrictions.',
+  'partner.set_membership':'To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence.',
   'partner.read':'Inspect by data.partnerId, inviteId or applicationId. Company access includes acceptance evidence.',
   'partner.record_acceptance':'Retrieve your own native assent receipt by data.inviteId or applicationId and termsId. Only the named recipient can assent in person.',
+  'programme.read':'Read published terms by data.id or list versions to find the agreed termsId for a partner.',
   'programme.publish':'Owner sponsor required. Publish only terms already agreed by the owner.',
+  'source.reconcile':'Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind "sale", customer, offering, occurredAt (UTC), mode, cents and evidence. No charge is made.',
+  'commission.preview':'Preview entries and issues for data.saleId or omit it for the whole programme.',
+  'commission.reconcile':'Post commission entries under existing terms with empty data. Check issues and read back the resulting balances. This makes no payment.',
+  'payout.prepare':'Stage a statement with data.id, partnerId, mode and cutoff (UTC). No transfer is made or authorised.',
+  'payout.export':'Inspect a prepared batch by data.id. Verify outstanding and pending amounts before any separately authorised finance action.',
+  'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). This updates the ledger only. Never retry an unknown payment.',
   'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Finance must include its own partnerId. Follow sales[].saleId to claim.explain for credit and source.',
   'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope.',
+  'workspace.read':'List programme, partner, sale and batch IDs with the current company revision.',
   'workspace.revision':'Check whether the saved revision changed without reading partner records.',
   'draft.save':'Save a private company programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
   'draft.read':'Read a private programme proposal by data.id, including assumptions and terms unresolved at save time.',
@@ -48,6 +58,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
   return Object.keys(commands).sort().map((name):ToolDefinition=>{
     const {readOnly,area,classes,clauses}=describe(name)
     const delegation=companyScope(name)
+    const primary='rattan:'+area+':'+(readOnly?'read':'manage')
     const readsOffer=name==='partner.read'||name==='partner.record_acceptance'
     function offerInput(data:Data){
       return readsOffer&&(data.inviteId!==undefined||data.applicationId!==undefined)
@@ -85,8 +96,9 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         return {context,data,book,revision}
       } catch(error) {
         if(error instanceof ToolRefusal)throw error
-        throw new ToolRefusal('forbidden',`The person this agent acts for has no role here that allows rattan.${name} on these records. Nothing ran.`,
-          {next:`${roleTools} Use only your own records. ${delegation?'Company delegation requires an active Business admin outside partner memberships and an explicit '+delegation+' grant.':'Check the required role in the operating guide.'}`})
+        throw new ToolRefusal('forbidden',`The sponsor’s role and current grants do not allow rattan.${name} on these records. Nothing ran.`,
+          {...(delegation?{rattan_company_scopes:{['rattan.'+name]:[primary,delegation]}}:{}),
+            next:`${roleTools} Use only your own records. ${delegation?'Company delegation requires an active Business admin outside partner memberships and both '+primary+' and '+delegation+'. If both are present, check the roster and sponsor before retrying.':'Check the required role in the operating guide.'}`})
       }
     }
     const title=name.replace(/[._]/g,' ')
@@ -94,7 +106,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       name:'rattan.'+name,title,
       description:(descriptions[name]??title+'. Supply the operation fields in data. See the Rattan operating guide for the record format.')+
         (delegation?' Delegated Business admins also need '+delegation+'.':''),
-      scope:'rattan:'+area+':'+(readOnly?'read':'manage'),classes,clauses,readOnly,untrusted:true,
+      scope:primary,classes,clauses,readOnly,untrusted:true,
       inputSchema:{type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},required:readOnly?[]:['data','revision'],additionalProperties:false},
       outputSchema:{type:'object'},
       async classify(args,ctx,completed){
@@ -115,13 +127,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           throw new ToolRefusal('self_escalation',`rattan.${name} would widen the access of the person this agent acts for, or of this agent. Nothing ran.`)
         return {subject:String(data.id??data.partnerId??'partner'),widens:true}
       },
-      summary:args=>{
-        const data=(args.data??{}) as Data
-        if(name!=='claim.link_crm')return {items:[title],target:{id:String(data.id??'programme')}}
-        const action=data.action??(data.externalRef?'link':'prepare')
-        const items=[title,action,data.expectedRef,data.externalRef].filter(Boolean).map(String)
-        return {items,target:{id:String(data.claimId??'')}}
-      },
+      summary:args=>operationSummary(name,title,(args.data??{}) as Data),
       async run(args,ctx){
         const {context,data,book,revision,delegate}=await guard(args,ctx)
         const source=offerInput(data)
@@ -152,4 +158,31 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       }
     }
   })
+}
+
+
+// Summary fields come from the submitted arguments, before command validation.
+function operationSummary(name:string,title:string,data:Data){
+  // Distinguish the effect from the policy classes. Omit contact and evidence fields.
+  const target={id:String(data.id??'programme')}
+  if(name==='partner.invite')return {target,items:[data.deliveryStatus===undefined
+    ? 'Prepare an invitation without sending it or accepting terms.'
+    : 'Record the observed delivery outcome.',String(data.deliveryStatus??data.termsId)]}
+  if(name==='partner.set_membership'&&data.applicationId===undefined&&data.termsId!==undefined)
+    return {target,items:['Import an existing agreement and set partner access. No new assent.',String(data.termsId)]}
+  if(name==='claim.record')return {target:{id:String(data.claimId??data.id)},items:[
+    'Record referral evidence under existing terms. No new commitment or contact.',
+    String(data.status??data.kind),String(data.id)]}
+  if(name==='source.reconcile')return {target,items:['Reconcile billing evidence. No charge or refund is issued.']}
+  if(name==='claim.resolve')return {target:{id:String(data.saleId)},items:[
+    'Resolve referral credit under existing terms.',data.claimId===null?'Withhold credit':String(data.claimId??'Apply the programme rule')]}
+  if(name==='commission.reconcile')return {target,items:['Post earned commissions and adjustments. No funds move.']}
+  if(name==='payout.prepare')return {target,items:['Stage a batch without submitting a payment.',String(data.partnerId)]}
+  if(name==='payout.record_receipts')return {target:{id:String(data.batchId)},items:[
+    'Record external payment evidence. No funds move.',String(data.id),String(data.status),String(data.cents)+' USD cents']}
+  if(name==='payout.export')return {target,items:['Export a statement without submitting a payment.']}
+  if(name!=='claim.link_crm')return {items:[title],target}
+  const action=data.action??(data.externalRef?'link':'prepare')
+  const items=[title,action,data.expectedRef,data.externalRef].filter(Boolean).map(String)
+  return {items,target:{id:String(data.claimId??'')}}
 }

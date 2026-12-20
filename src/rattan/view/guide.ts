@@ -1,3 +1,4 @@
+import { companyScope } from '../agent/authority.ts'
 import { agentTools } from '../agent/tools.ts'
 import { esc, frame, row } from './frame.ts'
 
@@ -22,14 +23,17 @@ export function guide(brand:string){
   const groups=Object.entries(jobs).map(([area,job])=>{
     const members=tools.filter(tool=>tool.name.startsWith('rattan.'+area+'.'))
     const entries=members.map(tool=>`<section class="panel"><h3>${esc(tool.name)}</h3>
-      <p>${esc(tool.description)}</p>${row('Scope',tool.scope)}${row('Access',tool.readOnly?'Read':'Write')}
+      <p>${esc(tool.description)}</p>${row('Primary scope',tool.scope)}
+      ${row('Additional admin scope',companyScope(tool.name.slice('rattan.'.length))??'No company delegation')}
+      ${row('Access',tool.readOnly?'Read':'Write')}
       ${row('Policy classes',tool.classes.join(', '))}${row('Contract',tool.clauses.join(', '))}</section>`).join('')
     return `<details id="${area}"><summary>${esc(area)} · ${members.length}</summary><div class="detail"><p>${esc(job)}</p>${entries}</div></details>`
   }).join('')
   return frame(brand,`<section class="narrow"><div class="eyebrow">Partnerships · MCP</div>
     <h1>Agent tools</h1><p>Use the signed /mcp connection. The current sponsor, role, scopes and policy determine which of these tools you can use. Pause stops agent work.</p>
     <h2>Delegate company work</h2>
-    <p>Use an owner sponsor or an active Business admin who is separate from partner contacts. An admin needs the listed scope plus the exact company grant in each tool description. Ask once for each missing permission and follow the company’s review choices. Never approve your own work. Leave provider sign-ins and approvals, account creation, payments, paid plans and legal commitments to the owner.</p>
+    <p>Use an owner sponsor or an active Business admin who is separate from partner contacts. An admin needs both listed scopes. Find the pair by full tool name in rattan_company_scopes in the <a href="/.well-known/oauth-protected-resource/mcp">public resource metadata</a>. Check the primary scope and policy classes in tools/list. Ask once for each missing permission. Review lets the work proceed for later inspection by the chosen reviewers. Approval holds it until the designated person decides. Never approve your own work. Leave provider sign-ins and approvals, account creation, payments, paid plans and legal commitments to the owner.</p>
+    <p>Record existing agreements and introductions only with evidence of the original actors. Policy can require review or approval of financial and agreement records. Recording a receipt moves no funds. Company delegation cannot supply a partner’s assent or file its dispute.</p>
     <p>Use rattan.claim.read_crm before acting and after any write or lost acknowledgement. A replay is historical. The authorised host independently checks the upstream identity, account and offering. Respect no-send choices.</p>
     <h2>Draft the first terms</h2>
     <p>Call rattan.programme.preview with the available terms under data. This reads without saving. Pass the returned revision and a unique idempotency_key alongside data to rattan.draft.save. Include a stable id, a proposal and any source, assumptions and partial terms in data.</p>

@@ -119,7 +119,7 @@ export async function installation(t, filename, createStore = database) {
     Object.assign(context, { revision: envelope.payload.revision, seq: envelope.payload.seq })
   }
   const call = async (method, params, overrides) => {
-    const scope = [...new Set(agentTools(async()=>null).map(tool=>tool.scope))].join(' ')
+    const scope = overrides?.scope ?? [...new Set(agentTools(async()=>null).map(tool=>tool.scope))].join(' ')
     const bearer = await accessToken(context, { scope, ...overrides })
     const version='2026-07-28'
     const _meta={'io.modelcontextprotocol/protocolVersion':version,
