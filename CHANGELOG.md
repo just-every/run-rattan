@@ -1,5 +1,11 @@
 # Rattan changes
 
+## 0.1.8 · 2026-12-20
+
+Partner finance contacts with detailed statements can find the sale behind their own unsuccessful claim and dispute it. After an owner corrects the decision, each partner can see how the correction affected their balance. A settled collection stays reserved and cannot fund another payout.
+
+No new migration. To undo, return to 0.1.7 on the same stores. Keep the programme book, migration ledger, grants, correction history and settlement receipts. Do not repeat a settlement.
+
 ## 0.1.7 · 2026-12-20
 
 Reports and CSV exports now count consented referral clicks and qualified claims for each partner. Agents can record verified clicks before checkout. Refusals explain what happened and how to proceed.

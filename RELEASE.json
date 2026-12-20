@@ -1,7 +1,7 @@
 {
-  "version": "0.1.7",
-  "previousVersion": "0.1.6",
-  "publicReleaseNotes": "Reports and CSV exports now count consented referral clicks and qualified claims for each partner. Agents can record verified clicks before checkout. Refusals explain what happened and how to proceed.",
+  "version": "0.1.8",
+  "previousVersion": "0.1.7",
+  "publicReleaseNotes": "Partner finance contacts with detailed statements can find the sale behind their own unsuccessful claim and dispute it. After an owner corrects the decision, each partner can see how the correction affected their balance. A settled collection stays reserved and cannot fund another payout.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -29,5 +29,5 @@
     "0030_business_retired.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "No new migration. Keep the programme book, grants and settlement history. To put back, return to 0.1.6 on the same stores. Earlier reports ignore the new click records. Never repeat an uncertain settlement."
+  "agentUpdateInstructions": "No new migration. To undo, return to 0.1.7 on the same stores. Keep the programme book, migration ledger, grants, correction history and settlement receipts. Do not repeat a settlement."
 }

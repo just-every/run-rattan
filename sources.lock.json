@@ -76,7 +76,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "333c1f040309fb73bf6c0e7b2235841dd107849b7c8474d72cafcc70030bec3d",
+      "sha256": "94b168fd7597c5feb4d2b0eabd28638f8dc15c0a5ddf69165cd674f798d57e9e",
       "executable": false
     },
     "CONTRACT.md": {
@@ -112,7 +112,7 @@
       "executable": false
     },
     "docs/programme.md": {
-      "sha256": "072190d686a2e5f1e122affaa04e7709ec6b7a1a81ad2f028ff380968de7c5d1",
+      "sha256": "c3f0c5d395255b7d4f3f9b4334bd12d44c1310bd677f5b5cca4cad21690ca7e9",
       "executable": false
     },
     "docs/site.json": {
@@ -248,7 +248,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "2ec031c2ee290708a96b4a9f6e2aa3537425215e95b2d1f075b5058783769ee6",
+      "sha256": "fffe428ea198c469bf628e829c9414e3f5764dba8f381d574742bc7b65543e55",
       "executable": false
     },
     "packaging.json": {
@@ -384,7 +384,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "6d223d50c8e8e3c518bd0db1a1554e4afa02e51bd55b333f6f0cdfe1bf25f260",
+      "sha256": "0f22bdc01bf5a83b467bba1311be3bdcae07a30234b3d8fd9f9566390325ae3c",
       "executable": false
     },
     "rer-project.json": {
@@ -560,7 +560,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "e81340defb86e3dc4452263f353dc94045fbaa3b6afa4efbd80353f3ab84f8a6",
+      "sha256": "89b52885f02413ed1604abf5f894e21d4fa4343bf04529c7695dc2b036c550df",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -2144,11 +2144,11 @@
       "executable": false
     },
     "src/rattan/decision/index.ts": {
-      "sha256": "a626f52519938ca877fa68a6f01ba41cadbd7a28730b89c64a004dfbac752749",
+      "sha256": "9248f417d99eefdda6a564c6bf0c98976a6bee2d9c76abc257e6740d7f1aebbd",
       "executable": false
     },
     "src/rattan/decision/policy.ts": {
-      "sha256": "281c47c3cc0559c995da4042ecdf8519075888b270b363212a72d6c7885ba429",
+      "sha256": "632a987d434670cc0b59dbafca8c617c278b185493843bbd7306fa730f59dc00",
       "executable": false
     },
     "src/rattan/http.ts": {
@@ -2192,7 +2192,7 @@
       "executable": false
     },
     "src/rattan/portal/index.ts": {
-      "sha256": "626323e4c87e1ce25395d8e822e23486e46aa2999d761aa7ba1cb4d7c47d4c92",
+      "sha256": "a3b3d103f8823392cf6749cbac0d6f24e0a60dd3b05000831c5dcd99ac4a7b81",
       "executable": false
     },
     "src/rattan/portal/materials.ts": {
@@ -2460,7 +2460,7 @@
       "executable": false
     },
     "tests/partner-outcome.test.mjs": {
-      "sha256": "906bfb9cc87cc048b07be7547162d0b28ade0bea82eafeed844d0153527f6dbe",
+      "sha256": "6793e55de0e018b5752813a6842092d7914d78d4895a429cecb547e72ccf7947",
       "executable": false
     },
     "tests/payout.test.mjs": {
@@ -2468,7 +2468,7 @@
       "executable": false
     },
     "tests/portal.test.mjs": {
-      "sha256": "213f0850602248ee87d47e7e3141acabf00b875af1df3558cc9ee6c3ca5b34b7",
+      "sha256": "7c0d4072b976284b413bcaecd7fe7802f8efc9720478bbf271349682de4f37d2",
       "executable": false
     },
     "tests/programme.test.mjs": {
