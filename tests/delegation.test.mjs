@@ -28,14 +28,24 @@ async function company(t){
   await s.adopt(autonomousPolicy())
   const {ops,partner,roster,call}=await computers(s,pairs)
   await roster()
-  // The complete catalogue requires all primaries, without any company grants.
-  const discover=(method='tools/list',scope)=>s.call(method,{},scope===undefined?ops.token:{...ops.token,scope})
+  // Owner primaries and delegated pairs discover the same company tools except publication.
+  const grants=supported.filter(scope=>scope.startsWith('rattan:')).join(' ')
+  const discover=(method='tools/list',scope)=>s.call(method,{},{...ops.token,scope:scope??grants})
   assert.deepEqual((await discover('tools/list','')).tools,[])
   assert.match((await discover('server/discover')).instructions,/rattan_company_scopes/)
-  const {tools}=await discover()
+  const {tools}=await s.call('tools/list',{})
+  assert.deepEqual((await s.call('tools/list',{},ops.token)).tools,[])
+  assert.deepEqual((await discover()).tools.map(t=>t.name).sort(),Object.keys(pairs).sort())
+  assert.deepEqual((await discover('tools/list','events:read')).tools.map(t=>t.name),['rattan.events.list'])
   assert.match(tools.find(t=>t.name==='rattan.claim.read_crm').description,/rattan:company:claim\.read_crm/)
   const scopes=new Map(tools.map(t=>[t.name,t._meta['com.runeditrun/scope']]))
+  assert.ok(scopes.has('rattan.programme.publish'))
   const reserved=['rattan.programme.publish','rattan.partner.record_acceptance','rattan.claim.record_dispute']
+  assert.ok(!scopes.has('rattan.partner.record_acceptance')&&!scopes.has('rattan.claim.record_dispute'))
+  for(const primary of new Set(scopes.values())){
+    const page=await s.call('tools/list',{},{scope:primary})
+    assert.deepEqual(page.tools.map(t=>t.name),tools.filter(t=>scopes.get(t.name)===primary).map(t=>t.name))
+  }
   assert.deepEqual(Object.keys(pairs).sort(),[...scopes.keys()].filter(name=>!reserved.includes(name)).sort())
   for(const [name,pair] of Object.entries(pairs)){
     assert.equal(pair.length,2)
@@ -46,6 +56,7 @@ async function company(t){
   assert.deepEqual(Object.values(pairs).map(pair=>pair[1]).sort(),supported.filter(scope=>scope.startsWith('rattan:company:')))
   // Issue exactly the discovered pair. Owner and partner calls retain just the primary.
   const tool=(name,args,who)=>s.tool(name,args,{scope:scopes.get('rattan.'+name),...who})
+  const partnerList=async()=>new Map((await s.call('tools/list',{},partner.token)).tools.map(t=>[t.name,t._meta['com.runeditrun/scope']]))
   const invite=async(name,args)=>{
     // The sponsor has the pair, but an unanswered kind must not start work.
     const policy=autonomousPolicy()
@@ -71,7 +82,7 @@ async function company(t){
     assert.ok(r.structuredContent,name+' '+code(r))
     return r.structuredContent
   }
-  return {...s,ops,partner,roster,call,tool,discover,native,read,offer,programme,revision,url,
+  return {...s,ops,partner,roster,call,tool,discover,partnerList,native,read,offer,programme,revision,url,
     ownerOnly:()=>s.roster(null),stop:()=>s.roster(null,true)}
 }
 
@@ -92,12 +103,17 @@ test('Signed delegation prepares an offer without assent or delivery and respect
   assert.equal((await s.send('/agents/api/state',undefined,{cookie:s.cookie})).status,200)
   assert.equal(code(await call('partner.invite',write({...offer,id:'self',email:' OPS@EXAMPLE.TEST '},revision))),'self_escalation')
   const assent={data:{...data,termsId:offer.termsId}}
+  const recipient={...partner.token,scope:'rattan:partner:read'}
   assert.equal(code(await s.tool('partner.record_acceptance',assent,{...s.ops.token,scope:'rattan:partner:read rattan:company:partner.record_acceptance'})),'forbidden')
-  assert.equal(code(await s.tool('partner.record_acceptance',assent,partner.token)),'invalid_arguments')
+  assert.equal(code(await s.tool('partner.record_acceptance',assent,recipient)),'invalid_arguments')
   const version=await offerFormRevision(s,partner.cookie,s.url)
   const path=new URL(s.url)
   assert.equal((await s.request(post(path.pathname+path.search,partner.cookie,{termsId:offer.termsId,revision:version}))).status,303)
-  const receipt=(await s.tool('partner.record_acceptance',assent,partner.token)).structuredContent.result
+  const available=await s.partnerList()
+  assert.equal(available.get('rattan.partner.record_acceptance'),'rattan:partner:read')
+  assert.equal(available.get('rattan.claim.record_dispute'),'rattan:claim:manage')
+  assert.ok(!available.has('rattan.claim.read_crm')&&!available.has('rattan.report.run'))
+  const receipt=(await s.tool('partner.record_acceptance',assent,recipient)).structuredContent.result
   const accepted=await read('partner.read',data)
   assert.equal(accepted.result.acceptance.actor,partner.token.email)
   assert.equal(accepted.result.acceptance.evidence,receipt.evidence)
@@ -149,7 +165,7 @@ const proof=ref=>({claimId,externalRef:ref,readBackRef:ref,deliveryEvidence:'del
 const withdrawal={claimId,expectedRef:'opp/999',action:'withdraw',reason:'Wrong account'}
 
 test('A delegated CRM correction survives restart with the dispute, commission and settlement intact',async t=>{
-  const {read,save,call,tool,partner,offer,reopen,revision,ops,native,send,adopt,cookie,ownerOnly,stop}=await qualified(t)
+  const {read,save,call,tool,partnerList,partner,offer,reopen,revision,ops,native,send,adopt,cookie,ownerOnly,stop}=await qualified(t)
   assert.equal((await read(lookup,crm.data)).result.status,'unlinked')
   const prepare=write({claimId},revision)
   const packet=(await call(link,prepare)).structuredContent.result
@@ -171,7 +187,9 @@ test('A delegated CRM correction survives restart with the dispute, commission a
   assert.equal(code(await tool('claim.explain',{data:{saleId,partnerId:'other'}},partner.token)),'forbidden')
   const scoped=await tool('claim.explain',{data:own},partner.token)
   const dispute=write({...own,claimId,evidence:'partner/review'},scoped.structuredContent.revision)
-  const receipt=(await tool('claim.record_dispute',dispute,partner.token)).structuredContent.result
+  const disputeScope=(await partnerList()).get('rattan.claim.record_dispute')
+  assert.equal(disputeScope,'rattan:claim:manage')
+  const receipt=(await tool('claim.record_dispute',dispute,{...partner.token,scope:disputeScope})).structuredContent.result
   assert.equal(receipt.actor,partner.token.email)
   assert.doesNotMatch(JSON.stringify(scoped),/competing|private\/2|opp\/999/)
   const ruling=await read('claim.explain',{saleId})

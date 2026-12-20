@@ -4,6 +4,7 @@ import { recipient, reconcileAcceptance } from './recipient.ts'
 import { feed } from '../actions/feed.ts'
 import { ToolRefusal, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { commands as product } from '../commands.ts'
+import { eligibleAdmin, partnerTools, salesIntake } from './discovery.ts'
 import { companyScope, writeAuthority } from './authority.ts'
 import { AuthorityChanged, Conflict, current, execute } from '../store.ts'
 import { isCompany, scope } from '../access.ts'
@@ -39,9 +40,6 @@ const descriptions:Record<string,string>={
   'draft.save':'Save a private company programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
   'draft.read':'Read a private programme proposal by data.id, including assumptions and terms unresolved at save time.',
 }
-const partnerTools=new Set(['portal.read_partner_view','claim.record_dispute','claim.explain',
-  'commission.explain','partner.read','report.run','report.export'])
-const salesIntake=new Set(['claim.draft','claim.record'])
 const listed=(names:Set<string>)=>[...names].map(name=>'rattan.'+name).join(', ')
 const roleTools=`Business currently signs only for the owner. With separate signed sponsors, a partner's agent can use ${listed(partnerTools)}. A sales contact's agent can use ${listed(salesIntake)}.`
 
@@ -71,14 +69,14 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         {next:'Nothing ran, so send the call again with the same idempotency_key; it is decided under the person\'s current access, and the door names the reason if they can no longer act here.'})
       const data={...(args.data??{})} as Data
       const {book,revision}=await current(ctx.db)
+      const admin=delegation&&ctx.door==='mcp'&&ctx.consent
+        ?await eligibleAdmin(book,person,businessMember):null
       try {
         const now=new Date(ctx.now()).toISOString()
         if(person.role!=='owner'&&delegation&&ctx.scopes.includes(delegation)){
-          const subject=await businessMember?.(person)
-          if(ctx.door!=='mcp'||!ctx.consent||subject?.role!=='editor'||book.partners.some(p=>
-            p.contacts.some(c=>c.email.trim().toLowerCase()===person.email.toLowerCase())))throw Error()
+          if(!admin)throw Error()
           const context={actor:person.email,role:'delegate' as const,origin:ctx.origin,now}
-          return {context,data,book,revision,delegate:subject.id}
+          return {context,data,book,revision,delegate:admin.id}
         }
         if(name==='partner.record_acceptance'||person.role!=='owner'&&offerInput(data)){
           const context=recipient(book,data,person.email,ctx.origin,now)
@@ -98,9 +96,9 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         if(error instanceof ToolRefusal)throw error
         let next='Check the required role in the operating guide.'
         if(delegation&&person.role!=='owner'){
-          next=ctx.scopes.includes(delegation)
-            ?'Both scopes are present. Delegation would also require a signed roster binding this admin by ID and verified address, separate from partner contacts. Do not request broader access or select another sponsor.'
-            :'Only for an independently signed roster admin outside partner memberships, check '+primary+' and '+delegation+'. Request only the missing permission once.'
+          next=admin&&!ctx.scopes.includes(delegation)
+            ?'For this separately signed roster admin only, request one fresh bearer containing both authorised scopes, '+primary+' and '+delegation+'. The extra scope alone fails.'
+            :'Check the signed identity and current role. Extra scopes cannot establish eligibility. Do not request broader access or select another sponsor.'
         }
         throw new ToolRefusal('forbidden',`The sponsor’s role and current grants do not allow rattan.${name} on these records. Nothing ran.`,
           {...(delegation?{rattan_company_scopes:{['rattan.'+name]:[primary,delegation]}}:{}),
@@ -111,7 +109,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     return {
       name:'rattan.'+name,title,
       description:(descriptions[name]??title+'. Supply the operation fields in data. See the operating guide for the record format.')+
-        (delegation?' Only with separate signed roster support, an eligible admin also needs '+delegation+'.':''),
+        (delegation?' Only a separately signed, eligible roster admin needs both '+primary+' and '+delegation+' on one bearer. The extra alone fails.':''),
       scope:primary,classes,clauses,readOnly,untrusted:true,
       inputSchema:{type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},required:readOnly?[]:['data','revision'],additionalProperties:false},
       outputSchema:{type:'object'},

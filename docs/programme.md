@@ -33,16 +33,19 @@ alone cannot establish company authority.
    `["rattan:claim:read","rattan:company:claim.read_crm"]`. Both strings must be
    in `scopes_supported`. A missing entry means there is no advertised delegation.
    Never derive a grant from a name, parse prose or request the whole list.
-3. With an existing signed token, check `server/discover` and `tools/list`.
-   For delegated company access, use the published pair for the authorised operation.
-   The first string must match
-   the tool’s `_meta["com.runeditrun/scope"]`. Check its classes and input schema.
-   Public metadata describes capabilities. The signed list omits tools outside the current primary grants, during
-   Pause or before the company answers a class. Listing alone grants nothing.
-4. Reuse existing authority. Ask once for the missing permission for this kind of
-   work. A separately sponsored admin’s token needs **both** strings in its space-separated
-   `scope`. An existing area grant alone gives no new access. A company grant
-   for a different operation in the same area does not substitute.
+3. Use the owner’s existing primary for owner work. Only for a separately
+   signed, eligible roster admin, request **one fresh bearer containing both
+   authorised scopes** for this operation in its space-separated `scope`.
+   The extra alone fails. Separate tokens cannot be combined. A sibling
+   operation’s grant cannot substitute. Never ask for scopes to change a role.
+4. Check `server/discover` and `tools/list` on that bearer. Match the full
+   name and primary against `_meta["com.runeditrun/scope"]`. Inspect the classes
+   and input schema. The list reflects current grants, native eligibility,
+   Pause and answered classes. A listed operation still checks the record
+   and current authority on each call. Use `subscriptions/listen` with
+   `notifications.toolsListChanged=true` and refresh the list on change.
+   The separate Base tool `rattan.events.list` requires `events:read` and
+   returns only events visible to the sponsor.
 5. Call `tools/call` with the full `name` and `arguments`. For a CRM read use
    `{"data":{"claimId":"CRM-672"}}`. Inspect `structuredContent.result` and
    `structuredContent.revision`. Check the fresh result after writes.

@@ -1,5 +1,15 @@
 # Rattan changes
 
+## 0.1.12 · 2026-12-20
+
+Agents can discover and run programme work under the sponsor’s current grants. Business signs for the owner today. A separately signed roster admin needs the primary and the exact operation scope on one fresh bearer. A computer identity or an extra scope alone grants no staff access.
+
+Refresh the recorded agent door and Rattan together. Agents can follow tool-list changes and find older approvals and reviews. Shadow closes accept longer attribution windows, and price mappings accumulate across bounded batches. No new migration.
+
+Keep recipient assent, partner disputes and the owner’s decisions separate. Verify CRM identity, account and offering independently. Re-read current links after a correction or lost acknowledgement. A replay is historical. Retiring a bearer leaves pending work in place. Withdraw consent or revoke the agent and check held decisions.
+
+To return to 0.1.11, enable Business Stop and isolate agent traffic. Restore the complete previous build with the latest stores and keys. Keep grants, retirements, audit, approvals, receipts and settlement history. Check pending work before resuming. Earlier discovery can list unavailable tools and does not support delegation. Never repeat delivery or settlement.
+
 ## 0.1.11 · 2026-12-20
 
 This maintenance release updates the app and mail dependencies, including Vite, Babel’s semver dependency, Hono, Seroval, Undici and Zod. It keeps rer 0.2.248 and the existing claim, commission and settlement rules.

@@ -27,16 +27,26 @@ test('The same signed pair follows the computer sponsor’s live roster while th
   const args=draft('private')
   const save=await authorize('draft.save')
   assert.equal(code(await save(args)),'forbidden')
-  const scope=pairs['rattan.draft.save'].join(' ')
+  const pair=pairs['rattan.draft.save']
+  const scope=pair.join(' ')
+  const rpc=await s.authorize({...ops.token,scope})
+  const listed=async()=>(await rpc('tools/list',{})).tools.map(t=>t.name)
+  assert.deepEqual(await listed(),[])
   assert.equal(code(await s.tool('draft.save',args,{...ops.token,scope,sub:ops.operator.id})),401)
   assert.equal(code(await s.tool('draft.save',args,{...ops.token,scope,email:'different@example.test'})),401)
   await roster()
+  assert.deepEqual(await listed(),['rattan.draft.save'])
+  for(const grant of [...pair,pair[0]+' '+pairs['rattan.draft.read'][1]]){
+    assert.deepEqual((await s.call('tools/list',{},{...ops.token,scope:grant})).tools,[])
+    assert.equal(code(await s.tool('draft.save',args,{...ops.token,scope:grant})),grant===pair[1]?403:'forbidden')
+  }
   const saved=await save(args)
   assert.equal(saved.structuredContent.revision,1)
   const id=saved._meta['com.runeditrun/review'].id
   const {reviews}=await (await s.send('/agents/api/reviews',undefined,{cookie:s.cookie})).json()
   assert.deepEqual(reviews.find(r=>r.id===id).prepared_by,{agent:ops.token.act.name,for:ops.operator.displayName})
   await roster('member')
+  assert.deepEqual(await listed(),[])
   assert.equal(code(await save(args)),'forbidden')
 
   // With no sponsor override the signer binds the installation owner.
@@ -58,12 +68,14 @@ test('The same signed pair follows the computer sponsor’s live roster while th
   const elected=async()=> (await (await s.send('/agents/api/reviews',undefined,{cookie:ops.cookie})).json()).reviews.some(r=>r.id===review)
   assert.equal(await elected(),true)
   await withoutId()
+  assert.deepEqual(await listed(),[])
   assert.equal(await elected(),false)
   assert.equal(code(await save(args)),'forbidden')
   await roster()
   assert.equal(await elected(),true)
   await s.roster(null)
   await s.reopen()
+  assert.deepEqual(await listed(),[])
   assert.equal(await elected(),false)
   assert.equal(code(await save(args)),'forbidden')
 })
