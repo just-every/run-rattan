@@ -225,3 +225,33 @@ test('holds balances below the terms minimum and rejects malformed or untracked 
   book.batches.push({ id: 'externally imported', partnerId: 'agency', mode: 'live', lineIds: ['sale'], cutoff, cents: 99 })
   assert.throws(() => prepare(book, 'new'), /requires reconciliation/)
 })
+
+test('receipt recording refuses ambiguous allocations and contradictory retained attempts without changing the book', () => {
+  const book = setup()
+  line(book, 'sale', 1500)
+  prepare(book)
+  const evidence = 'finance:attempt'
+  record(book, event('pending', 1200, { status: 'submitted', evidence }))
+  record(book, event('part', 300, { evidence, feeCents: 10 }))
+  const next = event('rest', 900, { evidence })
+  for (const [reason, change] of Object.entries({
+    'batch collision': b => b.batches.push({ ...b.batches[0], mode: 'test' }),
+    'mixed currency': b => b.receipts[0].currency = 'EUR',
+    'missing source': b => b.facts.length = 0,
+    'wrong allocation': b => b.extra['payout.batches'][0].rows[0].remainingCents--,
+    'missing recorder': b => b.extra['payout.receipts'].pop(),
+    'ambiguous recorder': b => b.extra['payout.receipts'].push(b.extra['payout.receipts'][1]),
+    'wrong fee': b => b.extra['payout.receipts'][1].feeCents = 301,
+    'duplicate receipt': b => b.receipts.push({ ...b.receipts[1] }),
+    'duplicate evidence': b => b.receipts.push({ ...b.receipts[1], batchId: 'other', id: 'foreign' }),
+    'contradictory attempt': b => b.receipts[0].cents = 200,
+    'negative settlement': b => b.receipts[1].cents = -1,
+  })) {
+    const altered = structuredClone(book)
+    change(altered)
+    const before = structuredClone(altered)
+    assert.throws(() => record(altered, next), Error, reason)
+    assert.deepEqual(altered, before)
+  }
+  assert.equal(record(book, next).settledCents, 1200)
+})

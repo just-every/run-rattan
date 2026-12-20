@@ -1,10 +1,17 @@
 import { commands as membership } from './membership/index.ts'
+import type { History } from './payout/ledger.ts'
 import type { Book, Context, Data } from './model.ts'
 
 async function token(value:unknown):Promise<string> {
   const bytes=new TextEncoder().encode(JSON.stringify(value))
   const hash=await crypto.subtle.digest('SHA-256',bytes)
   return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')
+}
+
+// Bind the approval summary to the allocation and prior events without
+// copying private evidence references into the review queue.
+export function payoutRevision(item:History) {
+  return token(['payout',item.batch,item.snapshot,item.receipts])
 }
 
 // The offer form is bound to the recipient and the terms actually on display.

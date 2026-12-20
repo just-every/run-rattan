@@ -25,6 +25,7 @@
  */
 import { isCompany } from '../access.ts'
 import type { Batch, Book, Commands, Context, Data, Receipt } from '../model.ts'
+import { requireUSD, verifyBatch } from './evidence.ts'
 import type { History, Row, Scope, Snapshot } from './ledger.ts'
 import { allocations, cents, changes, hasPayableChanges, plan, progress, snapshotsKey, sum, utc } from './ledger.ts'
 
@@ -205,8 +206,7 @@ function exportStatement(book: Book, input: Data, ctx: Context) {
   return statement(book, item, earlier, utc(ctx.now, 'Context time'), companyView)
 }
 
-function recordReceipt(book: Book, input: Data, ctx: Context) {
-  requireOperator(ctx)
+function parseReceipt(input: Data) {
   inputKeys(input, ['id', 'batchId', 'status', 'cents', 'evidence', 'occurredAt', 'feeCents'])
   const id = textField(input, 'id')
   const batchId = textField(input, 'batchId')
@@ -221,27 +221,17 @@ function recordReceipt(book: Book, input: Data, ctx: Context) {
     throw new Error('Invalid settlement fee')
   }
   const occurredAt = utc(field(input, 'occurredAt'), 'Receipt occurrence')
-  const now = utc(ctx.now, 'Context time')
-  const batch = findBatch(book, batchId)
-  const { item, earlier } = selectHistory(book, batch)
-  if (occurredAt < item.snapshot.preparedAt || occurredAt > now) throw new Error('Receipt occurrence is outside the batch timeline')
-
+  if (!id.trim() || !batchId.trim()) throw new Error('Receipt and batch IDs are required')
   const receipt: Receipt = { id, batchId, evidence, status: status as Receipt['status'], cents: amount, occurredAt }
-  const previous = book.receipts.find(row => row.id === id)
-  if (previous) {
-    const record = (book.extra[RECEIPTS] as ReceiptRecord[] | undefined)?.find(row => row.receiptId === id)
-    if (!record || record.feeCents !== feeCents ||
-        (Object.keys(receipt) as (keyof Receipt)[]).some(key => previous[key] !== receipt[key])) {
-      throw new Error('Receipt ID already has different evidence or fields')
-    }
-    return statement(book, item, earlier, now, true)
-  }
+  return { receipt, feeCents }
+}
 
+function checkTransition(item: History, receipt: Receipt) {
+  const { evidence, status, cents: amount, occurredAt } = receipt
   const state = progress(item)
   const { last, outstandingCents, pending } = state
-  const attempts = book.receipts.filter(row => row.evidence === evidence)
-  if (attempts.some(row => row.batchId !== batchId)) throw new Error('Transfer evidence already belongs to another payout')
-  if (item.snapshot.supersededBy || outstandingCents <= 0 || last?.status === 'failed') {
+  const attempts = item.receipts.filter(row => row.evidence === evidence)
+  if (outstandingCents <= 0 || last?.status === 'failed') {
     throw new Error('Payout is closed to additional receipts')
   }
   const earlierDistinctSettlement = status === 'settled' && attempts.length === 0
@@ -270,12 +260,70 @@ function recordReceipt(book: Book, input: Data, ctx: Context) {
       last.evidence === evidence
     if (attempts.length > 0 && !closingRemainder) throw new Error('Transfer evidence already has a terminal receipt')
     if (amount > outstandingCents) throw new Error('Receipt exceeds outstanding payout cents')
-    if (status === 'submitted' && hasPayableChanges(changes(item.snapshot.rows, plan(book, batch, earlier)))) {
-      throw new Error('Payout is stale. Export it to inspect the changed lines.')
-    }
   }
+}
 
+// Validate the retained events in recording order, including pending attempts.
+// A duplicate ID, conflicting transfer or untracked event is never a credit.
+function verifyReceipts(book: Book, item: History, now: string) {
+  const records = (book.extra[RECEIPTS] ?? []) as ReceiptRecord[]
+  const prior: History = { ...item, receipts: [] }
+  for (const row of item.receipts) {
+    const matches = records.filter(record => record.receiptId === row.id)
+    const [record] = matches
+    if (matches.length !== 1 || !record.recordedBy.trim() ||
+        book.receipts.some(other => other !== row && (other.id === row.id ||
+          other.evidence === row.evidence && other.batchId !== row.batchId))) {
+      throw new Error('Ambiguous payout receipt history')
+    }
+    requireUSD(row)
+    requireUSD(record)
+    const { currency, ...fields } = row as Receipt & { currency?: string }
+    const { receipt } = parseReceipt(record.feeCents === null ? fields : { ...fields, feeCents: record.feeCents })
+    const recordedAt = utc(record.recordedAt, 'Recording')
+    if (receipt.occurredAt !== row.occurredAt || receipt.occurredAt < item.snapshot.preparedAt ||
+        receipt.occurredAt > recordedAt || recordedAt > now) throw new Error('Invalid receipt history timeline')
+    checkTransition(prior, receipt)
+    prior.receipts.push(receipt)
+  }
+}
+
+// Classification and recording must agree on the same native validation.
+export function planReceipt(book: Book, input: Data, ctx: Context) {
+  requireOperator(ctx)
+  const { receipt, feeCents } = parseReceipt(input)
+  const { id, batchId, evidence, status, occurredAt } = receipt
+  const now = utc(ctx.now, 'Context time')
+  const batch = findBatch(book, batchId)
+  const { item, earlier } = selectHistory(book, batch)
+  verifyBatch(book, item, earlier)
+  verifyReceipts(book, item, now)
+  if (occurredAt < item.snapshot.preparedAt || occurredAt > now) throw new Error('Receipt occurrence is outside the batch timeline')
+  const previous = book.receipts.find(row => row.id === id)
+  const recorded = (book.extra[RECEIPTS] as ReceiptRecord[] | undefined)?.find(row => row.receiptId === id)
+  if (previous) {
+    if (!recorded || recorded.feeCents !== feeCents ||
+        (Object.keys(receipt) as (keyof Receipt)[]).some(key => previous[key] !== receipt[key])) {
+      throw new Error('Receipt ID already has different evidence or fields')
+    }
+    return { item, earlier, now, receipt, record: null }
+  }
+  if (recorded) throw new Error('Receipt record is missing its event')
+  if (book.receipts.some(row => row.evidence === evidence && row.batchId !== batchId)) {
+    throw new Error('Transfer evidence already belongs to another payout')
+  }
+  if (item.snapshot.supersededBy) throw new Error('Payout is closed to additional receipts')
+  checkTransition(item, receipt)
+  if (status === 'submitted' && hasPayableChanges(changes(item.snapshot.rows, plan(book, batch, earlier)))) {
+    throw new Error('Payout is stale. Export it to inspect the changed lines.')
+  }
   const record = { receiptId: id, recordedAt: now, recordedBy: ctx.actor, feeCents }
+  return { item, earlier, now, receipt, record }
+}
+
+function recordReceipt(book: Book, input: Data, ctx: Context) {
+  const { item, earlier, now, receipt, record } = planReceipt(book, input, ctx)
+  if (!record) return statement(book, item, earlier, now, true)
   const result = statement(book, { ...item, receipts: [...item.receipts, receipt] }, earlier, now, true, record)
   const records = book.extra[RECEIPTS] ??= []
   book.receipts.push(receipt)

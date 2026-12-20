@@ -344,7 +344,61 @@ A refused company call answers `invalid_arguments` with the command's own `reaso
 5. `payout.prepare` opens one batch for the payable balance. A second ID for the same balance is refused with `already reserves this balance`. When nothing is payable, the batch carries no entries and offers zero, and `withheld` lists what is held back, such as a refund after settlement.
 6. Use `portal.read_partner_view` with `{partnerId, role: 'finance'}` to see exactly what that partner sees. `finance.balance` gives commission, adjustments, settled and outstanding amounts. Each item's `adjusts` names the entry it reduces. `unstatedItemIds` lists entries that are not yet on a statement, such as a refund after settlement. A negative outstanding amount is carried forward under the terms' adjustment rule. Rattan never moves money.
 
-Prepare a batch from eligible unpaid entries. The owner approves and initiates disbursement in the finance system. Deliver only within the current role; a call outside it is refused with `forbidden`. Read actual item outcomes from the provider and use `payout.record_receipts` to record them. Preserve the external ID on retries. A positive batch reserves the amount from preparation because it may already have been sent to finance. A late adjustment removes the amount available to submit while keeping the original reservation. Even after a refund, record the verified settlement against the original batch. Use the same evidence reference for updates to one unresolved attempt. Reconcile that attempt in finance before offering another batch. Record a verified failure with zero cents to close an unpaid remainder after finance establishes it will not settle. Partial receipts stay credited and the next batch applies the refund against what was actually settled. Never treat a file, draft or request as payment. When a provider requires someone else to act, give that person the exact permitted step and reason, then independently read back the result and resume.
+### Record an external payout receipt
+
+Only the owner approves and initiates payment in the finance system. Recording
+evidence in Rattan changes the books and grants no payment authority. Never
+treat a file, draft or request as payment. When a provider reserves a step for
+someone else, give that person the exact permitted step and reason, then
+independently verify the result before continuing.
+
+1. Use [company authority](#company-delegation) and the signed MCP door. The
+   owner's primary scope is `rattan:payout:manage`. Prepare the eligible balance
+   once with `rattan.payout.prepare`. For an existing batch, inspect
+   `rattan.payout.export` with `data: {id}`. Both calls require the current
+   numeric workspace revision and an idempotency key. Match the original ID,
+   partner, mode, cutoff, USD cents, prior receipts and pending transfer to
+   finance. Shadow and test batches offer zero for submission.
+2. Read the actual outcome from finance. Call `rattan.payout.record_receipts`
+   with the returned revision, a fresh `idempotency_key` and
+   `data: {id, batchId, status, cents, evidence, occurredAt}`. Use the immutable
+   event ID, the original batch ID, a retrievable transfer reference in
+   `evidence` and UTC event time. Each new status needs its own event ID.
+   Keep the same transfer reference for updates to one attempt. The batch
+   determines the book. Omit mode and currency. Stop and reconcile missing,
+   contradictory, ambiguous or non-USD records before trying again.
+3. For `settled`, enter only the newly settled gross USD cents. If the
+   provider reports a cumulative total, verify the previous credits and
+   subtract them first. Supply optional verified `feeCents` separately.
+   For `submitted` or `unknown`, use the declared amount or zero if unreported.
+   Never retry an uncertain payment. After finance verifies the unpaid
+   remainder will never settle, record `failed` with zero cents.
+4. The money rule measures the **whole prepared batch** in USD cents on each
+   fresh call, including partial and zero-amount status updates. A USD 15
+   batch measures 1500 against a USD 50 maximum of 5000. Sales in any book
+   add nothing to this measure. Two admitted updates on that batch count 3000
+   towards a matching daily limit, even if only 400 cents settled. Other
+   operations under that rule also count. Respect review and approval.
+   Compare the batch amount and event amount separately. An approval covers
+   only this recording against the evidence reviewed.
+5. After a lost reply, repeat identical arguments and key. Current policy and
+   access still apply. A completed replay is historical and reserves no new
+   usage. A new key starts a fresh policy decision. After a conflict or
+   changed approval, inspect the current batch again before deciding whether
+   any event is still missing. Check `receipts`, `settledCents`,
+   `outstandingCents` and `pendingTransfer` on a fresh export. A late refund
+   can remove availability while leaving the original reservation intact.
+   Record verified late evidence against that batch. The next batch applies
+   adjustments against what actually settled.
+
+The [signed receipt journeys](../tests/receipt-policy.test.mjs) run locally
+after a build with `RATTAN_BUILT_WORKER=1 node --test tests/receipt-policy.test.mjs`.
+For an offline rollback rehearsal, set `RATTAN_BASE_WORKER` to the absolute
+path of the earlier build's saved `dist/server`. The test reopens one disposable
+store on both builds. For a code rollback, pause agents and retain the store,
+including revisions, decisions and receipts. Verify the statement on the prior
+build before resuming. Its old policy calculation can include unrelated sales.
+Rolling back code cannot reverse an external transfer.
 
 ### Dispute a lost referral after settlement
 

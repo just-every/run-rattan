@@ -1,4 +1,5 @@
-import { membershipRevision, offerRevision } from '../revision.ts'
+import { receiptEvidence } from '../settlement.ts'
+import { membershipRevision, offerRevision, payoutRevision } from '../revision.ts'
 import { stale } from './answers.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
 import { feed } from '../actions/feed.ts'
@@ -32,7 +33,7 @@ const descriptions:Record<string,string>={
   'commission.reconcile':'Post commission entries under existing terms with empty data. Check issues and read back the resulting balances. This makes no payment.',
   'payout.prepare':'Stage a statement with data.id, partnerId, mode and cutoff (UTC). No transfer is made or authorised.',
   'payout.export':'Inspect a prepared batch by data.id. Verify outstanding and pending amounts before any separately authorised finance action.',
-  'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). This updates the ledger only. Never retry an unknown payment.',
+  'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment.',
   'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Finance must include its own partnerId. Follow sales[].saleId to claim.explain for credit and source.',
   'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope.',
   'workspace.read':'List programme, partner, sale and batch IDs with the current company revision.',
@@ -53,6 +54,9 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     await sync(book,{caseId:data.caseId},ctx)
     return product['handoff.assign'](book,data,ctx)
   }
+  // The door passes the same arguments from classification through execution.
+  // Keep concurrent calls separate, even when they share a batch or retry key.
+  const receiptBooks=new WeakMap<Data,{body:string;label:string}>()
   return Object.keys(commands).sort().map((name):ToolDefinition=>{
     const {readOnly,area,classes,clauses}=describe(name)
     const delegation=companyScope(name)
@@ -121,7 +125,21 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           throw stale(revision)
         }
         if(completed&&isCompany(context))return structuredClone([...completed])
-        return facts(classes,data,book,context)
+        if(name!=='payout.record_receipts')return facts(classes,data,book,context)
+        try {
+          if(args.revision!==revision)throw stale(revision)
+          const item=receiptEvidence(book,data,context)
+          const {mode,cents}=item.batch
+          const label=`${mode} batch · ${cents} USD cents · Evidence revision ${await payoutRevision(item)}`
+          receiptBooks.set(args,{body:JSON.stringify(book),label})
+          return facts(classes,data,book,context,item)
+        } catch(error) {
+          if(ctx.approvers.length)throw new ToolRefusal('approval_evidence_changed','The payout evidence changed before approval.')
+          if(error instanceof ToolRefusal)throw error
+          const reason=error instanceof Error&&error.constructor===Error?error.message:'Check the payout records.'
+          throw new ToolRefusal('invalid_arguments',`The receipt could not be verified. ${reason}`,
+            {reason,next:'Export the original batch and reconcile the event, amount and external reference before recording it.'})
+        }
       },
       async authority(args,ctx) {
         if(!classes.includes('access'))return null
@@ -131,7 +149,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           throw new ToolRefusal('self_escalation',`rattan.${name} would widen the access of the person this agent acts for, or of this agent. Nothing ran.`)
         return {subject:String(data.id??data.partnerId??'partner'),widens:true}
       },
-      summary:args=>operationSummary(name,title,(args.data??{}) as Data),
+      summary:args=>operationSummary(name,title,(args.data??{}) as Data,receiptBooks.get(args)?.label),
       async run(args,ctx){
         const {context,data,book,revision,delegate}=await guard(args,ctx)
         const source=offerInput(data)
@@ -141,6 +159,15 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         if(!readOnly&&args.revision!==visible)throw stale(visible)
         const subject=delegate??(!readOnly&&ctx.consent?(await businessMember?.(ctx.person))?.id:null)
         const admission=readOnly?undefined:writeAuthority(ctx,subject??null,context.role==='delegate')
+        if(name==='payout.record_receipts'&&admission){
+          const classified=receiptBooks.get(args)?.body
+          if(classified!==JSON.stringify(book))throw new ToolRefusal('revision_conflict',
+            'The payout records changed during admission. Nothing was saved.',
+            {current_revision:revision,next:'Export the batch again and check the transfer history before recording evidence.'})
+          // Check the exact classified snapshot again in the atomic append.
+          admission.sql+=' AND EXISTS (SELECT 1 FROM rattan_revisions WHERE revision=? AND body=?)'
+          admission.bindings.push(revision,classified)
+        }
         try {
           const outcome=await execute(ctx.db,commands,name,data,context,!readOnly,revision,scoped,admission)
           return {result:JSON.parse(JSON.stringify(outcome))}
@@ -165,8 +192,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
 }
 
 
-// Summary fields come from the submitted arguments, before command validation.
-function operationSummary(name:string,title:string,data:Data){
+// Receipt labels come from the validated batch. Other fields describe the submitted arguments.
+function operationSummary(name:string,title:string,data:Data,receiptLabel?:string){
   // Distinguish the effect from the policy classes. Omit contact and evidence fields.
   const target={id:String(data.id??'programme')}
   if(name==='partner.invite')return {target,items:[data.deliveryStatus===undefined
@@ -182,7 +209,7 @@ function operationSummary(name:string,title:string,data:Data){
     'Resolve referral credit under existing terms.',data.claimId===null?'Withhold credit':String(data.claimId??'Apply the programme rule')]}
   if(name==='commission.reconcile')return {target,items:['Post earned commissions and adjustments. No funds move.']}
   if(name==='payout.prepare')return {target,items:['Stage a batch without submitting a payment.',String(data.partnerId)]}
-  if(name==='payout.record_receipts')return {target:{id:String(data.batchId)},items:[
+  if(name==='payout.record_receipts')return {target:{id:String(data.batchId),name:receiptLabel},items:[
     'Record external payment evidence. No funds move.',String(data.id),String(data.status),String(data.cents)+' USD cents']}
   if(name==='payout.export')return {target,items:['Export a statement without submitting a payment.']}
   if(name!=='claim.link_crm')return {items:[title],target}

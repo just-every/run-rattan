@@ -1,6 +1,6 @@
 import { plan } from './commission/ledger.ts'
-import { commands as payout } from './payout/index.ts'
-import type { Book, Command, Data } from './model.ts'
+import { commands as payout, planReceipt } from './payout/index.ts'
+import type { Book, Command, Context, Data } from './model.ts'
 
 function available(book:Book,partnerId:unknown,mode:unknown) {
   const changes=plan(book)
@@ -43,9 +43,19 @@ export const prepare:Command=(book,input,ctx)=>{
   return statement(book,payout['payout.prepare'](book,input,ctx) as Data)
 }
 
-export const receipt:Command=(book,input,ctx)=>{
+function checkSubmission(book:Book,input:Data){
   const batch=book.batches.find(b=>b.id===input.batchId)
   if(input.status==='submitted'&&batch&&!book.receipts.some(r=>r.batchId===batch.id&&r.evidence===input.evidence))
     available(book,batch.partnerId,batch.mode)
+}
+
+export function receiptEvidence(book:Book,input:Data,ctx:Context){
+  const {item}=planReceipt(book,input,ctx)
+  checkSubmission(book,input)
+  return item
+}
+
+export const receipt:Command=(book,input,ctx)=>{
+  checkSubmission(book,input)
   return statement(book,payout['payout.record_receipts'](book,input,ctx) as Data)
 }
