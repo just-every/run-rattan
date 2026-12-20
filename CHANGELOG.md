@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.22 · 2026-12-20
+
+Managers can read agent-surface.json offline to choose among 51 Rattan tools by sponsor, grant and policy class. The walkthrough follows a referral through a partial refund and shows where to stop for separate claim, handoff and payout authority.
+
+Check visibleTo and the primary scope, then confirm the signed tools/list and current policy before calling. Business signs for the owner today. A separately signed eligible roster admin needs both grants from rattan_company_scopes on one bearer. Partner access stays scoped to the contact. Only the named recipient can assent. Discovery grants no access. See the [manager walkthrough](https://github.com/just-every/run-rattan/blob/v0.1.22/docs/agent-surface.md).
+
+To undo, isolate traffic, reconcile holds on v0.1.22 and pause agents. Restore the complete signed v0.1.21 Worker and matching source against the current store and keys. Keep revisions, reservations, evidence, approvals, replay records, policy, audit and revocations. Check Pause, Stop and withdrawn access before reopening. Use signed discovery without the offline map. No migration, store rewind or resubmission is needed.
+
 ## 0.1.21 · 2026-12-20
 
 Returning company agents can find affiliate and agency disputes on live sales without saved IDs. Each submission links back to its original sale, even when the displayed IDs are masked. A later decision is evidence of activity and does not establish resolution, entitlement or payment.

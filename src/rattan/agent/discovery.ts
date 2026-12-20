@@ -1,3 +1,4 @@
+import { CORE_CAPABILITIES } from '../../modules/agent-door/capabilities.mjs'
 import type { DiscoveryPrincipal, PeopleAdapter, Person } from '../../modules/agent-door/index.ts'
 import { activeMemberships } from '../access.ts'
 import { records } from '../membership/records.ts'
@@ -5,10 +6,14 @@ import type { Book } from '../model.ts'
 import { current } from '../store.ts'
 import { companyScope } from './authority.ts'
 
+export const seed='rattan'
+export const specialist='partnerships'
+export const capabilities=[...CORE_CAPABILITIES,'prompts','events','subscriptions'] as const
+
 export const partnerTools=new Set(['portal.read_partner_view','claim.record_dispute','claim.explain',
   'commission.explain','partner.read','report.run','report.export'])
 export const salesIntake=new Set(['claim.draft','claim.record'])
-const financeOnly=new Set(['commission.explain','report.run','report.export'])
+export const financeOnly=new Set(['commission.explain','report.run','report.export'])
 
 export async function eligibleAdmin(book:Book,person:Person,lookup:PeopleAdapter['businessMember']) {
   if(person.role==='owner'||book.partners.some(p=>p.contacts.some(c=>

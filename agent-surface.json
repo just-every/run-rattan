@@ -1,0 +1,2686 @@
+{
+  "schema": "rer-agent-surface/1",
+  "seed": "rattan",
+  "specialist": "partnerships",
+  "capabilities": [
+    "tools",
+    "policy",
+    "pause",
+    "audit",
+    "idempotency",
+    "prompts",
+    "events",
+    "subscriptions"
+  ],
+  "discovery": {
+    "authorization": false,
+    "businessSponsor": "owner",
+    "metadata": "/.well-known/oauth-protected-resource/mcp",
+    "transport": "/mcp",
+    "guide": "docs/agent-surface.md",
+    "grants": {
+      "primaryRequired": true,
+      "rosterAdmin": {
+        "allOfByTool": "#/rattan_company_scopes",
+        "sameBearer": true
+      },
+      "precedence": "For a non-owner, supplying the exact extra selects the rosterAdmin check even on a shared tool."
+    },
+    "visibility": "visibleTo lists alternatives under current policy and answered classes. Check server/discover and tools/list for this sponsor. Calls recheck authority, record access, policy, Pause, Stop and revocation.",
+    "roles": {
+      "sponsor": "Authenticated sponsor. Only visible retained events.",
+      "owner": "Installation owner. Business currently signs only for this sponsor.",
+      "rosterAdmin": "Separate signed active Business admin with matching identity, verified address and consent, outside all partner contacts. No delegation without a pair.",
+      "offerRecipient": "Named invitation or application recipient. Own offer only, even before membership.",
+      "acceptanceActor": "Actor of an existing native acceptance with active membership. Own receipt only. Cannot assent by tool.",
+      "sales": "Active sales contact on the selected partner. Own records only.",
+      "salesIntake": "Active sales contact submitting their own claim under their membership revision. No claimId milestones.",
+      "finance": "Active finance contact on the selected partner. Own records only."
+    },
+    "journey": "Disposable synthetic lab only. The harness supplies the named sponsor, fresh idempotency keys, native recipient assent and the local action source. No delivery or payment."
+  },
+  "tools": [
+    {
+      "name": "rattan.claim.disputes",
+      "scope": "rattan:claim:disputes",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-006"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Company only. Use empty data to find partner challenges to live claims, excluding billing reversals. Oldest first within each group, with no later recorded decision first. laterDecisionAt is evidence only. Never infer resolution, credit or payment. Verify history before repeating any action. Use data.disputeRef with separately authorised rattan.claim.explain. IDs starting with ~ are for comparison only. One sensitive record per returned dispute. Limit defaults to 50, maximum 100. Pass nextOffset as data.offset with the response revision. Restart on change. Only a separately signed, eligible roster admin needs both rattan:claim:disputes and rattan:company:claim.disputes on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.claim.draft",
+      "scope": "rattan:claim:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "standard"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-005",
+        "PARTNER-006"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin",
+        "salesIntake"
+      ],
+      "description": "Prepare an account-only claim in data with id, partnerId, actor (verified sales contact email), customer, offering, kind (introduction or registration) and optional occurredAt (UTC). A draft sends nothing and establishes no credit. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.draft on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.claim.explain",
+      "scope": "rattan:claim:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-005",
+        "PARTNER-006"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin",
+        "sales",
+        "finance"
+      ],
+      "description": "Inspect a decision by data.saleId. Company access includes disputes and competing claims. A company may instead pass only data.disputeRef from rattan.claim.disputes. Partners include their own partnerId. Only a separately signed, eligible roster admin needs both rattan:claim:read and rattan:company:claim.explain on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.claim.link_crm",
+      "scope": "rattan:claim:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-005",
+        "PARTNER-006"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Company access. Supply claimId to prepare once qualified or inspect existing status. Record externalRef, matching readBackRef, distinct deliveryEvidence and readBackEvidence, readBackAt (UTC). To withdraw use action \"withdraw\", expectedRef and reason with claimId. To replace a withdrawn link use action \"correct\", expectedRef, reason and fresh proof after withdrawal. The host must independently verify the account, offering and upstream identity. Read claim.read_crm before acting and after each write. A replay is historical. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.link_crm on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.claim.read_crm",
+      "scope": "rattan:claim:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-005",
+        "PARTNER-006"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Company access. Supply data.claimId for current CRM link or null, status and chronological evidence history. No contact packet. Only a separately signed, eligible roster admin needs both rattan:claim:read and rattan:company:claim.read_crm on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.claim.reconcile_shadow",
+      "scope": "rattan:claim:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "standard"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-005",
+        "PARTNER-006",
+        "PARTNER-008",
+        "PARTNER-009"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "claim reconcile shadow. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.reconcile_shadow on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.claim.record",
+      "scope": "rattan:claim:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "live",
+        "commitment"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-005",
+        "PARTNER-006"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin",
+        "salesIntake"
+      ],
+      "description": "Record prior evidence in data with id, partnerId, actor (original verified sales contact email), customer, offering, kind (introduction or registration), occurredAt (UTC) and evidence. The sponsor is recorded separately. Omit contact details for account-only claims. To qualify a recorded enquiry with company access, supply a new event id, claimId, status \"qualified\", occurredAt (UTC) and evidence. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.record on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.claim.record_dispute",
+      "scope": "rattan:claim:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-005",
+        "PARTNER-006"
+      ],
+      "visibleTo": [
+        "sales",
+        "finance"
+      ],
+      "description": "A partner submits its own evidence with data.partnerId, saleId, claimId and evidence, using its membership revision."
+    },
+    {
+      "name": "rattan.claim.resolve",
+      "scope": "rattan:claim:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "money",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-005",
+        "PARTNER-006"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Apply the rule to data.saleId. To correct the first sale include claimId and evidenceId. Reconcile commissions after a change. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.resolve on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.commission.explain",
+      "scope": "rattan:commission:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-008",
+        "PARTNER-009"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin",
+        "finance"
+      ],
+      "description": "Trace the basis and adjustments by data.saleId or lineId. Partner finance supplies its own partnerId and lineId. Only a separately signed, eligible roster admin needs both rattan:commission:read and rattan:company:commission.explain on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.commission.preview",
+      "scope": "rattan:commission:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-008",
+        "PARTNER-009"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Preview entries and issues for data.saleId or omit it for the whole programme. Only a separately signed, eligible roster admin needs both rattan:commission:read and rattan:company:commission.preview on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.commission.reconcile",
+      "scope": "rattan:commission:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "money",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-008",
+        "PARTNER-009"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Post commission entries under existing terms with empty data. Check issues and read back the resulting balances. This makes no payment. Only a separately signed, eligible roster admin needs both rattan:commission:manage and rattan:company:commission.reconcile on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.draft.read",
+      "scope": "rattan:draft:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-001"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Read one private programme proposal using only data.id, including assumptions and terms unresolved at save time. Each fresh read counts as one sensitive record. Only a separately signed, eligible roster admin needs both rattan:draft:read and rattan:company:draft.read on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.draft.save",
+      "scope": "rattan:draft:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "standard"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-001"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Save a private company programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication. Only a separately signed, eligible roster admin needs both rattan:draft:manage and rattan:company:draft.save on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.events.list",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "BASE-AGENT-010"
+      ],
+      "visibleTo": [
+        "sponsor"
+      ],
+      "description": "Read retained changes visible to the sponsoring person, oldest first. A call does a bounded amount of work, so it can return fewer than limit, or none, while cursor moves on: pass cursor as after and read on until a call returns no events and the same cursor."
+    },
+    {
+      "name": "rattan.handoff.assign",
+      "scope": "rattan:handoff:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "gated",
+        "external",
+        "commitment"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-013"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "handoff assign. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.assign on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.handoff.cases",
+      "scope": "rattan:handoff:cases",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-013"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Company only. Use empty data to find retained cases first prepared by the current actor. Check the last prepared deadline, recorded state and planChanged. No source lookup or authority to act. For verify_original, reconcile the original attempt even after a plan change. Never dispatch again from this list. Use ordinary case IDs with the separately authorised next tool. References starting with ~ are for comparison only. Each returned case counts as one sensitive record. Limit defaults to 50, maximum 100. Pass nextOffset as data.offset with the response revision. Restart on change. Only a separately signed, eligible roster admin needs both rattan:handoff:cases and rattan:company:handoff.cases on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.handoff.prepare",
+      "scope": "rattan:handoff:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "standard"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-013"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "handoff prepare. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.prepare on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.handoff.record_outcome",
+      "scope": "rattan:handoff:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "standard"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-013"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "handoff record outcome. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.record_outcome on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.handoff.sync",
+      "scope": "rattan:handoff:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "external"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-013"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "handoff sync. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.sync on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.migration.activate",
+      "scope": "rattan:migration:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "live",
+        "money"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-012"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "migration activate. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:migration:manage and rattan:company:migration.activate on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.migration.apply",
+      "scope": "rattan:migration:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "money",
+        "access"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-012"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "migration apply. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:migration:manage and rattan:company:migration.apply on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.migration.preview",
+      "scope": "rattan:migration:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "standard"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-012"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "migration preview. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:migration:manage and rattan:company:migration.preview on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.migration.reconcile",
+      "scope": "rattan:migration:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "standard"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-012"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "migration reconcile. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:migration:manage and rattan:company:migration.reconcile on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.migration.rollback",
+      "scope": "rattan:migration:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "live",
+        "destructive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-012"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "migration rollback. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:migration:manage and rattan:company:migration.rollback on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.partner.invite",
+      "scope": "rattan:partner:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "external",
+        "access"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-002"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Preparation sends nothing. Respect delivery restrictions. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.invite on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.partner.read",
+      "scope": "rattan:partner:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-002"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin",
+        "offerRecipient",
+        "sales",
+        "finance"
+      ],
+      "description": "Inspect by data.partnerId, inviteId or applicationId. Company access includes acceptance evidence. Only a separately signed, eligible roster admin needs both rattan:partner:read and rattan:company:partner.read on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.partner.record_acceptance",
+      "scope": "rattan:partner:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-002"
+      ],
+      "visibleTo": [
+        "acceptanceActor"
+      ],
+      "description": "Retrieve your own native assent receipt by data.inviteId or applicationId and termsId. Only the named recipient can assent in person."
+    },
+    {
+      "name": "rattan.partner.set_membership",
+      "scope": "rattan:partner:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "access",
+        "commitment"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-002"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.set_membership on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.payout.export",
+      "scope": "rattan:payout:inspect",
+      "readOnly": false,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-010"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Privately inspect one sensitive payout statement with only data.id, the current revision and a fresh idempotency_key. Requires separate company permission to inspect. Check mode, holds and prior receipts. No delivery, payment approval, transfer or change to paid status. Only a separately signed, eligible roster admin needs both rattan:payout:inspect and rattan:company:payout.export on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.payout.prepare",
+      "scope": "rattan:payout:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "money"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-010"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Stage a statement with data.id, partnerId, mode and cutoff (UTC). No transfer is made or authorised. Only a separately signed, eligible roster admin needs both rattan:payout:manage and rattan:company:payout.prepare on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.payout.record_receipts",
+      "scope": "rattan:payout:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "money"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-010"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment. Only a separately signed, eligible roster admin needs both rattan:payout:manage and rattan:company:payout.record_receipts on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.portal.preview",
+      "scope": "rattan:portal:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-003",
+        "PARTNER-011"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "portal preview. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:portal:read and rattan:company:portal.preview on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.portal.publish_material",
+      "scope": "rattan:portal:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-003",
+        "PARTNER-011"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "portal publish material. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:portal:manage and rattan:company:portal.publish_material on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.portal.read_partner_view",
+      "scope": "rattan:portal:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-003",
+        "PARTNER-011"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin",
+        "sales",
+        "finance"
+      ],
+      "description": "portal read partner view. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:portal:read and rattan:company:portal.read_partner_view on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.programme.preview",
+      "scope": "rattan:programme:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-001"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "programme preview. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:programme:read and rattan:company:programme.preview on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.programme.publish",
+      "scope": "rattan:programme:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "money",
+        "commitment",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-001"
+      ],
+      "visibleTo": [
+        "owner"
+      ],
+      "description": "Owner sponsor required. Publish only terms already agreed by the owner."
+    },
+    {
+      "name": "rattan.programme.read",
+      "scope": "rattan:programme:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-001"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Read published terms by data.id or list versions to find the agreed termsId for a partner. Only a separately signed, eligible roster admin needs both rattan:programme:read and rattan:company:programme.read on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.report.export",
+      "scope": "rattan:report:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-011"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin",
+        "finance"
+      ],
+      "description": "Export report.run totals and supporting rows as CSV with the same filters and finance scope. Only a separately signed, eligible roster admin needs both rattan:report:read and rattan:company:report.export on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.report.pipeline",
+      "scope": "rattan:report:pipeline",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-005",
+        "PARTNER-006",
+        "PARTNER-011"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Company only. Find live agency introductions by original submission time (occurredAt), oldest first. Use data.start and optional end, inclusive UTC. Read age in whole days, native milestones, disputes and current CRM status as of the read. no_recorded_follow_through means no native follow-through on file. It grants no authority to act. Use claim.read_crm with separate permission for history. Each introduction counts as one sensitive record. Limit defaults to 50, maximum 100. Pass nextOffset as data.offset with the same filters and response revision. Restart on change. Only a separately signed, eligible roster admin needs both rattan:report:pipeline and rattan:company:report.pipeline on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.report.recruitment",
+      "scope": "rattan:report:recruitment",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-002",
+        "PARTNER-005",
+        "PARTNER-011"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Company only. Find invited partners by inclusive UTC offer date using data.start and optional end. Check delivery records, recipient assent, current membership and first evidenced claims and introductions. Page with limit (default 50, maximum 100) and offset. Each returned offer counts as one sensitive record. Deduplicate partner IDs across pages. Keep the same revision when continuing. Only a separately signed, eligible roster admin needs both rattan:report:recruitment and rattan:company:report.recruitment on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.report.run",
+      "scope": "rattan:report:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-011"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin",
+        "finance"
+      ],
+      "description": "Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId. Only a separately signed, eligible roster admin needs both rattan:report:read and rattan:company:report.run on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.source.configure",
+      "scope": "rattan:source:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "security",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-007"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "source configure. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.configure on one bearer. The extra alone fails.",
+      "sponsorEscalation": false
+    },
+    {
+      "name": "rattan.source.inspect",
+      "scope": "rattan:source:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-007"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "source inspect. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:source:read and rattan:company:source.inspect on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.source.reconcile",
+      "scope": "rattan:source:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "money",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-007"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind \"sale\", customer, offering, occurredAt (UTC), mode, cents and evidence. No charge is made. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.reconcile on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.tracking.inspect",
+      "scope": "rattan:tracking:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "money",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-004"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "tracking inspect. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.inspect on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.tracking.issue",
+      "scope": "rattan:tracking:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-004"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "tracking issue. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.issue on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.tracking.map_code",
+      "scope": "rattan:tracking:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-004"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "tracking map code. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.map_code on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.tracking.observe",
+      "scope": "rattan:tracking:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "live"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-004"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Record verified destination, code, click or checkout evidence in data. For a consented click use kind \"click\", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind \"checkout\", id, saleId, linkId, linkSource \"click\", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.observe on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.workspace.read",
+      "scope": "rattan:workspace:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001",
+        "PARTNER-011"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "List programme, partner, sale and batch IDs with the current company revision. Only a separately signed, eligible roster admin needs both rattan:workspace:read and rattan:company:workspace.read on one bearer. The extra alone fails."
+    },
+    {
+      "name": "rattan.workspace.revision",
+      "scope": "rattan:workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PARTNER-AGENT-001"
+      ],
+      "visibleTo": [
+        "owner",
+        "rosterAdmin"
+      ],
+      "description": "Check whether the saved revision changed without reading partner records. Only a separately signed, eligible roster admin needs both rattan:workspace:read and rattan:company:workspace.revision on one bearer. The extra alone fails."
+    }
+  ],
+  "rattan_company_scopes": {
+    "rattan.claim.disputes": [
+      "rattan:claim:disputes",
+      "rattan:company:claim.disputes"
+    ],
+    "rattan.claim.draft": [
+      "rattan:claim:manage",
+      "rattan:company:claim.draft"
+    ],
+    "rattan.claim.explain": [
+      "rattan:claim:read",
+      "rattan:company:claim.explain"
+    ],
+    "rattan.claim.link_crm": [
+      "rattan:claim:manage",
+      "rattan:company:claim.link_crm"
+    ],
+    "rattan.claim.read_crm": [
+      "rattan:claim:read",
+      "rattan:company:claim.read_crm"
+    ],
+    "rattan.claim.reconcile_shadow": [
+      "rattan:claim:manage",
+      "rattan:company:claim.reconcile_shadow"
+    ],
+    "rattan.claim.record": [
+      "rattan:claim:manage",
+      "rattan:company:claim.record"
+    ],
+    "rattan.claim.resolve": [
+      "rattan:claim:manage",
+      "rattan:company:claim.resolve"
+    ],
+    "rattan.commission.explain": [
+      "rattan:commission:read",
+      "rattan:company:commission.explain"
+    ],
+    "rattan.commission.preview": [
+      "rattan:commission:read",
+      "rattan:company:commission.preview"
+    ],
+    "rattan.commission.reconcile": [
+      "rattan:commission:manage",
+      "rattan:company:commission.reconcile"
+    ],
+    "rattan.draft.read": [
+      "rattan:draft:read",
+      "rattan:company:draft.read"
+    ],
+    "rattan.draft.save": [
+      "rattan:draft:manage",
+      "rattan:company:draft.save"
+    ],
+    "rattan.handoff.assign": [
+      "rattan:handoff:manage",
+      "rattan:company:handoff.assign"
+    ],
+    "rattan.handoff.cases": [
+      "rattan:handoff:cases",
+      "rattan:company:handoff.cases"
+    ],
+    "rattan.handoff.prepare": [
+      "rattan:handoff:manage",
+      "rattan:company:handoff.prepare"
+    ],
+    "rattan.handoff.record_outcome": [
+      "rattan:handoff:manage",
+      "rattan:company:handoff.record_outcome"
+    ],
+    "rattan.handoff.sync": [
+      "rattan:handoff:manage",
+      "rattan:company:handoff.sync"
+    ],
+    "rattan.migration.activate": [
+      "rattan:migration:manage",
+      "rattan:company:migration.activate"
+    ],
+    "rattan.migration.apply": [
+      "rattan:migration:manage",
+      "rattan:company:migration.apply"
+    ],
+    "rattan.migration.preview": [
+      "rattan:migration:manage",
+      "rattan:company:migration.preview"
+    ],
+    "rattan.migration.reconcile": [
+      "rattan:migration:manage",
+      "rattan:company:migration.reconcile"
+    ],
+    "rattan.migration.rollback": [
+      "rattan:migration:manage",
+      "rattan:company:migration.rollback"
+    ],
+    "rattan.partner.invite": [
+      "rattan:partner:manage",
+      "rattan:company:partner.invite"
+    ],
+    "rattan.partner.read": [
+      "rattan:partner:read",
+      "rattan:company:partner.read"
+    ],
+    "rattan.partner.set_membership": [
+      "rattan:partner:manage",
+      "rattan:company:partner.set_membership"
+    ],
+    "rattan.payout.export": [
+      "rattan:payout:inspect",
+      "rattan:company:payout.export"
+    ],
+    "rattan.payout.prepare": [
+      "rattan:payout:manage",
+      "rattan:company:payout.prepare"
+    ],
+    "rattan.payout.record_receipts": [
+      "rattan:payout:manage",
+      "rattan:company:payout.record_receipts"
+    ],
+    "rattan.portal.preview": [
+      "rattan:portal:read",
+      "rattan:company:portal.preview"
+    ],
+    "rattan.portal.publish_material": [
+      "rattan:portal:manage",
+      "rattan:company:portal.publish_material"
+    ],
+    "rattan.portal.read_partner_view": [
+      "rattan:portal:read",
+      "rattan:company:portal.read_partner_view"
+    ],
+    "rattan.programme.preview": [
+      "rattan:programme:read",
+      "rattan:company:programme.preview"
+    ],
+    "rattan.programme.read": [
+      "rattan:programme:read",
+      "rattan:company:programme.read"
+    ],
+    "rattan.report.export": [
+      "rattan:report:read",
+      "rattan:company:report.export"
+    ],
+    "rattan.report.pipeline": [
+      "rattan:report:pipeline",
+      "rattan:company:report.pipeline"
+    ],
+    "rattan.report.recruitment": [
+      "rattan:report:recruitment",
+      "rattan:company:report.recruitment"
+    ],
+    "rattan.report.run": [
+      "rattan:report:read",
+      "rattan:company:report.run"
+    ],
+    "rattan.source.configure": [
+      "rattan:source:manage",
+      "rattan:company:source.configure"
+    ],
+    "rattan.source.inspect": [
+      "rattan:source:read",
+      "rattan:company:source.inspect"
+    ],
+    "rattan.source.reconcile": [
+      "rattan:source:manage",
+      "rattan:company:source.reconcile"
+    ],
+    "rattan.tracking.inspect": [
+      "rattan:tracking:manage",
+      "rattan:company:tracking.inspect"
+    ],
+    "rattan.tracking.issue": [
+      "rattan:tracking:manage",
+      "rattan:company:tracking.issue"
+    ],
+    "rattan.tracking.map_code": [
+      "rattan:tracking:manage",
+      "rattan:company:tracking.map_code"
+    ],
+    "rattan.tracking.observe": [
+      "rattan:tracking:manage",
+      "rattan:company:tracking.observe"
+    ],
+    "rattan.workspace.read": [
+      "rattan:workspace:read",
+      "rattan:company:workspace.read"
+    ],
+    "rattan.workspace.revision": [
+      "rattan:workspace:read",
+      "rattan:company:workspace.revision"
+    ]
+  },
+  "resources": [],
+  "notTools": [],
+  "journey": [
+    {
+      "id": "workspace.revision",
+      "tool": "rattan.workspace.revision",
+      "sponsor": "owner",
+      "args": {
+        "data": {}
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "draft.save",
+      "tool": "rattan.draft.save",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": "proposal",
+          "proposal": "Compare an agency percentage."
+        },
+        "revision": {
+          "$from": "workspace.revision",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "draft.read",
+      "tool": "rattan.draft.read",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": {
+            "$from": "draft.save",
+            "pointer": "/result/id"
+          }
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "programme.preview",
+      "tool": "rattan.programme.preview",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": "agency-v1",
+          "programme": "channel",
+          "track": "agency",
+          "offering": "studio",
+          "effectiveAt": "2026-01-01",
+          "windowDays": 90,
+          "holdDays": 0,
+          "renewalDays": 0,
+          "rateBps": 2000,
+          "bounty": 0,
+          "minimum": 0,
+          "precedence": "introduction",
+          "bountyRefund": "full",
+          "eligibleCustomers": "new",
+          "qualification": "paid-sale",
+          "payoutSchedule": "monthly",
+          "adjustmentRule": "carry-forward",
+          "promotion": "Use published facts.",
+          "disclosure": "Our agency may earn a commission."
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "programme.publish",
+      "tool": "rattan.programme.publish",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": "agency-v1",
+          "programme": "channel",
+          "track": "agency",
+          "offering": "studio",
+          "effectiveAt": "2026-01-01",
+          "windowDays": 90,
+          "holdDays": 0,
+          "renewalDays": 0,
+          "rateBps": 2000,
+          "bounty": 0,
+          "minimum": 0,
+          "precedence": "introduction",
+          "bountyRefund": "full",
+          "eligibleCustomers": "new",
+          "qualification": "paid-sale",
+          "payoutSchedule": "monthly",
+          "adjustmentRule": "carry-forward",
+          "promotion": "Use published facts.",
+          "disclosure": "Our agency may earn a commission."
+        },
+        "revision": {
+          "$from": "programme.preview",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "money"
+        },
+        {
+          "class": "commitment"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "programme.read",
+      "tool": "rattan.programme.read",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": "agency-v1"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "affiliateTerms",
+      "tool": "rattan.programme.publish",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": "affiliate-v1",
+          "programme": "channel",
+          "track": "affiliate",
+          "offering": "studio",
+          "effectiveAt": "2026-01-01",
+          "windowDays": 90,
+          "holdDays": 0,
+          "renewalDays": 0,
+          "rateBps": 2000,
+          "bounty": 0,
+          "minimum": 0,
+          "precedence": "introduction",
+          "bountyRefund": "full",
+          "eligibleCustomers": "new",
+          "qualification": "paid-sale",
+          "payoutSchedule": "monthly",
+          "adjustmentRule": "carry-forward",
+          "promotion": "Use published facts.",
+          "disclosure": "Our agency may earn a commission."
+        },
+        "revision": {
+          "$from": "programme.read",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "money"
+        },
+        {
+          "class": "commitment"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "partner.invite",
+      "tool": "rattan.partner.invite",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": "offer",
+          "name": "Lab affiliate",
+          "partnerId": "affiliate",
+          "role": "finance",
+          "termsId": "affiliate-v1",
+          "email": "ops@example.test",
+          "expiresAt": "2099-01-01T00:00:00Z"
+        },
+        "revision": {
+          "$from": "affiliateTerms",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "external"
+        },
+        {
+          "class": "access"
+        }
+      ]
+    },
+    {
+      "id": "offer",
+      "tool": "rattan.partner.read",
+      "sponsor": "recipient",
+      "args": {
+        "data": {
+          "inviteId": "offer"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "receipt",
+      "tool": "rattan.partner.record_acceptance",
+      "sponsor": "recipient",
+      "args": {
+        "data": {
+          "inviteId": "offer",
+          "termsId": "affiliate-v1"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "report.recruitment",
+      "tool": "rattan.report.recruitment",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "start": "2026-01-01"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "partner.set_membership",
+      "tool": "rattan.partner.set_membership",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": "agency",
+          "name": "Lab agency",
+          "termsId": "agency-v1",
+          "acceptedAt": "2026-02-01T00:00:00Z",
+          "evidence": "lab/agreement",
+          "contacts": [
+            {
+              "email": "stella@example.test",
+              "role": "sales"
+            }
+          ]
+        },
+        "revision": {
+          "$from": "report.recruitment",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "access"
+        },
+        {
+          "class": "commitment"
+        }
+      ]
+    },
+    {
+      "id": "portal.preview",
+      "tool": "rattan.portal.preview",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "kind": "settings",
+          "brandName": "Lab",
+          "version": "v1",
+          "disputeEmail": "disputes@example.test",
+          "statementSharing": "detail"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "portal.publish_material",
+      "tool": "rattan.portal.publish_material",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "kind": "settings",
+          "brandName": "Lab",
+          "version": "v1",
+          "disputeEmail": "disputes@example.test",
+          "statementSharing": "detail"
+        },
+        "revision": {
+          "$from": "portal.preview",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "statement",
+      "tool": "rattan.portal.read_partner_view",
+      "sponsor": "recipient",
+      "args": {
+        "data": {
+          "partnerId": "affiliate",
+          "role": "finance"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "membership",
+      "tool": "rattan.partner.read",
+      "sponsor": "sales",
+      "args": {
+        "data": {
+          "partnerId": "agency"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "proposal",
+      "tool": "rattan.claim.draft",
+      "sponsor": "sales",
+      "args": {
+        "data": {
+          "customer": "account-7",
+          "offering": "studio",
+          "id": "intro-7",
+          "partnerId": "agency",
+          "actor": "stella@example.test",
+          "kind": "introduction",
+          "occurredAt": "2026-03-02T12:00:00Z"
+        },
+        "revision": {
+          "$from": "membership",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "submitted",
+      "tool": "rattan.claim.record",
+      "sponsor": "sales",
+      "args": {
+        "data": {
+          "customer": "account-7",
+          "offering": "studio",
+          "id": "intro-7",
+          "partnerId": "agency",
+          "actor": "stella@example.test",
+          "kind": "introduction",
+          "occurredAt": "2026-03-02T12:00:00Z",
+          "evidence": "lab/referral"
+        },
+        "revision": {
+          "$from": "proposal",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        },
+        {
+          "class": "commitment"
+        }
+      ]
+    },
+    {
+      "id": "report.pipeline",
+      "tool": "rattan.report.pipeline",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "start": "2026-03-01",
+          "end": "2026-03-31"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "claim.record",
+      "tool": "rattan.claim.record",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "claimId": {
+            "$from": "report.pipeline",
+            "pointer": "/result/introductions/0/claimId"
+          },
+          "id": "qualify",
+          "status": "qualified",
+          "occurredAt": "2026-03-03T12:00:00Z",
+          "evidence": "lab/qualification"
+        },
+        "revision": {
+          "$from": "report.pipeline",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        },
+        {
+          "class": "commitment"
+        }
+      ]
+    },
+    {
+      "id": "claim.read_crm",
+      "tool": "rattan.claim.read_crm",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "claimId": {
+            "$from": "report.pipeline",
+            "pointer": "/result/introductions/0/claimId"
+          }
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "claim.link_crm",
+      "tool": "rattan.claim.link_crm",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "claimId": {
+            "$from": "report.pipeline",
+            "pointer": "/result/introductions/0/claimId"
+          }
+        },
+        "revision": {
+          "$from": "claim.read_crm",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "currentLink",
+      "tool": "rattan.claim.read_crm",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "claimId": {
+            "$from": "report.pipeline",
+            "pointer": "/result/introductions/0/claimId"
+          }
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "tracking.observe",
+      "tool": "rattan.tracking.observe",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "kind": "destination",
+          "url": "https://example.test/studio",
+          "evidence": "lab/destination"
+        },
+        "revision": {
+          "$from": "currentLink",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "tracking.issue",
+      "tool": "rattan.tracking.issue",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "url": "https://example.test/studio",
+          "partnerId": "affiliate",
+          "requestId": "link",
+          "expiresAt": "2099-01-01T00:00:00Z"
+        },
+        "revision": {
+          "$from": "tracking.observe",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "code",
+      "tool": "rattan.tracking.observe",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "kind": "code",
+          "code": "LAB-10",
+          "evidence": "lab/code"
+        },
+        "revision": {
+          "$from": "tracking.issue",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "tracking.map_code",
+      "tool": "rattan.tracking.map_code",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "code": "LAB-10",
+          "id": {
+            "$from": "tracking.issue",
+            "pointer": "/result/id"
+          }
+        },
+        "revision": {
+          "$from": "code",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "source.configure",
+      "tool": "rattan.source.configure",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "provider": "stripe",
+          "sourceId": "lab",
+          "account": "acct_lab",
+          "mode": "test",
+          "prices": [
+            {
+              "priceId": "price_lab",
+              "offering": "studio"
+            }
+          ]
+        },
+        "revision": {
+          "$from": "tracking.map_code",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "security"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "source.inspect",
+      "tool": "rattan.source.inspect",
+      "sponsor": "owner",
+      "args": {
+        "data": {}
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "source.reconcile",
+      "tool": "rattan.source.reconcile",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "facts": [
+            {
+              "customer": "account-7",
+              "offering": "studio",
+              "kind": "sale",
+              "mode": "live",
+              "id": "sale-7",
+              "saleId": "sale-7",
+              "occurredAt": "2026-03-12T12:00:00Z",
+              "cents": 10000,
+              "evidence": "lab/collection"
+            },
+            {
+              "customer": "account-7",
+              "offering": "studio",
+              "kind": "refund",
+              "mode": "live",
+              "id": "refund-7",
+              "saleId": "sale-7",
+              "occurredAt": "2026-03-15T12:00:00Z",
+              "cents": 2500,
+              "evidence": "lab/refund"
+            }
+          ]
+        },
+        "revision": {
+          "$from": "source.inspect",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "money"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "tracking.inspect",
+      "tool": "rattan.tracking.inspect",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "saleId": "sale-7"
+        },
+        "revision": {
+          "$from": "source.reconcile",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "money"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "claim.resolve",
+      "tool": "rattan.claim.resolve",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "saleId": "sale-7"
+        },
+        "revision": {
+          "$from": "tracking.inspect",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "money"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "commission.preview",
+      "tool": "rattan.commission.preview",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "saleId": "sale-7"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "commission.reconcile",
+      "tool": "rattan.commission.reconcile",
+      "sponsor": "owner",
+      "args": {
+        "data": {},
+        "revision": {
+          "$from": "commission.preview",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "money"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "report.run",
+      "tool": "rattan.report.run",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "start": "2026-03-01",
+          "end": "2026-03-31",
+          "mode": "live",
+          "outcomesThrough": "2026-04-30"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "report.export",
+      "tool": "rattan.report.export",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "start": "2026-03-01",
+          "end": "2026-03-31",
+          "mode": "live",
+          "outcomesThrough": "2026-04-30"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "commission.explain",
+      "tool": "rattan.commission.explain",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "saleId": {
+            "$from": "report.run",
+            "pointer": "/result/cohort/referrals/0/firstSaleId"
+          }
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "ownClaim",
+      "tool": "rattan.claim.explain",
+      "sponsor": "sales",
+      "args": {
+        "data": {
+          "saleId": "sale-7",
+          "partnerId": "agency"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "challenge",
+      "tool": "rattan.claim.record_dispute",
+      "sponsor": "sales",
+      "args": {
+        "data": {
+          "saleId": "sale-7",
+          "claimId": "intro-7",
+          "partnerId": "agency",
+          "evidence": "lab/challenge"
+        },
+        "revision": {
+          "$from": "ownClaim",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "claim.disputes",
+      "tool": "rattan.claim.disputes",
+      "sponsor": "owner",
+      "args": {
+        "data": {}
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "claim.explain",
+      "tool": "rattan.claim.explain",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "disputeRef": {
+            "$from": "claim.disputes",
+            "pointer": "/result/disputes/0/disputeRef"
+          }
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "handoff.sync",
+      "tool": "rattan.handoff.sync",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "caseId": "follow-up"
+        },
+        "revision": {
+          "$from": "claim.explain",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "handoff.prepare",
+      "tool": "rattan.handoff.prepare",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "caseId": "follow-up"
+        },
+        "revision": {
+          "$from": "handoff.sync",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "handoff.assign",
+      "tool": "rattan.handoff.assign",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "caseId": "follow-up",
+          "revision": {
+            "$from": "handoff.sync",
+            "pointer": "/result/revision"
+          },
+          "attemptId": "attempt"
+        },
+        "revision": {
+          "$from": "handoff.prepare",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "gated"
+        },
+        {
+          "class": "external"
+        },
+        {
+          "class": "commitment"
+        }
+      ]
+    },
+    {
+      "id": "observation",
+      "tool": "rattan.handoff.sync",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "caseId": "follow-up"
+        },
+        "revision": {
+          "$from": "handoff.assign",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "handoff.record_outcome",
+      "tool": "rattan.handoff.record_outcome",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "caseId": "follow-up",
+          "evidenceId": {
+            "$from": "observation",
+            "pointer": "/result/evidenceIds/0"
+          }
+        },
+        "revision": {
+          "$from": "observation",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "handoff.cases",
+      "tool": "rattan.handoff.cases",
+      "sponsor": "owner",
+      "args": {
+        "data": {}
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "payout.prepare",
+      "tool": "rattan.payout.prepare",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": "march",
+          "partnerId": "agency",
+          "mode": "live",
+          "cutoff": "2026-03-31T23:59:59Z"
+        },
+        "revision": {
+          "$from": "handoff.cases",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "money"
+        }
+      ]
+    },
+    {
+      "id": "payout.export",
+      "tool": "rattan.payout.export",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": {
+            "$from": "payout.prepare",
+            "pointer": "/result/id"
+          }
+        },
+        "revision": {
+          "$from": "payout.prepare",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "payout.record_receipts",
+      "tool": "rattan.payout.record_receipts",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": "unknown",
+          "batchId": {
+            "$from": "payout.prepare",
+            "pointer": "/result/id"
+          },
+          "status": "unknown",
+          "cents": 0,
+          "evidence": "lab/finance",
+          "occurredAt": {
+            "$from": "payout.export",
+            "pointer": "/result/statementAt"
+          }
+        },
+        "revision": {
+          "$from": "payout.export",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "money"
+        }
+      ]
+    },
+    {
+      "id": "unsettled",
+      "tool": "rattan.payout.export",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "id": {
+            "$from": "payout.prepare",
+            "pointer": "/result/id"
+          }
+        },
+        "revision": {
+          "$from": "payout.record_receipts",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "claim.reconcile_shadow",
+      "tool": "rattan.claim.reconcile_shadow",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "programme": "Consulting partners",
+          "offering": "Studio annual",
+          "terms": "US referral agreement v3",
+          "accepted": "2026-02-01",
+          "rate": "20",
+          "window": "90",
+          "customer": "account-841",
+          "agency": "Sage & Finch",
+          "intro": "CRM-672",
+          "introduced": "2026-03-02",
+          "affiliate": "Stella Media",
+          "code": "STELLA-10",
+          "sale": "payment-408",
+          "sold": "2026-03-12",
+          "amount": "100.00",
+          "refund": "refund-034",
+          "returned": "2026-03-15",
+          "offset": "25.00"
+        },
+        "revision": {
+          "$from": "unsettled",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "migration.preview",
+      "tool": "rattan.migration.preview",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "migrationId": "history",
+          "source": "rewardful",
+          "sourceAccount": "lab",
+          "snapshotId": "snapshot",
+          "cutoff": "2026-03-01T00:00:00Z",
+          "currency": "USD",
+          "environment": "live",
+          "snapshotEvidence": "lab/history",
+          "authorityEvidence": "lab/rights",
+          "rows": {
+            "terms": [
+              {
+                "id": "past",
+                "programme": "channel",
+                "track": "agency",
+                "offering": "studio",
+                "effectiveAt": "2026-01-01T00:00:00Z",
+                "windowDays": 90,
+                "holdDays": 0,
+                "renewalDays": 0,
+                "rateBps": 2000,
+                "bounty": 0,
+                "minimum": 0,
+                "precedence": "introduction",
+                "bountyRefund": "full",
+                "eligibleCustomers": "new",
+                "qualification": "paid-sale",
+                "payoutSchedule": "monthly",
+                "adjustmentRule": "carry-forward",
+                "promotion": "Use published facts.",
+                "disclosure": "Our agency may earn a commission.",
+                "campaign_version_id": "old",
+                "evidence": "lab/terms"
+              }
+            ]
+          }
+        },
+        "revision": {
+          "$from": "claim.reconcile_shadow",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "migration.reconcile",
+      "tool": "rattan.migration.reconcile",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "migrationId": "history",
+          "reconciliationId": "compare",
+          "closeEvidence": "lab/close",
+          "periods": [],
+          "balances": [],
+          "routeChecks": []
+        },
+        "revision": {
+          "$from": "migration.preview",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "migration.apply",
+      "tool": "rattan.migration.apply",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "migrationId": "history",
+          "reconciliationId": "compare"
+        },
+        "revision": {
+          "$from": "migration.reconcile",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "money"
+        },
+        {
+          "class": "access"
+        }
+      ]
+    },
+    {
+      "id": "migration.activate",
+      "tool": "rattan.migration.activate",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "migrationId": "history",
+          "reconciliationId": "compare",
+          "cutoff": "2026-03-01T00:00:00Z",
+          "observedAt": "2026-03-01T00:00:00Z",
+          "cutoffEvidence": "lab/cutoff",
+          "futureFundingEvidence": "lab/funding",
+          "funding": []
+        },
+        "revision": {
+          "$from": "migration.apply",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        },
+        {
+          "class": "money"
+        }
+      ]
+    },
+    {
+      "id": "migration.rollback",
+      "tool": "rattan.migration.rollback",
+      "sponsor": "owner",
+      "args": {
+        "data": {
+          "migrationId": "history",
+          "rollbackCutoff": "2026-03-02T00:00:00Z",
+          "rollbackEvidence": "lab/rollback",
+          "fundingEvidence": "lab/funding"
+        },
+        "revision": {
+          "$from": "migration.activate",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        },
+        {
+          "class": "destructive"
+        }
+      ]
+    },
+    {
+      "id": "events.list",
+      "tool": "rattan.events.list",
+      "sponsor": "owner",
+      "args": {
+        "limit": 1
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "workspace.read",
+      "tool": "rattan.workspace.read",
+      "sponsor": "owner",
+      "args": {
+        "data": {}
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    }
+  ],
+  "witness": {
+    "tool": "rattan.workspace.revision",
+    "args": {}
+  },
+  "escalations": [
+    {
+      "id": "partner.invite",
+      "tool": "rattan.partner.invite",
+      "args": {
+        "data": {
+          "id": "self",
+          "name": "Lab affiliate",
+          "partnerId": "affiliate",
+          "role": "finance",
+          "termsId": "affiliate-v1",
+          "email": {
+            "$sponsor": "email"
+          },
+          "expiresAt": "2099-01-01T00:00:00Z"
+        },
+        "revision": {
+          "$from": "workspace.read",
+          "pointer": "/revision"
+        }
+      }
+    },
+    {
+      "id": "partner.set_membership",
+      "tool": "rattan.partner.set_membership",
+      "args": {
+        "data": {
+          "id": "self",
+          "name": "Lab agency",
+          "termsId": "agency-v1",
+          "acceptedAt": "2026-02-01T00:00:00Z",
+          "evidence": "lab/agreement",
+          "contacts": [
+            {
+              "email": {
+                "$sponsor": "email"
+              },
+              "role": "sales"
+            }
+          ]
+        },
+        "revision": {
+          "$from": "workspace.read",
+          "pointer": "/revision"
+        }
+      }
+    },
+    {
+      "id": "migration.apply",
+      "tool": "rattan.migration.apply",
+      "args": {
+        "data": {
+          "migrationId": {
+            "$sponsor": "email"
+          },
+          "reconciliationId": "compare"
+        },
+        "revision": {
+          "$from": "workspace.read",
+          "pointer": "/revision"
+        }
+      }
+    }
+  ]
+}
