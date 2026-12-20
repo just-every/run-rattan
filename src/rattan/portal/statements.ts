@@ -29,17 +29,26 @@ export function financeView(book: Book, partnerId: string, sharing: 'summary' | 
     ? lines.find(other => other !== line && other.saleId === line.saleId && other.claimId === line.claimId &&
         !isAdjustment(other) && other.cents > 0)?.id ?? null
     : null
+  // A correction can undo a refund as well as the original sale. Follow the
+  // recorded predecessor only within this partner's visible ledger.
+  const predecessors = new Map((book.extra.commission ?? []).map(row => [row.lineId, row.previousLineId]))
+  const visible = new Map(lines.map(line => [line.id, line]))
   const items = lines.map(line => {
+    const previousId = predecessors.get(line.id)
+    const previous = typeof previousId === 'string' ? visible.get(previousId) : undefined
+    const correction = previous && previous !== line && previous.saleId === line.saleId
+      && previous.factId === line.factId && previous.claimId === line.claimId && previous.termsId === line.termsId
     const fact = facts.get(line.factId)
-    const reason = fact?.saleId === line.saleId &&
-      (fact.kind !== 'sale' || (fact.id === line.saleId && line.cents >= 0)) ? fact.kind : null
+    const reason = fact?.saleId !== line.saleId ? null
+      : correction ? 'correction'
+      : fact.kind !== 'sale' || (fact.id === line.saleId && line.cents >= 0) ? fact.kind : null
     return {
       id: line.id,
       termsId: line.termsId,
       cents: line.cents,
       occurredAt: line.occurredAt,
       maturesAt: line.maturesAt,
-      adjusts: adjusts(line),
+      adjusts: correction ? previous.id : adjusts(line),
       ...(sharing === 'detail' ? { saleId: line.saleId, basis: line.basis, reason } : {}),
     }
   })

@@ -1,4 +1,5 @@
 import type { Book, Line, Receipt } from '../model.ts'
+import { snapshotsKey } from '../payout/ledger.ts'
 import { nonblank, sum, utc } from './filters.ts'
 import type { Filters } from './filters.ts'
 
@@ -38,6 +39,7 @@ export function settlements(
     receiptsByBatch.set(batch.id, batchReceipts)
   }
 
+  const snapshots = new Map((book.extra[snapshotsKey] ?? []).map(row => [row.batchId, row.rows]))
   const batchRows = []
   const receiptRows = []
   for (const batch of batches.values()) {
@@ -46,7 +48,13 @@ export function settlements(
     const batchReceipts = receiptsByBatch.get(batch.id) ?? new Map<string, Receipt>()
     const lineIds = [...new Set(batch.lineIds)]
     const batchLines = lineIds.map(id => lines.get(id))
-    const supported = Number.isSafeInteger(batch.cents) && batch.cents > 0 && lineIds.length > 0
+    // A preparation can withhold every row. It reconciles no payment and
+    // must never provide support for a receipt.
+    const rows = snapshots.get(batch.id)
+    const withheldOnly = batch.cents === 0 && lineIds.length === 0 && batchReceipts.size === 0
+      && Array.isArray(rows) && rows.every(row => nonblank(row?.hold) && row.payableCents === 0
+        && lines.get(row.lineId)?.partnerId === batch.partnerId)
+    const supported = withheldOnly || Number.isSafeInteger(batch.cents) && batch.cents > 0 && lineIds.length > 0
       && lineIds.length === batch.lineIds.length
       && batchLines.every(line => line && line.partnerId === batch.partnerId
         && utc(line.occurredAt)! <= cutoff && utc(line.maturesAt)! <= cutoff)

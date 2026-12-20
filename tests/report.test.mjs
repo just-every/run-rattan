@@ -200,3 +200,24 @@ test('invalid filters fail closed and CSV encodes text formulas, quotes and mult
   assert.ok(csv.includes('"\' \t\u200B=HYPERLINK(""example"")\nnext"'))
   assert.ok(csv.includes('"\'=Agency A"'))
 })
+
+test('An empty payout needs a matching nonpayable snapshot and no receipts', () => {
+  const book = bookWithHistory()
+  const empty = { ...book.batches[0], id: 'empty', cents: 0, lineIds: [] }
+  book.batches.push(empty)
+  const flagged = () => run(book, jan, finance).exceptions.some(row =>
+    row.code === 'batch_not_reconciled' && row.recordId === empty.id)
+  assert.equal(flagged(), true)
+  const row = { lineId: 'line-a', hold: 'collection-reserved', payableCents: 0 }
+  book.extra['payout.batches'] = [{ batchId: empty.id, rows: [row] }]
+  assert.equal(flagged(), false)
+  row.payableCents = 1
+  assert.equal(flagged(), true)
+  row.payableCents = 0
+  row.lineId = 'original-rival-line'
+  assert.equal(flagged(), true)
+  row.lineId = 'line-a'
+  book.receipts.push({ ...book.receipts[0], batchId: empty.id, id: 'unsupported' })
+  assert.equal(flagged(), true)
+  assert.equal(run(book, jan, finance).receipts.some(row => row.id === 'unsupported'), false)
+})
