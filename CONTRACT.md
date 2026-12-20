@@ -207,7 +207,8 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 | MCP tool | Job | Core | Risk classes |
 | --- | --- | --- | --- |
 | `workspace.revision`, `workspace.read` | Check freshness or read workspace identifiers | PARTNER-011 | standard, sensitive |
-| `draft.save`, `draft.read` | Save a private proposal and retrieve its assumptions and unresolved terms by ID | PARTNER-001 | standard, sensitive |
+| `draft.save` | Save a private programme proposal for the owner. | PARTNER-001 | standard, sensitive |
+| `draft.read` | Retrieve one saved proposal, its assumptions and unresolved terms by ID. Each fresh read counts as one sensitive record regardless of the number of partners. | PARTNER-001 | sensitive |
 | `programme.read`, `programme.preview`, `programme.publish` | Read terms, preview cohorts and publish a dated programme revision | PARTNER-001 | sensitive, money, commitment, live |
 | `partner.read`, `partner.invite`, `partner.set_membership`, `partner.record_acceptance` | Inspect eligible partners, issue invitations and manage memberships or record evidenced consent | PARTNER-002, PARTNER-012 | standard, external, commitment, accounts, access, sensitive, destructive |
 | `portal.preview`, `portal.publish_material`, `portal.read_partner_view` | Prepare or update kit and assigned assets, inspect the view and statements that a named role can access | PARTNER-003, PARTNER-011 | standard, external, access, sensitive, live |

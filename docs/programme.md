@@ -185,7 +185,10 @@ Use the [company delegation](#company-delegation) rules above. Request only the 
    required. A changed proposal needs a fresh ID. An identical submission at
    the current revision returns the existing ID.
 3. Call `rattan.draft.read` with `rattan:draft:read` and only the saved `id` under
-   `data`. Compare the returned proposal and assumptions. Give the owner the ID
+   `data`. Each fresh read of one proposal counts as one sensitive record, even
+   with many partners. The per-call and daily limits both apply. Resuming an
+   approved read checks current access and policy again without adding another
+   charge. Compare the returned proposal and assumptions. Give the owner the ID
    and the unresolved fields and reasons or calculation examples. The owner can
    open **Programme drafts** from Statements at `/app`. Validation reflects the
    save date. Preview again before any separately authorised publication.
@@ -193,6 +196,28 @@ Use the [company delegation](#company-delegation) rules above. Request only the 
 Report the exact tool, scope and refusal if denied. Keep the draft in the reply
 if unsaved. A draft or a ready preview grants no financial approval. Do not
 publish terms, invite partners or initiate a settlement while drafting.
+
+### Check draft read limits locally
+
+After the pinned frozen install and `pnpm run build:app`, run the
+[disposable Worker test](../tests/draft-policy.test.mjs) from the checkout.
+
+```sh
+RATTAN_BUILT_WORKER=1 node --test --test-concurrency=1 tests/draft-policy.test.mjs
+```
+
+The owner sponsors a manager with `rattan:draft:read`. The test calls
+`rattan.draft.read` with `{"data":{"id":"studio"}}` under a signed sensitive
+rule with `max: 1`, `max_per_day: 2` and a block outside those limits. It
+prints the decision, facts and actual usage before and after each call. A
+separate agent adds a second partner. A second disposable store starts the
+reader at zero usage with both partners already present.
+
+To compare builds, also set `RATTAN_BASE_WORKER` to the absolute path of the
+previous build’s saved `dist/server` directory. The test also reopens the
+same local store across builds to check that the original review, usage and
+owner’s draft survive rollback. Switching back restores the previous
+measurement for fresh reads. Leave historical decisions and usage intact.
 
 ## Historical inputs and shared scopes
 

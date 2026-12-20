@@ -61,12 +61,15 @@ function save(book:Book,input:Data,ctx:Context) {
   return {id}
 }
 
+// Admission and execution must select the same single record by ID.
+export function selectDraft(book:Book,input:Data,ctx:Context) {
+  const id=draftId(input,ctx)
+  const matches=programmeDrafts(book).filter(item=>item.id===id)
+  if(matches.length!==1||Object.keys(input).length!==1)throw Error('Supply an existing draft ID only')
+  return matches
+}
+
 export const drafts:Commands={
   'draft.save':save,
-  'draft.read':(book,input,ctx)=>{
-    const id=draftId(input,ctx)
-    const draft=programmeDrafts(book).find(item=>item.id===id)
-    if(!draft||Object.keys(input).length!==1)throw Error('Supply an existing draft ID only')
-    return structuredClone(draft)
-  },
+  'draft.read':(book,input,ctx)=>structuredClone(selectDraft(book,input,ctx)[0]),
 }
