@@ -1,7 +1,7 @@
 {
-  "version": "0.1.10",
-  "previousVersion": "0.1.9",
-  "publicReleaseNotes": "Owners can now inspect a referral’s current CRM link and history, withdraw a wrong link and record a verified replacement. The timeline distinguishes previous links and withdrawals from the current link. Qualification, credit, commission and settlement stay intact.",
+  "version": "0.1.11",
+  "previousVersion": "0.1.10",
+  "publicReleaseNotes": "This maintenance release updates the app and mail dependencies, including Vite, Babel’s semver dependency, Hono, Seroval, Undici and Zod. It keeps rer 0.2.248 and the existing claim, commission and settlement rules.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -29,5 +29,5 @@
     "0030_business_retired.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Use a fresh owner call to rattan.claim.read_crm with data.claimId before acting and after every write or lost acknowledgement. A replayed write is a historical receipt. Follow docs/programme.md for withdrawal and correction with rattan.claim.link_crm. The authorised host must approve delivery and independently verify the upstream record. Never infer contact permission or redeliver automatically. No new migration. Before returning to 0.1.9, enable Business Stop and isolate old readers, including the UI and cached packets. Old lookups can replay obsolete links or contact details. Keep the latest store with all claims, withdrawal markers, revisions, history, grants and receipts. Resume only on a compatible build after checking current links and history. Never repeat settlement."
+  "agentUpdateInstructions": "Rebuild from the frozen lock. The mail copy now has a recorded Base source and its own refreshed lock. No new migration or delivery is required. To return to 0.1.10, enable Business Stop, switch back with the current store intact and check claim history, current CRM links and settlement balances before resuming. Never redeliver or repeat a settlement."
 }

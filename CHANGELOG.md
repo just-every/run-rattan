@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.11 · 2026-12-20
+
+This maintenance release updates the app and mail dependencies, including Vite, Babel’s semver dependency, Hono, Seroval, Undici and Zod. It keeps rer 0.2.248 and the existing claim, commission and settlement rules.
+
+Rebuild from the frozen lock. The mail copy now has a recorded Base source and its own refreshed lock. No new migration or delivery is required.
+
+To return to 0.1.10, enable Business Stop, switch back with the current store intact and check claim history, current CRM links and settlement balances before resuming. Never redeliver or repeat a settlement.
+
 ## 0.1.10 · 2026-12-20
 
 Owners can now inspect a referral’s current CRM link and history, withdraw a wrong link and record a verified replacement. The timeline distinguishes previous links and withdrawals from the current link. Qualification, credit, commission and settlement stay intact.
