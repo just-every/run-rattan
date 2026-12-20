@@ -70,7 +70,7 @@ type Preparation = { plan: Plan; actor: string; at: string }
 type ContributionRequest = { revision: string; reservation: Reservation; actor: string; at: string }
 type RecordedObservation = { evidence: Observation; recordedBy: string; recordedAt: string }
 
-type ActionCase = {
+export type ActionCase = {
   id: string
   agent: string
   preparations: Preparation[]
@@ -83,16 +83,16 @@ function requireOperator(ctx: Context): void {
   if (!isCompany(ctx)) throw new Error('Owner action or company delegation required')
 }
 
-function cases(book: Book): ActionCase[] {
+export function cases(book: Book): ActionCase[] {
   // This namespace is written only by these commands.
   return (book.extra.actions ?? []) as ActionCase[]
 }
 
-function prepared(action: ActionCase): Preparation {
+export function prepared(action: ActionCase): Preparation {
   return action.preparations[action.preparations.length - 1]!
 }
 
-function lastAttempt(action: ActionCase): Attempt | undefined {
+export function lastAttempt(action: ActionCase): Attempt | undefined {
   return action.attempts[action.attempts.length - 1]
 }
 
@@ -121,6 +121,14 @@ function latestCheck(action: ActionCase, revision: string, attemptId: string | n
 
 function contributed(action: ActionCase, revision: string): boolean {
   return action.observations.some(({ evidence }) => evidence.kind === 'contributed' && evidence.revision === revision)
+}
+
+export function preparedState(book: Book, action: ActionCase, now: string) {
+  const { plan } = prepared(action)
+  const { state } = availability(action, plan, currentPacket(book, plan, now), now)
+  // A missed deadline can require a check while a contribution is still outstanding.
+  const waiting = !!requestFor(action, plan.revision) && !contributed(action, plan.revision)
+  return { state, waiting }
 }
 
 function availability(action: ActionCase, plan: Plan, packet: Packet, now: string) {

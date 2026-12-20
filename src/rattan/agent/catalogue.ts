@@ -5,7 +5,7 @@ import type { Book, Context, Data } from '../model.ts'
 
 const read = new Set(['draft.read','workspace.revision','workspace.read','programme.read','programme.preview','partner.read','portal.preview',
   'portal.read_partner_view','partner.record_acceptance','claim.explain','claim.read_crm','source.inspect','commission.explain','commission.preview',
-  'report.run','report.export','report.recruitment','report.pipeline'])
+  'report.run','report.export','report.recruitment','report.pipeline','handoff.cases'])
 const groups:Record<string,number[]>={
   workspace:[11],draft:[1],programme:[1],partner:[2],portal:[3,11],tracking:[4],claim:[5,6],
   source:[7],commission:[8,9],payout:[10],report:[11],migration:[12],handoff:[13],

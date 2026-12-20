@@ -22,6 +22,12 @@ export async function pipelineReference(id: string) {
     ? id : '~' + await token(['report.pipeline', id])
 }
 
+// The feed accepts slugs up to 100 characters, but attempt IDs can be arbitrary text.
+export async function handoffReference(id: string) {
+  return /^[a-z0-9_-]{1,100}$/i.test(id) && !/^[-_0-9]{7,}$/.test(id)
+    ? id : '~' + await token(['handoff.cases', id])
+}
+
 // Bind the approval summary to the allocation and prior events without
 // copying private evidence references into the review queue.
 export function payoutRevision(item:History) {

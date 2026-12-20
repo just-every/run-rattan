@@ -11,7 +11,7 @@ const delegable = new Set([
   'source.inspect','source.configure','source.reconcile','commission.explain','commission.preview','commission.reconcile',
   'payout.prepare','payout.export','payout.record_receipts','report.run','report.export','report.recruitment','report.pipeline',
   'migration.preview','migration.reconcile','migration.apply','migration.activate','migration.rollback',
-  'handoff.sync','handoff.prepare','handoff.assign','handoff.record_outcome',
+  'handoff.cases','handoff.sync','handoff.prepare','handoff.assign','handoff.record_outcome',
 ])
 
 export function companyScope(name:string) {

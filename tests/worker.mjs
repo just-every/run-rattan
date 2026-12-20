@@ -8,7 +8,7 @@ import { unstable_splitSqlQuery } from 'wrangler'
 const require = createRequire(import.meta.url)
 const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve('wrangler'))('miniflare')
 
-export async function workerStore(t, filename, bindings) {
+export async function workerStore(t, filename, bindings, actions) {
   let outboundRequests = 0
   function start(root = resolve('dist/server')) {
     const config = JSON.parse(readFileSync(resolve(root, 'wrangler.json'), 'utf8'))
@@ -18,6 +18,7 @@ export async function workerStore(t, filename, bindings) {
         .map(path => ({ type: 'ESModule', path: resolve(root, path) })),
       compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags,
       bindings: { ...bindings, MAIL_PROVIDER: 'none' }, d1Databases: ['DB'],
+      serviceBindings: actions ? { RATTAN_ACTIONS: actions } : {},
       outboundService: () => {
         outboundRequests++
         return new Response(null, { status: 403 })
