@@ -1,3 +1,4 @@
+import { reportContext } from './report/withheld.ts'
 import { membershipRevision, offerRevision } from './revision.ts'
 import { partners, programme, payouts } from './view/management.ts'
 import { download, reports } from './view/reports.ts'
@@ -56,8 +57,9 @@ export async function rattan(request:Request,env:Bindings) {
       if(path==='/app/programme')return frame(brand,programme(book,url.searchParams),true,200,'Programme')
       if(path==='/app/payouts')return frame(brand,payouts(book,ctx,url.searchParams),true,200,'Payouts')
       try{
-        if(path==='/app/report.csv')return download(book,ctx,url.searchParams)
-        return frame(brand,reports(book,ctx,url.searchParams),true,200,'Reports')
+        const context=await reportContext(env.DB,revision,book,ctx)
+        if(path==='/app/report.csv')return download(book,context,url.searchParams)
+        return frame(brand,reports(book,context,url.searchParams),true,200,'Reports')
       }catch{
         return frame(brand,'<h1>Check the report filters</h1><a href="/app/reports">Return to Reports</a>',true,400,'Reports')
       }
@@ -76,7 +78,8 @@ export async function rattan(request:Request,env:Bindings) {
     try{
       const ctx=scope(book,email,owner,partner,url.origin,now)
       const visible=owner?revision:await membershipRevision(book,ctx)
-      return frame(brand,home(book,ctx,url,visible),owner,200,owner&&!book.partners.length?'Statements':undefined)
+      const context=owner?await reportContext(env.DB,revision,book,ctx):ctx
+      return frame(brand,home(book,context,url,visible),owner,200,owner&&!book.partners.length?'Statements':undefined)
     }
     catch{return deny(403)}
   }

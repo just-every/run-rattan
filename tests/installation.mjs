@@ -72,16 +72,16 @@ const origin = 'https://rattan.test'
 const business = 'example-business'
 const subject = 'business-owner'
 const email = 'owner@example.test'
-export async function installation(t, filename) {
-  const store = database(t, filename)
-  const { sql, db } = store
+export async function installation(t, filename, createStore = database) {
   const key = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const signer = { privateKey: key.privateKey, kid: 'test', issuer: 'https://business.test', installationId: 'rattan-test' }
-  const env = {
-    DB: db, AUTH_ORIGIN: origin, OWNER_EMAIL: email, MAIL_FROM: 'app@example.test', SETUP_TOKEN: crypto.randomUUID(), SESSION_SECRET: crypto.randomUUID(),
+  const bindings = {
+    AUTH_ORIGIN: origin, OWNER_EMAIL: email, MAIL_FROM: 'app@example.test', SETUP_TOKEN: crypto.randomUUID(), SESSION_SECRET: crypto.randomUUID(),
     RER_OWNER_CLAIM_ISSUER: signer.issuer, RER_OWNER_CLAIM_INSTALLATION_ID: signer.installationId,
     RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ test: await crypto.subtle.exportKey('jwk', key.publicKey) }),
   }
+  const store = await createStore(t, filename, bindings)
+  const env = { ...bindings, get DB() { return store.db } }
   const req = (path, body, headers) => new Request(origin + path, {
     method: body === undefined ? 'GET' : 'POST', body: JSON.stringify(body),
     headers: { origin, 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.1', ...headers },
@@ -90,9 +90,10 @@ export async function installation(t, filename) {
   assert.equal(claim.status, 303)
   const cookie = claim.headers.get('set-cookie').split(';')[0]
   const session = await operatorAuth(env).getSession(req('/app', undefined, { cookie }))
-  sql.prepare('INSERT INTO bs_settings(singleton,owner_id) VALUES(1,?)').run(subject)
+  await env.DB.prepare('INSERT INTO bs_settings(singleton,owner_id) VALUES(1,?)').bind(subject).run()
 
-  const send = (path, body, headers) => agentResponse(req(path, body, headers), env)
+  const dispatch = store.dispatch ?? (request => agentResponse(request, env))
+  const send = (path, body, headers) => dispatch(req(path, body, headers))
   const context = { signer, origin, business, person: { sub: subject, email }, surface: { specialist: 'partnerships', tools: [] },
     agentId: 'workflow-agent', consent: 'consent', revision: 0, seq: 0 }
   const adopt = async (document, options) => {

@@ -3,14 +3,14 @@ import { origin } from './close.mjs'
 
 // Disposable Business roster and a verified test issuer at the identity boundary.
 // Base creates each native session. No invitation email or provider is involved.
-export async function member({env,sql},id) {
+export async function member({env},id) {
   const email=id+'@example.test'
   const issuer='https://identity.example.test'
-  sql.prepare('INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES(?,?,?,?,?,?,?)')
-    .run(id,email,id,'member','active',1,Date.now())
-  sql.prepare('INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role) VALUES(?,?,?,?,?,?)')
-    .run(email,id,0,'active',id,'member')
-  sql.exec('UPDATE oa_auth_settings SET idp_sign_in=1')
+  await env.DB.prepare('INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES(?,?,?,?,?,?,?)')
+    .bind(id,email,id,'member','active',1,Date.now()).run()
+  await env.DB.prepare('INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role) VALUES(?,?,?,?,?,?)')
+    .bind(email,id,0,'active',id,'member').run()
+  await env.DB.prepare('UPDATE oa_auth_settings SET idp_sign_in=1').run()
   const auth=createOperatorAuth({db:env.DB,clientIp:()=> '192.0.2.2',config:{
     origin,OWNER_EMAIL:env.OWNER_EMAIL,SESSION_SECRET:env.SESSION_SECRET,MAIL_FROM:env.MAIL_FROM,
     externalIssuers:[issuer],

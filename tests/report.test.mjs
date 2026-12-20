@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { commands as billing } from '../src/rattan/billing/index.ts'
+import { commands as payout } from '../src/rattan/payout/index.ts'
+import { checkReport, contradict, contradictions } from './withheld.mjs'
 import { emptyBook } from '../src/rattan/model.ts'
 import { commands } from '../src/rattan/report/index.ts'
 
@@ -201,15 +204,31 @@ test('invalid filters fail closed and CSV encodes text formulas, quotes and mult
   assert.ok(csv.includes('"\'=Agency A"'))
 })
 
-test('An empty payout needs a matching nonpayable snapshot and no receipts', () => {
+function heldBook() {
   const book = bookWithHistory()
-  const empty = { ...book.batches[0], id: 'empty', cents: 0, lineIds: [] }
-  book.batches.push(empty)
+  book.batches = []
+  book.receipts = []
+  const later = book.lines.splice(1)
+  const prepare = payout['payout.prepare']
+  const scope = { mode: 'live', cutoff: '2026-01-20' }
+  const earlier = { ...owner, now: '2026-01-20' }
+  prepare(book, { ...scope, id: 'original', partnerId: b }, earlier)
+  book.lines.push(...later)
+  const batch = prepare(book, { ...scope, id: 'empty', partnerId: a }, earlier)
+  assert.deepEqual([batch.lineIds, batch.cents, batch.availableToSubmitCents], [[], 0, 0])
+  assert.deepEqual(batch.withheld.map(row => row.hold), ['collection-reserved', 'nonpositive-balance'])
+  return book
+}
+
+test('An empty payout needs a matching nonpayable snapshot and no receipts', () => {
+  const book = heldBook()
+  const empty = book.batches.at(-1)
+  const snapshot = book.extra['payout.batches'].pop()
   const flagged = () => run(book, jan, finance).exceptions.some(row =>
     row.code === 'batch_not_reconciled' && row.recordId === empty.id)
   assert.equal(flagged(), true)
-  const row = { lineId: 'line-a', hold: 'collection-reserved', payableCents: 0 }
-  book.extra['payout.batches'] = [{ batchId: empty.id, rows: [row] }]
+  book.extra['payout.batches'].push(snapshot)
+  const [row] = snapshot.rows
   assert.equal(flagged(), false)
   row.payableCents = 1
   assert.equal(flagged(), true)
@@ -217,7 +236,89 @@ test('An empty payout needs a matching nonpayable snapshot and no receipts', () 
   row.lineId = 'original-rival-line'
   assert.equal(flagged(), true)
   row.lineId = 'line-a'
-  book.receipts.push({ ...book.receipts[0], batchId: empty.id, id: 'unsupported' })
+  book.receipts.push({ id: 'unsupported', batchId: empty.id, status: 'settled', cents: 1,
+    occurredAt: '2026-01-21', evidence: 'unsupported' })
   assert.equal(flagged(), true)
   assert.equal(run(book, jan, finance).receipts.some(row => row.id === 'unsupported'), false)
+})
+
+test('owner and finance need complete, independently supported withheld rows', () => {
+  const book = heldBook()
+  const missed = []
+  for (const [name, change] of Object.entries(contradictions)) {
+    const altered = contradict(book, 'empty', change)
+    const before = structuredClone(altered)
+    for (const ctx of [owner, finance]) {
+      const report = run(altered, jan, ctx)
+      if (!checkReport(report, 'empty', 0, ctx === finance)) missed.push(ctx.role + ' ' + name)
+      else assert.match(exportReport(altered, jan, ctx).csv, /batch_not_reconciled/)
+    }
+    assert.deepEqual(altered, before)
+  }
+  assert.deepEqual(missed, [])
+})
+
+test('later releases and backdated returns do not rewrite the evidence at preparation', () => {
+  const book = heldBook()
+  const valid = () => {
+    for (const ctx of [owner, finance]) {
+      const report = run(book, jan, ctx)
+      assert.ok(report.batches.find(row => row.id === 'empty').reconciled)
+      assert.ok(!report.exceptions.some(row => row.recordId === 'empty'))
+    }
+  }
+  valid()
+  payout['payout.record_receipts'](book, { id: 'failed', batchId: 'original', cents: 0,
+    evidence: 'withdrawn', occurredAt: '2026-01-25', status: 'failed' }, owner)
+  const rest = { ...book.facts.find(fact => fact.id === 'refund-1'), id: 'return',
+    occurredAt: '2026-01-19T00:00:00Z', cents: 7500, evidence: 'billing:return' }
+  billing['source.reconcile'](book, { facts: [rest] }, owner)
+  book.lines.push({ ...book.lines.find(line => line.id === 'refund-line'), id: 'return-line',
+    factId: rest.id, occurredAt: rest.occurredAt, maturesAt: rest.occurredAt, basis: -7500, cents: -1500 })
+  valid()
+  const next = payout['payout.prepare'](book, { id: 'next', partnerId: a, mode: 'live', cutoff: jan.end }, owner)
+  assert.deepEqual(next.withheld.map(row => row.hold), Array(3).fill('nonpositive-balance'))
+  valid()
+  assert.ok(run(book, jan, finance).batches.every(row => row.reconciled))
+
+  // Both records still need their own independent evidence.
+  book.extra['payout.batches'][0].rows[0].saleId = 'unrelated'
+  assert.ok(checkReport(run(book, jan, finance), 'empty', 0, true))
+})
+
+test('native timing, minimum, offset and settled-balance holds reconcile to their own cutoff', () => {
+  const book = bookWithHistory()
+  book.batches = []
+  book.receipts = []
+  book.terms[0].minimum = 1600
+  const prepare = (id, partnerId, cutoff) =>
+    payout['payout.prepare'](book, { id, partnerId, mode: 'live', cutoff }, owner)
+  assert.deepEqual(prepare('minimum', a, jan.end).withheld.map(row => row.hold),
+    ['below-minimum', 'below-minimum'])
+  assert.deepEqual(prepare('offset', a, '2026-01-10').withheld.map(row => row.hold),
+    ['pending-offset', 'after-cutoff'])
+  assert.deepEqual(prepare('held', b, '2026-01-31T23:59:59.999Z').withheld.map(row => row.hold),
+    ['nonpositive-balance', 'nonpositive-balance', 'immature'])
+  assert.ok(run(book, jan).batches.every(row => row.reconciled))
+  assert.ok(run(book, jan, finance).batches.every(row => row.reconciled))
+  assert.equal(run(book, jan, finance).batches.length, 2)
+
+  const paid = bookWithHistory()
+  paid.batches = []
+  paid.receipts = []
+  const refund = paid.lines.splice(3, 1)[0]
+  const scope = { partnerId: a, mode: 'live', cutoff: '2026-01-10' }
+  payout['payout.prepare'](paid, { ...scope, id: 'paid' }, { ...owner, now: scope.cutoff })
+  payout['payout.record_receipts'](paid, { id: 'journal', batchId: 'paid', status: 'settled',
+    occurredAt: '2026-01-11', cents: 2000, evidence: 'paid-in-full' }, { ...owner, now: '2026-01-11' })
+  paid.lines.push(refund)
+  const carry = payout['payout.prepare'](paid, { ...scope, id: 'carry', cutoff: jan.end }, owner)
+  assert.deepEqual(carry.withheld.map(row => row.remainingCents), [-500])
+  for (const ctx of [owner, finance]) {
+    const report = run(paid, jan, ctx)
+    assert.ok(report.batches.find(row => row.id === 'carry').reconciled)
+    assert.equal(report.balances.settledCents, 2000)
+  }
+  paid.extra['payout.receipts'] = []
+  assert.ok(checkReport(run(paid, jan, finance), 'carry', 2000, true))
 })

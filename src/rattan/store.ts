@@ -1,3 +1,4 @@
+import { reportContext } from './report/withheld.ts'
 import { emptyBook, type Book, type Context, type Commands, type Data } from './model.ts'
 
 export class Conflict extends Error {}
@@ -20,7 +21,8 @@ export async function execute(db:D1Database, commands:Commands, name:string, inp
   const {revision,book}=await current(db)
   if (expected!==undefined && expected!==revision) throw new Conflict('The statement changed. Reopen it before continuing.')
   const before=JSON.stringify(book)
-  const result=await commands[name](book,input,ctx)
+  const context=name==='report.run'||name==='report.export'?await reportContext(db,revision,book,ctx):ctx
+  const result=await commands[name](book,input,context)
   const body=JSON.stringify(book)
   const responseRevision=visibleRevision?await visibleRevision(book):before===body?revision:revision+1
   if (before===body) return {revision:responseRevision,result}

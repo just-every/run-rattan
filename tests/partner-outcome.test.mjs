@@ -3,6 +3,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {test} from 'node:test'
+import {contradictions,contradict,checkReport} from './withheld.mjs'
 import {member} from './recipient.mjs'
 import {installation} from './installation.mjs'
 import {autonomousPolicy} from './agent-signing.mjs'
@@ -36,7 +37,9 @@ const terms={programme:'partners',offering:'studio-annual',effectiveAt:'2026-01-
   promotion:'Use the published product facts.',disclosure:'I may earn a commission.'}
 
 async function programme(t,filename){
-  const state=await installation(t,filename)
+  const worker=filename && process.env.RATTAN_BUILT_WORKER==='1'
+    ? (await import('./worker.mjs')).workerStore : undefined
+  const state=await installation(t,filename,worker)
   const {adopt,tool}=state
   await adopt(autonomousPolicy())
   const a=agent(tool)
@@ -183,7 +186,7 @@ async function disputedSettlement(p){
   await step.prepare('close-1')
   const receipt={id:'journal-1',batchId:'close-1',status:'settled',cents:2000,
     evidence:'finance/journal-1',occurredAt:iso(Date.now())}
-  await write('payout.record_receipts',receipt)
+  const paid=await write('payout.record_receipts',receipt)
 
   async function finance(partnerId){
     const {token}=await member(state,partnerId)
@@ -210,7 +213,7 @@ async function disputedSettlement(p){
   const review=await state.tool('claim.explain',{data:sale})
   assert.deepEqual(review.structuredContent.result.disputes,[saved.result])
   const owner=agent(state.tool,review.structuredContent.revision)
-  return {owner,correction,review,affiliate,agency,portal,sale,saved,receipt}
+  return {owner,correction,review,affiliate,agency,portal,sale,saved,receipt,paid}
 }
 
 test('Finance disputes a lost claim and verifies a correction after settlement',async t=>{
@@ -260,7 +263,7 @@ for(const refundFirst of [true,false]){
       await p.write('claim.record',{id:'qualified-'+claimId,claimId,status:'qualified',occurredAt:iso(at-5),evidence:'crm/qualified-'+claimId})
     }
     await step.resolve();await step.commission()
-    const {owner,correction,agency,affiliate,portal,sale,receipt}=await disputedSettlement(p)
+    const {owner,correction,agency,affiliate,portal,sale,receipt,paid}=await disputedSettlement(p)
     const refund={...p.refund,occurredAt:iso(Date.now())}
     const post=async fact=>{
       await owner.write('source.reconcile',{facts:[fact]})
@@ -276,17 +279,24 @@ for(const refundFirst of [true,false]){
       if(fact===rest)await post(rest)
       const detail=await owner.read('commission.explain',sale)
       assert.deepEqual([detail.claim.id,detail.pending,detail.issues],[code.claimId,[],[]])
+      const carry=await owner.write('payout.prepare',{id:'carry-'+fact.id,partnerId:'sage',mode:'live',cutoff:iso(Date.now())})
+      assert.deepEqual([carry.lineIds,carry.cents,carry.availableToSubmitCents],[[],0,0])
+      assert.equal(carry.withheld.reduce((total,row)=>total+row.remainingCents,0),-2000)
       const batch=await owner.write('payout.prepare',{id:'held-'+fact.id,partnerId:'stella',mode:'live',cutoff:iso(Date.now())})
-      assert.deepEqual([batch.lineIds,batch.availableToSubmitCents],[[],0])
+      assert.deepEqual([batch.lineIds,batch.cents,batch.availableToSubmitCents],[[],0,0])
       assert.deepEqual(batch.withheld.map(row=>[row.cents,row.hold]),[
         [2000,'collection-reserved'],[-500,'nonpositive-balance'],...(due?[]:[[-1500,'nonpositive-balance']])])
-      p.state.reopen()
+      await p.state.reopen()
       await owner.write('payout.record_receipts',receipt)
       await owner.write('claim.resolve',correction)
       await post(fact)
       assert.deepEqual(await owner.read('commission.explain',sale),detail)
       const original=await owner.write('payout.export',{id:'close-1'})
       assert.deepEqual([original.status,original.settledCents,original.receipts.map(r=>r.id)],['settled',2000,['journal-1']])
+      assert.deepEqual(original.receipts,paid.receipts)
+      assert.equal(original.availableToSubmitCents,0)
+      const replay=await owner.write('payout.prepare',{id:batch.id,partnerId:'stella',mode:'live',cutoff:batch.cutoff})
+      assert.deepEqual([replay.withheld,replay.availableToSubmitCents],[batch.withheld,0])
       const report=await owner.read('report.run')
       assert.deepEqual([report.totals.qualifiedCount,report.totals.saleCount,report.totals.netBasisCents,
         report.totals.netCommissionCents,report.balances.settledCents,report.balances.pendingCents],
@@ -296,6 +306,7 @@ for(const refundFirst of [true,false]){
         const view=(await who(portal)).structuredContent.result.finance
         const own=(await who('report.run')).structuredContent.result
         assert.deepEqual([view.balance.outstandingCents,own.balances.pendingCents],[balance,balance])
+        assert.ok(own.batches.every(row=>row.partnerId===partnerId&&row.reconciled))
         assert.doesNotMatch(JSON.stringify([view,own]),hidden)
         const foreign=detail.lines.find(line=>line.partnerId!==partnerId)
         assert.ok(error(await who('commission.explain',{lineId:foreign.id})))
@@ -315,6 +326,36 @@ for(const refundFirst of [true,false]){
         }
       }
       assert.deepEqual(report.exceptions,[])
+      assert.ok(report.batches.every(row=>row.reconciled))
     }
+    // Append independent synthetic copies after all command replays. The original
+    // preparation revisions remain intact, including the pre-final-refund one.
+    const db=p.state.env.DB
+    const saved=await db.prepare('SELECT revision,body FROM rattan_revisions ORDER BY revision DESC LIMIT 1').first()
+    const id='held-refund-034'
+    const missed=[]
+    let revision=saved.revision
+    for(const [name,change] of Object.entries(contradictions)){
+      const altered=contradict(JSON.parse(saved.body),id,change)
+      await db.prepare('INSERT INTO rattan_revisions VALUES(?,?,?,?,?)')
+        .bind(++revision,'fixture@example.test','fixture',iso(Date.now()),JSON.stringify(altered)).run()
+      const company=await owner.read('report.run')
+      const own=(await affiliate('report.run')).structuredContent.result
+      assert.doesNotMatch(JSON.stringify(own),/sage|CRM-672|journal-1|close-1/)
+      if(!checkReport(company,id,2000,false))missed.push('owner '+name)
+      if(!checkReport(own,id,0,true))missed.push('finance '+name)
+      assert.equal(company.batches.find(row=>row.id==='held-refund-rest').reconciled,true)
+      if(name==='forged'){
+        assert.equal(company.receipts.find(row=>row.id==='forged').reconciledSettledCents,0)
+        const {csv}=(await affiliate('report.export')).structuredContent.result
+        assert.match(csv,/batch_not_reconciled/)
+        assert.doesNotMatch(csv,/forged|unsupported-transfer|sage|journal-1|close-1/)
+        const other=(await agency('report.run')).structuredContent.result
+        assert.doesNotMatch(JSON.stringify(other),/forged|stella|held-refund/)
+        assert.equal(other.balances.pendingCents,-2000)
+      }
+    }
+    assert.equal(await db.prepare('SELECT MAX(revision) AS revision FROM rattan_revisions').first('revision'),revision)
+    assert.deepEqual(missed,[])
   })
 }

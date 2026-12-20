@@ -88,7 +88,7 @@ function runReport(book: Book, input: Data, ctx: Context) {
   const { partnerId, mode, start, end, cutoff } = filters
   const exceptions: ReportException[] = []
   const ledger = reportLedger(book, filters, exceptions)
-  const { batches, receipts } = settlements(book, filters, ledger.lines, exceptions)
+  const { batches, receipts } = settlements(book, filters, ledger.lines, exceptions, ctx)
   const { clicks, milestones, influence, coverage, latestStage, invalidObservationCount,
     influencedSaleCount, influencedCollectedCents } = observations(book, filters, ledger.claims, ledger.facts)
 
