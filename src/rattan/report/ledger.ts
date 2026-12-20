@@ -1,9 +1,12 @@
 import type { Book, Claim, Fact, Line } from '../model.ts'
+import { basisVerifier } from './basis.ts'
+import { creditAtCutoff } from './credit.ts'
 import { nonblank, sum, utc } from './filters.ts'
 import type { Filters } from './filters.ts'
 import type { ReportException } from './settlements.ts'
 
 export function reportLedger(book: Book, filters: Filters, exceptions: ReportException[]) {
+  const credit = creditAtCutoff(book, filters)
   const partners = new Set(book.partners.map(partner => partner.id))
   const terms = new Map(book.terms.map(term => [term.id, term]))
   const claims = new Map<string, Claim>()
@@ -34,6 +37,7 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
 
   const decisions = new Map(book.decisions.map(decision => [decision.saleId, decision]))
   const effectiveClaims = new Map<string, Claim>()
+  const invalidSales = new Set<string>()
   const lines = new Map<string, Line>()
   for (const line of book.lines) {
     if (line.mode !== filters.mode || !filters.asOf(line.occurredAt)) continue
@@ -47,12 +51,15 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
       || claim.customer !== sale.customer || claim.offering !== sale.offering
       || !terms.has(line.termsId) || maturity === undefined
       || !Number.isSafeInteger(line.basis) || !Number.isSafeInteger(line.cents)) {
+      invalidSales.add(line.saleId)
       if (filters.partner(line.partnerId)) {
         exceptions.push({ code: 'line_without_valid_source', recordId: line.id, partnerId: line.partnerId })
       }
       continue
     }
     if (lines.has(line.id)) {
+      invalidSales.add(line.saleId)
+      invalidSales.add(lines.get(line.id)!.saleId)
       if (filters.partner(line.partnerId)) {
         exceptions.push({ code: 'duplicate_line_id', recordId: line.id, partnerId: line.partnerId })
       }
@@ -67,6 +74,7 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
     linesBySale.set(line.saleId, saleLines)
   }
 
+  const reconciled = basisVerifier(book, credit)
   const sales = []
   const attributedBasis = new Map<string, { grossBasisCents: number; basisAdjustmentsCents: number }>()
   for (const sale of facts.values()) {
@@ -83,15 +91,14 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
     effectiveClaims.set(sale.id, claim)
     if (!filters.partner(claim.partnerId)) continue
 
-    const saleLines = (linesBySale.get(sale.id) ?? []).filter(line => line.claimId === claim.id)
-    const original = saleLines.filter(line => line.factId === sale.id && line.basis >= 0)
-    const originalBasis = sum(original.map(line => line.basis))
-    const netBasis = sum(saleLines.map(line => line.basis))
-    const basisReconciled = original.length > 0 && originalBasis <= sale.cents
-      && netBasis >= 0 && netBasis <= sale.cents
+    const history = linesBySale.get(sale.id) ?? []
+    const saleLines = history.filter(line => line.claimId === claim.id)
+    const basisReconciled = !invalidSales.has(sale.id) && reconciled(sale, claim, history)
     if (basisReconciled) {
       for (const line of saleLines) {
-        const originalBasis = line.factId === sale.id && line.basis > 0
+        // Reversing a sale leg removes its gross basis. Only signed
+        // adjustments to the source collection belong in adjustments.
+        const originalBasis = line.factId === sale.id
         attributedBasis.set(line.id, {
           grossBasisCents: originalBasis ? line.basis : 0,
           basisAdjustmentsCents: originalBasis ? 0 : line.basis,
@@ -102,6 +109,10 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
     const periodLines = saleLines.filter(line => filters.inPeriod(line.occurredAt))
     if (!saleInPeriod && periodLines.length === 0) continue
     if (!basisReconciled) {
+      const issue = credit.exclusions.get(sale.id)
+      if (issue && filters.partnerId === null) {
+        exceptions.push({ code: issue, recordId: sale.id, partnerId: claim.partnerId })
+      }
       exceptions.push({
         code: 'sale_basis_not_reconciled', recordId: sale.id, partnerId: claim.partnerId,
       })
@@ -136,5 +147,5 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
       ...(filters.includeNotes && { reason: line.reason }),
     }
   })
-  return { claims, facts, terms, lines, lineRows, sales, effectiveClaims }
+  return { claims, facts, terms, lines, lineRows, sales, effectiveClaims, credit }
 }

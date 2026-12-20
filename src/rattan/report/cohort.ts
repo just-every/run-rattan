@@ -2,7 +2,8 @@ import type { Book, Claim, Fact } from '../model.ts'
 import { nonblank, sum, utc, type Filters } from './filters.ts'
 import type { reportLedger } from './ledger.ts'
 import { observations } from './observations.ts'
-import { recognition, subject, usd, type Anchor, type Payment } from './recognition.ts'
+import { usd } from './credit.ts'
+import { recognition, subject, type Anchor, type Payment } from './recognition.ts'
 
 type Ledger = ReturnType<typeof reportLedger>
 type Stage = { id: string; stage: string; occurredAt: string; recordedAt: string | null }
@@ -67,7 +68,8 @@ function outcome(claim: Claim, payments: Payment[], anchor: Anchor | undefined, 
 function journeys(book: Book, period: Filters, through: Filters, ledger: Ledger) {
   const company = period.partnerId === null
   const { referrals, excluded } = population(book, period, through, ledger)
-  const recognized = recognition(book, through, new Set(referrals.keys()))
+  const recognized = recognition(book, through, new Set(referrals.keys()),
+    period.cutoff === through.cutoff ? ledger : undefined)
   const events = stages(book, through, ledger.claims, recognized.facts)
   const submissions = new Map((book.extra['claims.submissions'] ?? []).map(row => [row.id, utc(row.recordedAt)]))
   const rows = Array.from(referrals.values(), claim => {

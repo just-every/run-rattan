@@ -39,9 +39,11 @@ function outcomes(cohort:Cohort,labels:Map<string,string>){
     ${totals.firstCustomerCount===undefined?'':row('Of those, first payment partly / fully refunded',totals.partialFirstCustomerRefundCount+' / '+totals.fullFirstCustomerRefundCount)}
     ${row('First payments for an offering',totals.firstOfferingCount)}
     ${row('Repeat payments',totals.repeatPaymentCount)}
+    ${row('Attributed sales',totals.attributedSaleCount)}
     ${row('First payments partially refunded',totals.partialFirstRefundCount)}
     ${row('First payments fully refunded',totals.fullFirstRefundCount)}
     ${row('Collected',money(totals.collectedCents))}${row('Refunded',money(totals.refundedCents))}
+    ${row('Net basis through outcome cutoff',money(totals.netBasisCents))}
     <p>Only observed payments count. Source completeness is unknown. See the CSV for event references and exclusions.</p>
     ${breakdown}
     ${coverage.excludedReferrals.length?row('Excluded referrals',coverage.excludedReferrals.length):''}`
@@ -58,7 +60,8 @@ export function reports(book:Book,ctx:Context,params:URLSearchParams){
   const table=sales.map(s=>{
     const entries=lines.filter(l=>l.saleId===s.saleId&&l.partnerId===s.partnerId&&l.inPeriod)
     const net=entries.reduce((n,l)=>n+l.commissionCents,0)
-    return `<a class="row" href="${link(s.partnerId,mode,s.saleId)}"><div>${esc(labels.get(s.partnerId))}<small>${esc(report.cohort?s.saleId:book.facts.find(f=>f.id===s.saleId)?.evidence)} · ${esc(s.kind)} · ${date(s.occurredAt)}</small></div><span>${money(s.netBasisCents)} basis</span><b>${money(net)} ›</b></a>`
+    const basis=s.basisReconciled?money(s.netBasisCents)+' basis':'Basis unresolved'
+    return `<a class="row" href="${link(s.partnerId,mode,s.saleId)}"><div>${esc(labels.get(s.partnerId))}<small>${esc(report.cohort?s.saleId:book.facts.find(f=>f.id===s.saleId)?.evidence)} · ${esc(s.kind)} · ${date(s.occurredAt)}</small></div><span>${basis}</span><b>${money(net)} ›</b></a>`
   }).join('')
   const form=`<form class="bar panel">${select('mode','Mode',modes,params)}${select('track','Sales and referrals',['','affiliate','agency'],params)}
     <label>From<input type="date" name="start" value="${esc(data.start??'')}"></label><label>Through<input type="date" name="end" value="${esc(data.end??'')}"></label>
@@ -79,7 +82,10 @@ export function reports(book:Book,ctx:Context,params:URLSearchParams){
     <h2>Source coverage</h2>${Object.entries(coverage.observed).map(([k,v])=>row(k,v)).join('')}
     ${coverage.intervals.map(i=>row(i.source,i.start+' – '+i.end)).join('')||'<p>No coverage intervals supplied. Completeness is unknown.</p>'}
     ${report.exceptions.map(e=>row(e.recordId,e.code.replaceAll('_',' '))).join('')}`,
-    `<section class="panel"><h2>All tracks</h2><p>${mode} · Through cut-off</p>${row('Matured',money(b.maturedCents))}${row('On hold',money(b.heldCents))}
+    `<section class="panel"><h2>All tracks</h2><p>${mode} · Selected period</p>
+    ${row('Sales with recorded credit',report.totals.saleCount)}${row('Reconciled net basis',money(report.totals.netBasisCents))}
+    ${row('Net commission',money(report.totals.netCommissionCents))}
+    <p>Through cut-off</p>${row('Matured',money(b.maturedCents))}${row('On hold',money(b.heldCents))}
     ${row('Recorded settlements',money(b.settledCents))}${row('Outstanding balance',money(b.pendingCents))}
     <a class="button" download href="${query('/app/report.csv',data)}">Download CSV · All tracks</a></section>`)
 }

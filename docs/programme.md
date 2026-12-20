@@ -371,9 +371,27 @@ Adding activity rows to cohort rows would count some events twice.
 | What was refunded? | `firstRefundStatus` describes the offering's first payment. `partialFirstCustomerRefundCount` and `fullFirstCustomerRefundCount` restrict that test to new customers. Each payment also has its own `refundStatus`. Sum succeeded refunds once per fact ID, capped at that collection. A fully returned first payment stays a historical conversion even if a repeat remains paid. |
 | What remains? | `afterRefundsCents` subtracts refunds from collected USD cents. `netBasisCents` also reflects opening, losing or winning disputes under the recognition rules. A dispute alone cannot be a refund. Posting, commission maturity and partner settlement are independent. |
 
+**Check returned credit.** In the activity report, count a sale ID once under
+its recorded decision, even if credit changed several times. For a reconciled
+sale, follow `basisLineIds` to the signed entries for the current claim.
+A reversal of the sale cancels gross basis. A reversal of a refund cancels
+that adjustment. In the CSV, sum `attributedGrossBasisCents` and
+`attributedBasisAdjustmentsCents` on the in-period `commission_line` rows.
+A refund-only period can therefore have negative basis and zero new sales.
+`netCommissionCents` includes all posted changes in the period.
+
+For a USD 100 sale at 20% with USD 25 refunded, returning credit to the
+introduction leaves one sale, USD 75 basis and USD 15 commission. A full
+refund leaves a verified zero and preserves the historical first payment.
+If `basisReconciled` is false, the report excludes that basis from totals.
+Check exceptions and outstanding adjustments before treating a zero as final.
+A `stale_credit_decision` means the stored winner disagrees with the decision
+history or current evaluation. The cohort withholds that credit until resolved.
+
 **Reconcile the evidence.** Follow `payments[].saleId`, `firstSaleId` and
-`adjustments[].factId`. For example, a company reader with the respective
-commission and claim read scopes can use the following calls privately.
+`adjustments[].factId`. For example, the owner can use these calls privately
+with `rattan:commission:read` and `rattan:claim:read`, respectively. Each
+requires its own scope beyond `rattan:report:read`.
 
 ```json
 {"name":"rattan.commission.explain","arguments":{"data":{"saleId":"inherited"}}}
