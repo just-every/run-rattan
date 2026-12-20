@@ -17,9 +17,20 @@ export async function recruitmentReference(id:string) {
 
 // Pipeline IDs can be entered by sales contacts. Only return short slugs.
 // Dotted hosts, paths, telephone numbers and prose stay behind claim access.
-export async function pipelineReference(id: string) {
+async function safeReference(tool: string, id: string) {
   return /^[a-z0-9_][a-z0-9_-]{0,95}$/i.test(id) && !/^[-_0-9]{7,}$/.test(id)
-    ? id : '~' + await token(['report.pipeline', id])
+    ? id : '~' + await token([tool, id])
+}
+
+export const pipelineReference = (id: string) => safeReference('report.pipeline', id)
+export const disputeReference = (id: string) => safeReference('claim.disputes', id)
+
+// An append-only submission has no native ID. Bind its original position
+// and subject without hashing the speaker or their free-text evidence.
+export async function disputeLink({ index, saleId, claimId, occurredAt }: {
+  index: number; saleId: string; claimId: string; occurredAt: string
+}) {
+  return occurredAt + '/' + await token(['claim.disputes', index, saleId, claimId, occurredAt])
 }
 
 // The feed accepts slugs up to 100 characters, but attempt IDs can be arbitrary text.

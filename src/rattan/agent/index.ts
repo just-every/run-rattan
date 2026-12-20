@@ -38,7 +38,9 @@ const paths = new Set([
   '/api/rer/agent-policy', '/api/rer/agent-decisions', ACCESS_REVOCATION_PATH, INSTALLER_GRANT_PATH, '/agents',
 ])
 const prompts = [
-  ['review_claim', 'Review a claim', 'Have the host independently verify the account, offering and upstream identity. Check rattan.claim.read_crm for fresh status. Replayed writes are historical. Compare the competing claims, assigned terms, chronology and any prior deal. Record unresolved evidence without assigning credit.'],
+  ['review_claim', 'Review a claim', 'To find live partner challenges with company permission, start with rattan.claim.disputes and empty data. ' +
+    'Use the returned disputeRef with separately authorised rattan.claim.explain. Check history before acting again. A later decision alone cannot establish resolution. ' +
+    'Have the host independently verify the account, offering and upstream identity. Check rattan.claim.read_crm for fresh status. Replayed writes are historical. Compare the competing claims, assigned terms, chronology and any prior deal. Record unresolved evidence without assigning credit.'],
   ['compare_migration', 'Compare the move', 'Check source cutoffs, active referral routes and outstanding balances by partner against a shadow close. Keep incumbent-held obligations separate.'],
   ['assemble_close', 'Assemble the close', 'Reconcile collections and reversals. Trace each adjustment, check outstanding receipts and do not repeat an unknown settlement. Use the authorised finance workflow and verify the outcome.'],
 ].map(([name, title, text]) => ({

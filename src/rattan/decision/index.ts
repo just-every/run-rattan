@@ -20,6 +20,7 @@
  */
 import { isCompany, requireCompany } from '../access.ts'
 import type { Book, Commands, Context, Data, Decision, Fact } from '../model.ts'
+import { disputedSale } from './disputes.ts'
 import { candidateOutcome, evaluatePolicy, findSale, hasEvidence } from './policy.ts'
 
 interface Correction {
@@ -232,7 +233,11 @@ function recordDispute(book: Book, input: Data, ctx: Context): Data {
 }
 
 export const commands: Commands = {
-  'claim.explain': explain,
+  'claim.explain': (book, input, ctx) => {
+    if (!Object.hasOwn(input, 'disputeRef')) return explain(book, input, ctx)
+    checkInput(input, ['disputeRef'])
+    return disputedSale(book, readId(input, 'disputeRef'), ctx).then(saleId => explain(book, { saleId }, ctx))
+  },
   'claim.resolve': resolve,
   'claim.record_dispute': recordDispute,
 }

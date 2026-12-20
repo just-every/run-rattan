@@ -110,6 +110,7 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 1. An agency registration, an affiliate link and an existing CRM opportunity match the same prospect and offering. The workspace shows timestamps, source IDs and the policy decision, or an unresolved conflict if the evidence is insufficient.
 2. Concurrent registrations and repeated CRM deliveries yield one effective entitlement for the same qualifying sale. Related offerings can be distinguished, and a similar company name alone cannot assign a commission.
 3. A partner can dispute its own outcome and attach evidence. A correction keeps the original explanation and adjusts the liability by entries against the original when money has already accrued. The partner view exposes the reason without revealing another partner's records.
+4. A returning company agent with separate permission can find evidenced partner disputes on live affiliate and agency claims without prior sale IDs. Each page distinguishes the challenge from billing activity and shows any strictly later recorded decision considering that claim on the same sale. Discovery omits identities, free text and amounts. A later decision alone cannot establish resolution, credit or payment. A separate company explanation opens the original sale. A changed revision invalidates continued and approved pages.
 
 #### PARTNER-007 — Paid revenue evidence
 
@@ -220,6 +221,7 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 | `tracking.observe`, `tracking.issue`, `tracking.map_code`, `tracking.inspect` | Issue links, map observed provider codes, trace eligible or competing evidence | PARTNER-004, PARTNER-006 | standard, external, money, sensitive, live |
 | `claim.draft`, `claim.record`, `claim.link_crm`, `claim.read_crm` | Prepare a claim, record a submission or milestone, deliver through the authorised host, inspect link history, withdraw a wrong link and record a verified replacement | PARTNER-005, PARTNER-013 | standard, external, commitment, sensitive, live |
 | `claim.reconcile_shadow` | Record a historical close without live obligations | PARTNER-005, PARTNER-006, PARTNER-008, PARTNER-009 | standard, sensitive |
+| `claim.disputes` | Find partner challenges on live sales with a separate `rattan:claim:disputes` grant. Each returned submission counts as one sensitive record. | PARTNER-006 | sensitive |
 | `claim.explain`, `claim.resolve`, `claim.record_dispute` | Inspect overlap, record a decision or correction, register a partner's evidenced dispute | PARTNER-006, PARTNER-009 | standard, money, commitment, sensitive, live |
 | `source.inspect`, `source.configure`, `source.reconcile` | Inspect connection and receipt state, configure an already authorized source, reconcile or replay a scoped batch | PARTNER-004, PARTNER-005, PARTNER-007 | standard, accounts, access, security, external, sensitive, live |
 | `commission.explain`, `commission.preview`, `commission.reconcile` | Reproduce a given amount under its versioned rule, preview the run and reconcile sourced adjustments | PARTNER-008, PARTNER-009 | standard, money, sensitive, live |
@@ -331,7 +333,7 @@ Judged from the code and tests at commit `788776c0987e907f3e5cf5aed70ab3564c3bca
 | `PARTNER-003` | Partner portal and materials | target | partial | `tests/portal.test.mjs` | Check published materials and revocation across a connected agency. |
 | `PARTNER-004` | Affiliate link and code attribution | target | partial | `tests/tracking.test.mjs` | Verify an authorised checkout across the originating site and provider. |
 | `PARTNER-005` | Named introductions and deal registration | target | partial | `tests/claims.test.mjs` | Verify delivery and read-back with an authorised CRM. |
-| `PARTNER-006` | Competing claims and corrections | target | done | `tests/decision.test.mjs`, `tests/agent.test.mjs` |  |
+| `PARTNER-006` | Competing claims and corrections | target | done | `tests/decision.test.mjs`, `tests/agent.test.mjs`, `tests/disputes.test.mjs`, `tests/disputes-access.test.mjs`, `tests/disputes-policy.test.mjs` |  |
 | `PARTNER-007` | Paid revenue evidence | target | partial | `tests/billing.test.mjs` | Verify endpoint coverage with an authorised billing installation. |
 | `PARTNER-008` | Commission calculation | target | done | `tests/commission.test.mjs`, `tests/agent.test.mjs` |  |
 | `PARTNER-009` | Refunds, disputes and reversals | target | done | `tests/commission.test.mjs`, `tests/agent.test.mjs`, `tests/payout.test.mjs` |  |

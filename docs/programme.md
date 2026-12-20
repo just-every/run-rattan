@@ -4,7 +4,7 @@ Start with the person authorising the work, the relevant programme, the source s
 
 ## Agent calls
 
-Use the installation’s signed MCP transport. Tools begin with `rattan.`. The company’s agent can call `rattan.workspace.revision` with an empty object to check freshness without reading business data. Read `rattan.workspace.read` after a reconnect. It returns the revision and the IDs used by other tools. The response to a successful tool call contains `revision` and `result`. Supply the operation fields as an object under `data`. For mutations include the latest `revision` and an `idempotency_key` at the same level as `data`. Company operations use the numeric workspace revision. With separate signed sponsorship a partner reads its own membership with `partner.read` and `data.partnerId`, then passes that opaque revision unchanged for a scoped submission or dispute. Offer reads carry a revision for the offer alone. A repeated key must identify the same call. A change to the authorized state can invalidate that revision. Read it again after a conflict.
+Use the installation’s signed MCP transport. Tools begin with `rattan.`. The company’s agent can call `rattan.workspace.revision` with an empty object to check freshness without reading business data. For [partner disputes](#find-partner-disputes-after-a-restart), reconnect directly with `rattan.claim.disputes`. Use `rattan.workspace.read` only when authorised to inspect the wider workspace. It returns the revision and the IDs used by other tools. The response to a successful tool call contains `revision` and `result`. Supply the operation fields as an object under `data`. For mutations include the latest `revision` and an `idempotency_key` at the same level as `data`. Company operations use the numeric workspace revision. With separate signed sponsorship a partner reads its own membership with `partner.read` and `data.partnerId`, then passes that opaque revision unchanged for a scoped submission or dispute. Offer reads carry a revision for the offer alone. A repeated key must identify the same call. A change to the authorized state can invalidate that revision. Read it again after a conflict.
 
 Keep provider accounts and identity documents outside Rattan. Use IDs instead of names to match customers. Evidence references belong to the business and must remain retrievable. Never include API keys, sign-in links or payment credentials.
 
@@ -79,6 +79,7 @@ keep only `_meta` in `params` and omit `Mcp-Name`.
 | Inspect CRM history without contact material | `rattan:claim:read` | `rattan:company:claim.read_crm` |
 | Record or qualify a claim | `rattan:claim:manage` | `rattan:company:claim.record` |
 | Prepare, link, withdraw or correct | `rattan:claim:manage` | `rattan:company:claim.link_crm` |
+| Find recorded partner disputes on live sales | `rattan:claim:disputes` | `rattan:company:claim.disputes` |
 | Inspect disputes and competing evidence | `rattan:claim:read` | `rattan:company:claim.explain` |
 | Read invitations and first introductions | `rattan:report:recruitment` | `rattan:company:report.recruitment` |
 | Find introductions and their current progress | `rattan:report:pipeline` | `rattan:company:report.pipeline` |
@@ -849,6 +850,106 @@ replay records and daily usage. Check statements and decisions against finance.
 Keep receipt recording paused on v0.1.12 because its policy calculation includes
 unrelated sales. Never repeat a transfer. After restoring the corrected build,
 recheck authority and reconcile pending attempts before lifting Stop.
+
+### Find partner disputes after a restart
+
+Start with `rattan.claim.disputes` and the separate company grant
+`rattan:claim:disputes`. Business currently signs for the owner. See
+[company delegation](#company-delegation) for the conditional admin pair.
+Partner contacts cannot list disputes. This read needs no workspace access,
+sale ID, submission date or write key. The introduction pipeline misses
+registrations and affiliate claims.
+
+Use these `tools/call` parameters with the [MCP headers and metadata](#company-delegation).
+
+```json
+{"name":"rattan.claim.disputes","arguments":{"data":{}}}
+```
+
+Inspect `structuredContent.result.disputes`. Each row represents one retained
+partner submission on a live sale. Check `occurredAt` in UTC, `claimKind`
+(code, link, introduction or registration), `claimId` and `saleId`. Billing
+chargebacks, refunds, test sales and shadow history stay out of this list.
+The retained book must link the submission unambiguously to its claim,
+partner and original sale. Ending a membership preserves that history.
+
+- First review rows with `laterDecisionAt: null`. This means there is no
+  strictly later dated decision on file considering that claim on that sale.
+  A tie, an undated entry or a ruling on another collection cannot establish
+  later activity. The field makes no claim about work outside Rattan.
+- The remaining rows show the latest such decision time through `asOf`.
+  Check the original history before doing anything again. A later decision
+  alone proves neither resolution nor entitlement or payment. A new submission
+  about the same claim can still need attention.
+- Within each group the oldest challenge comes first, with journal order
+  breaking ties. Keep each `disputeRef` with its submission. The page omits
+  identities, evidence text, reasons and amounts. It grants no communication,
+  decision, dispute filing or payment authority.
+
+**Open one sale.** Use separate company `rattan:claim:read` permission for
+`rattan.claim.explain`. Copy the selected row’s entire `disputeRef` into
+`data.disputeRef` as the only field in `data`. This link identifies the
+original sale even if its ID is masked. It confers no permission. A value
+beginning with `~` in either ID field is for comparison only. Never submit
+one as a lookup or write target. Ordinary sale IDs also work directly.
+
+```json
+{"name":"rattan.claim.explain","arguments":{"data":{"saleId":"payment-408"}}}
+```
+
+Compare the returned revision with the page, then check the submission in
+`disputes` against `history` and the recorded decision. Use a fresh read
+after a change. A replayed write is a historical receipt. Partners keep
+their own `partnerId` and original `saleId` route only.
+
+**Continue a page.** Use the response’s `structuredContent.revision` and
+`result.nextOffset` until the offset is null. The default limit is 50,
+maximum 100. A positive offset requires the revision. Restart from page one
+on any revision change. A fresh page costs one sensitive record per returned
+submission, zero if empty. Owner approval binds the exact arguments and
+revision, even on page one. Resume unchanged with the same consent and
+`requestState` under current access and policy without a second charge.
+A changed page needs fresh approval even when the count stays the same.
+
+### Reproduce dispute discovery and undo in a local lab
+
+After the pinned frozen install, save the prior build’s `dist/server` as
+`$HOME/rattan-before` to exercise the upgrade and undo. From the changed
+checkout run the following with synthetic identities and the built Worker.
+
+```sh
+corepack pnpm@10.12.4 run build:app
+RATTAN_BUILT_WORKER=1 RATTAN_BASE_WORKER="$HOME/rattan-before" \
+  node --experimental-strip-types --test --test-concurrency=1 \
+  tests/disputes.test.mjs tests/disputes-access.test.mjs tests/disputes-policy.test.mjs
+```
+
+In the returning-manager journey the following calls find a code challenge
+on `payment-408` and an introduction challenge on `payment-409`. Substitute
+the actual revision and next offset outside this fixture.
+
+```json
+{"name":"rattan.claim.disputes","arguments":{"data":{"limit":1}}}
+```
+
+```json
+{"name":"rattan.claim.disputes","arguments":{"data":{"limit":1,"offset":1},"revision":18}}
+```
+
+The owner records a correction on the first sale separately. At revision 19
+the old continuation fails. Restarting with empty data puts `payment-409`
+first. Open the original `payment-408` case again with its `disputeRef` and
+separate permission. Verify both decision entries and the one retained
+challenge. Do not repeat the correction.
+
+For undo, isolate traffic, reconcile outstanding holds on this build and
+pause agents. Restore the complete prior Worker against the latest store
+with current keys. Keep all revisions, decisions, submissions, replay
+receipts, approvals, reviews, audit, policy, usage, grants, retirements and
+revocations. Confirm Pause, Stop and withdrawn access before reopening.
+Discovery and the link selector disappear on the previous build. The
+original sale ID still works with authorised `claim.explain`. Restoring the
+new Worker restores discovery without a migration, rewind or repeat action.
 
 ### Dispute a lost referral after settlement
 

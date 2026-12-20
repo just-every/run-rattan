@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { emptyBook } from '../src/rattan/model.ts'
+import { listDisputes } from '../src/rattan/decision/disputes.ts'
 import { commands, decide } from '../src/rattan/decision/index.ts'
 
 const date = day => `2026-01-${String(day).padStart(2, '0')}T00:00:00.000Z`
@@ -193,4 +194,44 @@ test('an unpaid or unsupported collection cannot establish credit', () => {
   book.facts[0].cents = 10000
   book.claims[0].termsId = 'unsupported-terms'
   assert.equal(resolve(book, { saleId: 'sale/1' }, owner).claimId, null)
+})
+
+test('Undated history and a simultaneous ruling cannot establish a later decision for tied challenges', async () => {
+  const book = fixture('code')
+  const saleId = 'sale/1'
+  book.decisions.push(decide(book, saleId))
+  const claimId = 'reg'
+  for (const evidence of ['first', 'second']) dispute(book, { saleId, claimId, evidence }, sales)
+  resolve(book, { saleId, claimId, evidenceId: claimId }, { ...owner, now: sales.now })
+  assert.deepEqual(book.extra.decision.map(row => row.occurredAt), [undefined, sales.now])
+  const now = date(23)
+  const list = async (book, input = {}) => (await listDisputes(book, input, { ...owner, now })).disputes
+  const rows = await list(book)
+  assert.deepEqual(rows.map(row => row.laterDecisionAt), [null, null])
+  assert.notEqual(rows[0].disputeRef, rows[1].disputeRef)
+  assert.deepEqual(await list(book, { limit: 1, offset: 1 }), [rows[1]])
+  resolve(book, { saleId, claimId: 'promo', evidenceId: 'promo' }, { ...owner, now: date(22) })
+  assert.deepEqual(await list(book), rows.map(row => ({ ...row, laterDecisionAt: date(22) })))
+})
+
+test('A challenge needs an unambiguous original sale and claim for discovery and for opening its link', async () => {
+  const book = fixture('code')
+  const saleId = 'sale/1'
+  resolve(book, { saleId }, owner)
+  dispute(book, { saleId, claimId: 'reg', evidence: 'submission' }, sales)
+  const ctx = { ...owner, now: date(22) }
+  const { disputes: [row] } = await listDisputes(book, {}, ctx)
+  assert.equal((await explain(book, { disputeRef: row.disputeRef }, ctx)).sale.id, saleId)
+  for (const change of [
+    b => b.facts.unshift({ ...b.facts[0], mode: 'shadow' }),
+    b => b.claims.push({ ...b.claims[0], partnerId: 'affiliate' }),
+    b => { b.extra['decision.disputes'][0].evidence = ' ' },
+    b => { b.extra['decision.disputes'][0].partnerId = 'other' },
+    b => { b.extra['decision.disputes'][0].occurredAt = 'invalid' },
+  ]) {
+    const changed = structuredClone(book)
+    change(changed)
+    assert.deepEqual((await listDisputes(changed, {}, ctx)).disputes, [])
+    await assert.rejects(explain(changed, { disputeRef: row.disputeRef }, ctx), /Dispute not found/)
+  }
 })
