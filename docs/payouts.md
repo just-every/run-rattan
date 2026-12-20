@@ -16,7 +16,7 @@ Open **Payouts**, choose the batch and compare its commission entries with finan
 - **Failed** records a confirmed failure. Keep any amount already settled.
 - **Outcome unknown** means finance has not established the result. Reconcile the original attempt before considering another.
 
-A late change can make the batch stale. Preserve the original reference. [Close and corrections](programme.md#close-and-corrections) explains how an authorised agent records the result.
+A late change can make the batch stale. Preserve the original reference. The [receipt guide](programme.md#record-an-external-payout-receipt) explains how the owner’s agent records the result. Policy checks the whole prepared batch on each new update, even when finance reports a partial settlement or an unknown outcome.
 
 ## Match the cut-off
 

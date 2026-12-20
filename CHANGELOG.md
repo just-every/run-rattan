@@ -1,5 +1,13 @@
 # Rattan changes
 
+## 0.1.13 · 2026-12-20
+
+When the owner’s agent records an external payout receipt, policy measures the full prepared batch. A USD 15 batch counts as USD 15 even after unrelated live, test or shadow sales. Recording evidence never authorises or initiates payment.
+
+Business signs for the owner today. Verify the original batch and transfer in finance. Record only newly settled gross USD cents and report any known fee separately. Each admitted update, including a partial or pending outcome, counts the whole batch toward the daily limit. Replay a lost response with the same arguments and key. If evidence changes, inspect the batch and obtain a fresh decision. No new migration.
+
+Before returning to v0.1.12, enable Business Stop and isolate agent traffic. Restore the complete previous Worker on the latest store with the same keys. Retain approvals, audit history, grants, revocations, replay records, usage, revisions and receipts. Check pending work and reconcile balances. Keep receipt recording paused on v0.1.12 because its policy calculation includes unrelated sales. Never repeat a transfer.
+
 ## 0.1.12 · 2026-12-20
 
 Agents can discover and run programme work under the sponsor’s current grants. Business signs for the owner today. A separately signed roster admin needs the primary and the exact operation scope on one fresh bearer. A computer identity or an extra scope alone grants no staff access.

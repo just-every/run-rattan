@@ -185,7 +185,7 @@ Core · target · **partial**
 2. A partial external settlement credits only the settled portion, preserves outstanding liability and shows a failed or unknown item with its provider reference. Re-importing a receipt or resuming a job does not double-settle it. An unresolved outcome remains pending reconciliation before any replacement payment is represented.
 3. Under standing company policy, the agent delivers the batch through the authorised external finance workflow, leaves payment approval and initiation with the owner, and reads actual status and receipts per item. When the provider or policy reserves one act, the agent supplies only the exact batch and reserved step and resumes from verified provider state. The partner receives or opens a statement showing gross commission, offsets, recorded fees and net settlement evidence, with any unknown provider charge identified. Downloading a file alone provides no paid receipt.
 
-**Evidence.** `tests/payout.test.mjs`, `tests/settlement.test.mjs`, `tests/agent.test.mjs`
+**Evidence.** `tests/payout.test.mjs`, `tests/settlement.test.mjs`, `tests/agent.test.mjs`, `tests/receipt-policy.test.mjs`
 **Gap.** Verify a permitted external finance workflow and its item receipts.
 
 #### PARTNER-011 — Programme reporting

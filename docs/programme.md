@@ -288,7 +288,7 @@ takes the latest numeric `revision` and a unique `idempotency_key` alongside
    deciding whether a new action is necessary. To undo a mistaken correction,
    withdraw the current reference with a new reason and repeat verification.
 
-**Rollback with the retained store.** Stop agent traffic and keep the latest
+**Earlier delegation rollback drill (v0.1.12 to v0.1.11).** Keep receipt recording paused on both older builds. Stop agent traffic and keep the latest
 database, including the policy and replay records. Roll back the Worker and
 its recorded door copy together to v0.1.11. It denies delegated company
 operations and may list tools outside the current grant. Use the owner’s
@@ -379,8 +379,11 @@ independently verify the result before continuing.
    add nothing to this measure. Two admitted updates on that batch count 3000
    towards a matching daily limit, even if only 400 cents settled. Other
    operations under that rule also count. Respect review and approval.
-   Compare the batch amount and event amount separately. An approval covers
-   only this recording against the evidence reviewed.
+   Compare the batch amount and event amount separately. In the shared review
+   and approval details, the money class can display `1,500 USD` for a measure
+   of 1500 cents. Use the batch summary in USD cents and the original statement
+   to verify the USD 15 amount. An approval covers only this recording against
+   the evidence reviewed.
 5. After a lost reply, repeat identical arguments and key. Current policy and
    access still apply. A completed replay is historical and reserves no new
    usage. A new key starts a fresh policy decision. After a conflict or
@@ -395,10 +398,15 @@ The [signed receipt journeys](../tests/receipt-policy.test.mjs) run locally
 after a build with `RATTAN_BUILT_WORKER=1 node --test tests/receipt-policy.test.mjs`.
 For an offline rollback rehearsal, set `RATTAN_BASE_WORKER` to the absolute
 path of the earlier build's saved `dist/server`. The test reopens one disposable
-store on both builds. For a code rollback, pause agents and retain the store,
-including revisions, decisions and receipts. Verify the statement on the prior
-build before resuming. Its old policy calculation can include unrelated sales.
-Rolling back code cannot reverse an external transfer.
+store on both builds.
+
+Before rolling back to v0.1.12, enable Business Stop and isolate agent traffic.
+Restore the complete v0.1.12 Worker with the same keys and latest store. Keep
+all revisions, receipts, pending decisions, audit history, grants, revocations,
+replay records and daily usage. Check statements and decisions against finance.
+Keep receipt recording paused on v0.1.12 because its policy calculation includes
+unrelated sales. Never repeat a transfer. After restoring the corrected build,
+recheck authority and reconcile pending attempts before lifting Stop.
 
 ### Dispute a lost referral after settlement
 

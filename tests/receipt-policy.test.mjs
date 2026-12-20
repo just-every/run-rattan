@@ -139,7 +139,7 @@ test('partial evidence cannot split the batch limit and only admitted calls use 
 })
 
 test('approval is specific to the original batch state, even for an unquantified outcome',async t=>{
-  const {s,args,record,write}=await close(t)
+  const {s,args,record,write,batch}=await close(t)
   await s.adopt(policy('approval'))
   const hold=async call=>{
     const pending=await record(call)
@@ -148,12 +148,18 @@ test('approval is specific to the original batch state, even for an unquantified
     const owner={cookie:s.cookie}
     const {approval}=await (await s.send(path,undefined,owner)).json()
     assert.equal(approval.summary.target.id,'close')
-    assert.match(approval.summary.target.name,/live batch · 1500 USD cents/)
+    const {target,items,payee}=approval.summary
+    assert.equal(approval.tool,'rattan.'+operation)
+    assert.equal(payee,undefined)
+    assert.ok(target.name.includes(batch.mode) && target.name.includes(String(batch.cents)) &&
+      target.name.includes(batch.currency))
+    assert.deepEqual(items.slice(1,3),[call.data.id,call.data.status])
+    assert.equal(parseInt(items[3],10),call.data.cents)
     assert.equal(approval.classes.find(c=>c.class==='money').facts.measure,1500)
-    assert.match(approval.summary.items[0],/No funds move/)
     assert.ok(!JSON.stringify(approval.summary).includes(call.data.evidence))
     const {revision,summary_sha256}=approval
     return {
+      label:target.name,
       approve:async()=> (await (await s.send(path+'/approve',{revision,summary_sha256},owner)).json()).approval,
       resume:()=>record(call,pending.requestState),
     }
@@ -164,6 +170,8 @@ test('approval is specific to the original batch state, even for an unquantified
   assert.equal((await replaced.approve()).code,'approval_evidence_changed')
   const pending=await hold(args(event('unknown',0,{status:'unknown'})))
   const competing=await hold(args(event('alternative',1500)))
+  assert.notEqual(replaced.label,pending.label)
+  assert.equal(pending.label,competing.label)
   assert.deepEqual(await usage(s),[])
   await s.reopen()
   assert.equal((await pending.approve()).state,'executed')
