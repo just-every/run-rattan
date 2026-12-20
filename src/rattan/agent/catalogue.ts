@@ -31,13 +31,13 @@ export function describe(name:string) {
   return {area,readOnly,classes,clauses:['PARTNER-AGENT-001',...groups[area].map(n=>'PARTNER-'+String(n).padStart(3,'0'))]}
 }
 
-export function facts(classes:ClassId[],data:Data,book:Book,context:Context,receipt?:History):ClassAndFacts[] {
+export function facts(classes:ClassId[],data:Data,book:Book,context:Context,payout?:History):ClassAndFacts[] {
   // Decision metadata is returned even on held and refused calls. A partner's
   // read or referral cannot disclose company balances or the size of the roster.
   const company=isCompany(context)
-  // Even a partial or unquantified event can reserve or close the whole
-  // transfer. Keep the prepared USD batch as the floor on every fresh call.
-  const measure=company?(receipt?receipt.batch.cents:companyExposure(data,book)):0
+  // An export or receipt concerns the whole verified preparation, even
+  // when only part remains outstanding or nothing is available to submit.
+  const measure=company?(payout?payout.batch.cents:companyExposure(data,book)):0
   const records=company?Math.max(1,book.partners.length):1
   return classes.map(risk=>{
     switch(risk){

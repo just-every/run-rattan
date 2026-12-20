@@ -14,6 +14,12 @@ export function payoutRevision(item:History) {
   return token(['payout',item.batch,item.snapshot,item.receipts])
 }
 
+// An export includes current holds and fee evidence as well as the preparation.
+// Only the time at which the statement was requested changes on approval.
+export function exportRevision(item:History,{statementAt,...statement}:Data) {
+  return token(['payout.export',item,statement])
+}
+
 // The offer form is bound to the recipient and the terms actually on display.
 export async function offerRevision(book:Book,source:Data,ctx:Context) {
   const offer=await membership['partner.read'](book,source,ctx)

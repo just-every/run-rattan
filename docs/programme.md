@@ -95,7 +95,7 @@ Verify source identity and consent separately before acting.
 The company’s policy classes still guard sensitive operations. In particular,
 `commitment` covers importing prior membership and recording an evidenced claim.
 `money` covers resolving credit, reconciling collections and commissions, staging
-a batch and recording external receipts. Those gates protect changes to the books.
+a batch, exporting its statement and recording external receipts.
 A recorded introduction preserves the original sales contact as `actor` and
 the recording sponsor as `recordedBy`. It enters no new agreement. A receipt
 changes the recorded balance and initiates no payment. Only an owner sponsor
@@ -343,6 +343,61 @@ A refused company call answers `invalid_arguments` with the command's own `reaso
 4. `commission.reconcile` posts the earned entry. A refund recorded later through `source.reconcile` gets its own entry on the same `saleId` and `claimId` after the next `commission.reconcile`. Evidence that repeats or arrives out of order produces the same final entries.
 5. `payout.prepare` opens one batch for the payable balance. A second ID for the same balance is refused with `already reserves this balance`. When nothing is payable, the batch carries no entries and offers zero, and `withheld` lists what is held back, such as a refund after settlement.
 6. Use `portal.read_partner_view` with `{partnerId, role: 'finance'}` to see exactly what that partner sees. `finance.balance` gives commission, adjustments, settled and outstanding amounts. Each item's `adjusts` names the entry it reduces. `unstatedItemIds` lists entries that are not yet on a statement, such as a refund after settlement. A negative outstanding amount is carried forward under the terms' adjustment rule. Rattan never moves money.
+
+### Export one prepared batch
+
+An export prepares payment instructions for inspection. It sends nothing,
+moves no money and leaves paid status unchanged. Delivery needs separate
+authority. Only the owner approves and initiates payment in finance.
+
+1. Check [company authority](#company-delegation), Pause and Stop. Use the
+   owner's primary `rattan:payout:manage` and the signed MCP door. After
+   reconciliation, call `rattan.payout.prepare` once with
+   `data: {id, partnerId, mode, cutoff}`, the current numeric `revision`
+   and a unique `idempotency_key`. For an existing preparation, get the
+   batch ID and revision from `rattan.workspace.read` under its own grant.
+2. Call `rattan.payout.export` with the returned revision and a fresh key.
+   Only the original batch ID goes in `data`. For example, a batch called
+   `march-close` prepared at revision 7 takes these arguments.
+
+   ```json
+   {"data":{"id":"march-close"},"revision":7,"idempotency_key":"inspect-march-1"}
+   ```
+
+3. Sensitive and external rules still apply. Each fresh export measures the
+   full prepared USD cents, even after partial settlement. A USD 15 batch
+   measures 1500 with or without an unrelated USD 120 shadow sale. It fits
+   a maximum of 1500 and exceeds 1499. Preparation has its own policy check.
+   An export and a receipt under the same daily rule count 3000 together.
+   For review or approval, check the batch ID, mode, **USD cents** and
+   evidence revision in the summary. Shared money captions can show
+   `1,500 USD` for 1500 cents. Approval covers only this export.
+4. Match `result` to the intended partner, mode, cutoff, lines and receipts.
+   Check `stale`, `changes`, `withheld`, `pendingTransfer`, `supersededBy` and
+   `availableToSubmitCents`. Test and shadow statements offer zero. Stop on
+   any mismatch, hold or unresolved attempt. Reconcile the original evidence
+   before continuing. Never create a replacement to bypass a reservation.
+5. After a lost reply retry the identical call and key. A completed replay
+   returns historical evidence, subject to current access and policy, and
+   adds no usage. After a revision conflict or changed approval, recheck
+   the preparation and request a fresh export with the current revision
+   and a new key. [Record only verified finance outcomes](#record-an-external-payout-receipt)
+   and export again to reconcile the balance.
+
+For an offline upgrade and rollback check, save v0.1.13's built `dist/server`
+outside the checkout. After rebuilding, run
+`RATTAN_BUILT_WORKER=1 RATTAN_BASE_WORKER=/absolute/path/to/saved/server node --test tests/export-policy.test.mjs`.
+The [signed export journeys](../tests/export-policy.test.mjs) use disposable
+local stores. Decisions and daily usage recorded before the update keep their
+original measures. Recheck pending approvals against the current evidence.
+
+To undo this change, enable Business Stop and isolate agent traffic. Restore
+the complete v0.1.13 Worker with the latest store and existing keys. Retain
+all revisions, receipts, grants, revocations, decisions, audit, replay and
+daily usage records. Keep exports paused on that build because unrelated
+sales affect its limits. Verify statements and outstanding attempts against
+finance. Restore the corrected build and recheck policy, access and pending
+work before lifting Stop. Never repeat a transfer as part of rollback.
 
 ### Record an external payout receipt
 

@@ -190,11 +190,36 @@ function prepare(book: Book, input: Data, ctx: Context) {
   return result
 }
 
+function exportId(input: Data) {
+  inputKeys(input, ['id'])
+  return textField(input, 'id')
+}
+
+// The signed company export must establish the original preparation and
+// every retained transfer before asking policy to admit the statement.
+export function exportEvidence(book: Book, input: Data, ctx: Context,
+                               posted: { book: Book; preparedBy: string; preparedAt: string }) {
+  requireOperator(ctx)
+  const id = exportId(input)
+  const { item } = selectHistory(book, findBatch(book, id))
+  const { item: original, earlier } = selectHistory(posted.book, findBatch(posted.book, id))
+  const now = utc(ctx.now, 'Context time')
+  // Supersession is the only later change to the preparation itself.
+  if (posted.preparedBy !== item.snapshot.preparedBy || posted.preparedAt !== item.snapshot.preparedAt ||
+      posted.preparedAt > now || original.receipts.length ||
+      JSON.stringify(original.batch) !== JSON.stringify(item.batch) ||
+      JSON.stringify(original.snapshot) !== JSON.stringify({ ...item.snapshot, supersededBy: null })) {
+    throw new Error('Payout does not match its recorded preparation')
+  }
+  verifyBatch(book, item, earlier, posted.book)
+  verifyReceipts(book, item, now)
+  return item
+}
+
 function exportStatement(book: Book, input: Data, ctx: Context) {
   const companyView = isCompany(ctx)
   if (!companyView && (ctx.role !== 'finance' || !ctx.partnerId)) throw new Error('Payout statement access denied')
-  inputKeys(input, ['id'])
-  const id = textField(input, 'id')
+  const id = exportId(input)
   const batch = book.batches.find(batch => batch.id === id)
   if (!batch && companyView) throw new Error('Unknown payout batch')
   if (!batch || (!companyView && (batch.partnerId !== ctx.partnerId || !book.partners
