@@ -585,6 +585,10 @@ grant is required.
 {"name":"rattan.report.export","arguments":{"data":{"mode":"live","start":"2026-03-01","end":"2026-03-31","outcomesThrough":"2026-04-30"}}}
 ```
 
+For busy cohorts, company managers can use the [signed cohort pages](../docs/agent-surface.md#page-through-cohort-outcomes)
+for a bounded read. Add `data.cohortPage` to `report.run` only.
+Page totals cover the whole cohort. The examples here retain the full report.
+
 Keep `structuredContent.revision` with the answer. In `structuredContent.result`,
 `totals` and `cutoff` still describe activity through the period end. For
 instance, a qualification this month on last month's claim counts there.

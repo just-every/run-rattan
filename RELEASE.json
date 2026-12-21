@@ -1,7 +1,7 @@
 {
-  "version": "0.1.22",
-  "previousVersion": "0.1.21",
-  "publicReleaseNotes": "Managers can inspect the scopes and sponsor roles for all 51 Rattan tools in agent-surface.json. The local walkthrough follows a referral through a partial refund. Approval now checks the original authority through execution. A fresh token cannot revive an expired hold. Pending and refused calls withhold private facts.",
+  "version": "0.1.23",
+  "previousVersion": "0.1.22",
+  "publicReleaseNotes": "Sellers can follow a busy referral cohort through first payments, renewals and refunds in bounded pages on rattan.report.run. Each page carries whole-cohort totals and coverage counts. Full reports, CSV exports and partner access stay available under the same grants.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -30,6 +30,6 @@
     "0051_agent_review_version.sql",
     "0052_agent_saved_authority.sql"
   ],
-  "breaking": true,
-  "agentUpdateInstructions": "Check visibleTo, then confirm the signed tools/list and current policy. Discovery does not grant decision or sales authority. Business issues for the owner only. A separately signed eligible roster admin needs both grants from rattan_company_scopes on one bearer. Partner access stays scoped to the contact. Only the named recipient can assent. Pause imports and writes. Drain old writers. Reconcile each native hold separately before revoking the agent. Check the retained schema and apply missing 0051_agent_review_version.sql then 0052_agent_saved_authority.sql once. Legacy unbound holds cannot execute. Reconcile uncertain work against native evidence without replay. For an isolated return, keep writes and imports closed. Restore the signed v0.1.21 Worker with its matching source and keys against the forward store. Keep migrations, revisions, reservations, audit, approvals, evidence, replay records and revocations. The older Worker cannot enforce the new authority checks. Verify Pause, Stop and withdrawn access on the upgraded Worker before reopening writes."
+  "breaking": false,
+  "agentUpdateInstructions": "Use the signed company report grant with start, end, a fixed past outcomesThrough and cohortPage in data. Business signs for the owner. A separately signed eligible roster admin needs both report grants on one bearer. Each fresh page counts the full partner roster, at least one record. Continue with unchanged filters, the returned revision and nextOffset until null. Count totals once. Discard partial reads and restart on change. Check exclusions and late evidence. Feed completeness and settlement remain unknown. No new migrations. Keep imports paused, isolate traffic and drain writers. Reconcile every native hold before retiring access. Compare uncertain effects with the original journal without replay. The copy inventory records 193 inherited files at their original Base revision. Check local edits before any future refresh. For an isolated return, restore the signed v0.1.22 Worker with matching source and keys on the retained store. Keep schema, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations intact. Leave imports paused and writers closed. Omit cohortPage on .22. Verify Pause, Stop, withdrawn access and retained evidence on the supporting version before reopening."
 }

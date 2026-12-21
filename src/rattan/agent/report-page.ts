@@ -46,13 +46,6 @@ export function pagePolicy(subject: keyof typeof pages, select: Page) {
   const kind = subject + ' records'
   const targetKind = subject + (schema === listSchema ? ' revision' : ' report revision')
 
-  function changed(ctx: ToolContext, revision: number) {
-    const next = `Restart the ${subject} read from the first page under current policy.`
-    return ctx.approvers.length
-      ? new ToolRefusal('approval_evidence_changed', `The approved ${subject} page changed.`, { next })
-      : new ToolRefusal('revision_conflict', `The ${subject} report changed.`, { current_revision: revision, next })
-  }
-
   function classify(book: Book, data: Data, context: Context, expected: unknown): ClassAndFacts[] {
     try {
       const { items, offset } = select(book, data, context)
@@ -67,10 +60,27 @@ export function pagePolicy(subject: keyof typeof pages, select: Page) {
     }
   }
 
+  const binding = pageBinding(subject, tool, kind, targetKind, revisionBound)
+  async function check(ctx: ToolContext, revision: number, result: unknown) {
+    await binding.check(ctx, revision, (result as Record<string, unknown[]>)[rows].length)
+  }
+  return { tool, classify, ...binding, check, schema, revisionBound }
+}
+
+export const cohortBinding = pageBinding('cohort', 'rattan.report.run', 'partner records', 'cohort report revision', true)
+
+function pageBinding(subject: string, tool: string, kind: string, targetKind: string, revisionBound: boolean) {
+  function changed(ctx: ToolContext, revision: number) {
+    const next = `Restart the ${subject} read from the first page under current policy.`
+    return ctx.approvers.length
+      ? new ToolRefusal('approval_evidence_changed', `The approved ${subject} page changed.`, { next })
+      : new ToolRefusal('revision_conflict', `The ${subject} report changed.`,
+        { ...(subject !== 'cohort' && { current_revision: revision }), next })
+  }
+
   // A resumed read reuses the original reservation. A fresh read can
   // race an append. Always check the page that would actually be returned.
-  async function check(ctx: ToolContext, revision: number, result: unknown) {
-    const count = (result as Record<string, unknown[]>)[rows].length
+  async function check(ctx: ToolContext, revision: number, count: number) {
     const admitted = await ctx.db.prepare(`SELECT json_extract(row,'$.resource.kind') AS kind,
         json_extract(row,'$.resource.id') AS revision, json_extract(row,'$.sponsor.id') AS sponsor,
         json_extract(row,'$.consent') AS consent
@@ -85,5 +95,5 @@ export function pagePolicy(subject: keyof typeof pages, select: Page) {
   // The door includes the native target in the owner's approval summary,
   // including when the first page was requested without a known revision.
   const target = (revision: number) => ({ kind: targetKind, id: String(revision) })
-  return { tool, classify, check, changed, target, schema, revisionBound }
+  return { check, changed, target }
 }

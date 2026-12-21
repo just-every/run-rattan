@@ -1,5 +1,15 @@
 # Rattan changes
 
+## 0.1.23 · 2026-12-21
+
+Sellers can follow a busy referral cohort through first payments, renewals and refunds in bounded pages on rattan.report.run. Each page carries whole-cohort totals and coverage counts. Full reports, CSV exports and partner access stay available under the same grants.
+
+Use the signed company report grant with start, end, a fixed past outcomesThrough and cohortPage in data. Business signs for the owner. A separately signed eligible roster admin needs both report grants on one bearer. Each fresh page counts the full partner roster, at least one record. Continue with unchanged filters, the returned revision and nextOffset until null. Count totals once. Discard partial reads and restart on change. Check exclusions and late evidence. Feed completeness and settlement remain unknown. See the [signed page examples](https://github.com/just-every/run-rattan/blob/v0.1.23/docs/agent-surface.md#page-through-cohort-outcomes).
+
+No new migrations. Keep imports paused, isolate traffic and drain writers. Reconcile every native hold before retiring access. Compare uncertain effects with the original journal without replay. The copy inventory records 193 inherited files at their original Base revision. Check local edits before any future refresh.
+
+For an isolated return, restore the signed v0.1.22 Worker with matching source and keys on the retained store. Keep schema, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations intact. Leave imports paused and writers closed. Omit cohortPage on .22. Verify Pause, Stop, withdrawn access and retained evidence on the supporting version before reopening.
+
 ## 0.1.22 · 2026-12-21
 
 Managers can inspect the scopes and sponsor roles for all 51 Rattan tools in agent-surface.json. The local walkthrough follows a referral through a partial refund. Approval now checks the original authority through execution. A fresh token cannot revive an expired hold. Pending and refused calls withhold private facts.

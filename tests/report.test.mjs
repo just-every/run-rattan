@@ -1,3 +1,4 @@
+import { cohortPage } from '../src/rattan/report/cohort-page.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { commands as billing } from '../src/rattan/billing/index.ts'
@@ -321,4 +322,24 @@ test('native timing, minimum, offset and settled-balance holds reconcile to thei
   }
   paid.extra['payout.receipts'] = []
   assert.ok(checkReport(run(paid, jan, finance), 'carry', 2000, true))
+})
+
+test('cohort pages keep exceptions and exclusions visible and refuse oversized individual records', () => {
+  const book = bookWithHistory()
+  const filters = { start: '2025-12-01', end: jan.end, outcomesThrough: jan.end }
+  const input = { ...filters, cohortPage: {} }
+  book.facts.push({ ...book.facts[0] })
+  book.claims.push({ ...book.claims[0], id: 'invalid-referral', termsId: 'unknown' })
+  const full = run(book, filters).cohort
+  const page = cohortPage(book, input, owner)
+  assert.deepEqual(page.totals, full.totals)
+  assert.equal(page.coverage.completeness, 'unknown')
+  assert.equal(page.coverage.exceptionCount, 1)
+  assert.equal(page.coverage.excludedReferralCount, 1)
+  assert.deepEqual(page.items.filter(r => r.type === 'exception').map(({ type, ...r }) => r), full.coverage.exceptions)
+  assert.deepEqual(page.items.filter(r => r.type === 'excludedReferral').map(({ type, ...r }) => r), full.coverage.excludedReferrals)
+  assert.equal(page.nextOffset, null)
+  assert.throws(() => cohortPage(book, input, finance), /Owner access/)
+  book.terms[0].programme = '界'.repeat(9000)
+  assert.throws(() => cohortPage(book, input, owner), /exceeds page size/)
 })

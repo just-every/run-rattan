@@ -17,14 +17,19 @@ export function nonblank(value: unknown): value is string {
 
 export const maxPageSize = 100
 
-export function pageWindow(input: Data, now: string) {
+export function pageBounds(input: Data) {
   const { limit = 50, offset = 0 } = input
+  if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > maxPageSize ||
+      typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) throw Error('Supply a valid page.')
+  return { limit, offset }
+}
+
+export function pageWindow(input: Data, now: string) {
+  const { limit, offset } = pageBounds(input)
   const start = utc(input.start)
   const end = input.end === undefined ? now : utc(input.end, true)
   if (Object.keys(input).some(key => !['start', 'end', 'limit', 'offset'].includes(key)) ||
-      !start || !end || start > end || start > now ||
-      typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > maxPageSize ||
-      typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) {
+      !start || !end || start > end || start > now) {
     throw new Error('Supply a UTC start, optional end and a valid page.')
   }
   const cutoff = end < now ? end : now
