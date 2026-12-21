@@ -99,13 +99,19 @@ With company `rattan:report:read`, follow the March cohort through April. For a 
 
 Read `structuredContent.result`. The same whole-cohort `totals`, `basis`, `coverage` counts and cutoff appear on every page. Use totals once. One customer can count in multiple groups. The page omits the activity report. It follows named introductions **and registrations** by occurrence, so pipeline counts can differ.
 
-For example, if revision is 42 and `nextOffset` is 37, continue with
+When `nextOffset` is positive, copy it and the **same reply’s** `continuation` into the next request. Keep the original numeric revision beside `data`. For example, replace the illustrative reference below with the one just returned.
 
 ```json
-{"name":"rattan.report.run","arguments":{"revision":42,"data":{"start":"2026-03-01","end":"2026-03-31","mode":"live","outcomesThrough":"2026-04-30","cohortPage":{"limit":50,"offset":37}}}}
+{"name":"rattan.report.run","arguments":{"revision":42,"data":{"start":"2026-03-01","end":"2026-03-31","mode":"live","outcomesThrough":"2026-04-30","cohortPage":{"limit":50,"offset":37,"continuation":"0dbd734d-03df-489e-9c41-1a74d4e3446d"}}}}
 ```
 
-Keep filters and revision fixed. Check that each returned offset equals the number of items already received and that the totals and cutoff still match the first page. `limit` defaults to 50 and ranges from 1 to 100. The 24 KiB result cap can shorten a page. Follow the returned offset until null and check the combined item count against `totalItems`. Each fresh page costs the usual sensitive roster count (minimum one), even with a partner filter. Resume an approval with its exact arguments. On revision conflict or changed approval evidence, discard the pages and restart at the first page under current policy. Late facts and credit corrections can restate past totals.
+Keep filters and revision fixed. Check that each returned offset equals the number of items already received and that the totals and cutoff still match the first page. `limit` defaults to 50 and ranges from 1 to 100. The 24 KiB result cap can shorten a page. Follow the returned offset until null and check the combined item count against `totalItems`.
+
+The first call counts the full partner roster (minimum one), even with a partner filter. For three partners and three one-item pages, the sensitive measures are 3, 0 and 0. Each call still uses request capacity and goes through access, Stop, policy, approval if required, usage and audit. An exact retry can repeat a page. Count it once and follow only one sequence. Compare repeated items at the same offset and stop on disagreement.
+
+For a pending approval, keep its `requestState`. Resume the same `tools/call` with that value beside `arguments` and the exact original arguments. Execution spends the allowance. Polling checks current policy again without reserving twice. A first-page poll still presents the full roster measure, so a daily cap exhausted by execution can block delivery. Do not infer approval from a hold or reuse it for another page. A smaller-read rule cannot remove the original review or replace the approvers. If the rules conflict, withhold the report.
+
+A new report or a page without a continuation costs the full roster again. An offset and revision alone prove no prior charge. Keep the same sponsor, agent, client, consent, scopes, filters, cutoff and page size. References apply only on the original UTC usage day and policy revision, including approved reads. On a rate limit, wait as directed before retrying the same page while the reference remains valid. If the report changes, the reference expires or approval evidence changes, discard the partial read and restart at the first page under current policy. Late facts and credit corrections can restate past totals.
 
 Match `items` of type `referral` by claim and partner ID. Read `outcome`, `firstSaleId`, `firstRefundStatus`, `milestoneCount` and `paymentCount`. A history can span pages. Join `milestone` and `payment` by claim ID, then `adjustment` by sale ID. Check `credit` for first and repeat collections. A partner filter restricts visibility, omits company firsts and can include posting references as `line` items. Review the trailing `group`, `interval`, `excludedReferral`, `excludedSale` and `exception` items.
 

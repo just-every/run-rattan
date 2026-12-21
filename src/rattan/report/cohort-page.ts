@@ -8,11 +8,16 @@ function cohortWindow(book: Book, input: Data, ctx: Context) {
   requireCompany(ctx)
   const { cohortPage, ...data } = input
   if (!cohortPage || typeof cohortPage !== 'object' || Array.isArray(cohortPage) ||
-      Object.keys(cohortPage).some(key => key !== 'limit' && key !== 'offset')) throw Error('Invalid cohort page')
+      Object.keys(cohortPage).some(key => key !== 'limit' && key !== 'offset' && key !== 'continuation')) throw Error('Invalid cohort page')
   const filters = reportFilters(book, data, ctx)
   // A moving clock could change membership or outcomes without an append.
   if (!filters.outcomes || filters.outcomes.outcomesThrough > utc(ctx.now)!) throw Error('Use a fixed past cutoff')
-  return { filters, ...pageBounds(cohortPage as Data) }
+  const { limit, offset } = pageBounds(cohortPage as Data)
+  const { continuation } = cohortPage as Data
+  if (continuation !== undefined && (!offset || typeof continuation !== 'string' ||
+      !/^[0-9a-f-]{36}(?:\.[0-9a-f-]{36}\.[1-9]\d{0,15})?$/.test(continuation))) throw Error('Invalid continuation')
+  const previous = typeof continuation === 'string' ? Number(continuation.split('.')[2] ?? 0) : undefined
+  return { filters, limit, offset, previous }
 }
 
 // Classification precedes the policy decision. Check syntax without revealing
@@ -52,7 +57,7 @@ function* details({ referrals, groups, coverage }: Cohort) {
 }
 
 export function cohortPage(book: Book, input: Data, ctx: Context) {
-  const { filters, limit, offset } = cohortWindow(book, input, ctx)
+  const { filters, limit, offset, previous } = cohortWindow(book, input, ctx)
   const cohort = referralCohort(book, filters, reportLedger(book, filters, []))!
   const { referrals, groups, coverage, ...summary } = cohort
   const { intervals, excludedReferrals, excludedSales, exceptions, ...counts } = coverage
@@ -66,9 +71,14 @@ export function cohortPage(book: Book, input: Data, ctx: Context) {
   const encoder = new TextEncoder()
   // Reserve all pagination fields together so wider offsets never shrink
   // the space available for a single item on a later page.
-  const capacity = 24 * 1024 - 128 - encoder.encode(JSON.stringify(header)).length
+  // The continuation adds two UUIDs, two separators and at most 16 digits.
+  const referenceBytes = ',"continuation":""'.length + 36 * 2 + 2 + 16
+  const capacity = 24 * 1024 - 128 - referenceBytes - encoder.encode(JSON.stringify(header)).length
   if (capacity < 0) throw Error('Cohort summary exceeds page size. Withhold results.')
   let remaining = capacity
+  // Verify a byte-shortened boundary while counting details, without a
+  // second projection or looking up partner membership before policy.
+  let previousBytes = 0
   const items = []
   let totalItems = 0
   for (const row of details(cohort)) {
@@ -76,6 +86,14 @@ export function cohortPage(book: Book, input: Data, ctx: Context) {
     // for a cohort whose supporting detail cannot be read to the end.
     const size = encoder.encode(JSON.stringify(row)).length + 1
     if (size > capacity) throw Error('Cohort detail exceeds page size. Withhold results.')
+    if (previous !== undefined && totalItems >= previous && totalItems <= offset) {
+      previousBytes += size
+      const skipped = totalItems < offset && previousBytes > capacity
+      const repeated = totalItems === offset && offset - previous < limit && previousBytes <= capacity
+      if (skipped || repeated) {
+        throw Error('Invalid cohort continuation')
+      }
+    }
     if (totalItems++ < offset || items.length === limit || remaining < 0) continue
     remaining -= size
     if (remaining >= 0) items.push(row)

@@ -1,7 +1,7 @@
 {
-  "version": "0.1.23",
-  "previousVersion": "0.1.22",
-  "publicReleaseNotes": "Sellers can follow a busy referral cohort through first payments, renewals and refunds in bounded pages on rattan.report.run. Each page carries whole-cohort totals and coverage counts. Full reports, CSV exports and partner access stay available under the same grants.",
+  "version": "0.1.24",
+  "previousVersion": "0.1.23",
+  "publicReleaseNotes": "Company sellers can finish a busy referral cohort on one partner roster allowance. Each verified continuation counts only new partner records. Every page still goes through access, rate, policy and audit checks.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -31,5 +31,5 @@
     "0052_agent_saved_authority.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Use the signed company report grant with start, end, a fixed past outcomesThrough and cohortPage in data. Business signs for the owner. A separately signed eligible roster admin needs both report grants on one bearer. Each fresh page counts the full partner roster, at least one record. Continue with unchanged filters, the returned revision and nextOffset until null. Count totals once. Discard partial reads and restart on change. Check exclusions and late evidence. Feed completeness and settlement remain unknown. No new migrations. Keep imports paused, isolate traffic and drain writers. Reconcile every native hold before retiring access. Compare uncertain effects with the original journal without replay. The copy inventory records 193 inherited files at their original Base revision. Check local edits before any future refresh. For an isolated return, restore the signed v0.1.22 Worker with matching source and keys on the retained store. Keep schema, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations intact. Leave imports paused and writers closed. Omit cohortPage on .22. Verify Pause, Stop, withdrawn access and retained evidence on the supporting version before reopening."
+  "agentUpdateInstructions": "Use the signed company report grant on rattan.report.run. Business signs for the owner. A separately signed eligible roster admin needs both grants together. Keep the reader, intake dates, fixed past outcomesThrough, filters, page size and numeric revision unchanged. Copy nextOffset and continuation from the same reply into data.cohortPage as offset and continuation until nextOffset is null. Count each item and the totals once. New reads pay again. Resume approvals with the original arguments and requestState under current policy. An exhausted cap can block a poll. Withhold partial results. Restart on changed evidence or UTC rollover. Feed completeness and settlement remain unknown. No new migrations. Pause imports, isolate traffic and drain writers. Reconcile each native hold before retiring access. Check uncertain effects against the journal without replay. Restore signed v0.1.23 only in isolation with matching source and keys on the retained store. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Discard continuations and partial reports. Do not resume old requests. Each .23 page costs the full roster. Keep imports paused and writers closed. Verify Pause, Stop, withdrawal and evidence on the supporting Worker before any separately authorised reopening."
 }

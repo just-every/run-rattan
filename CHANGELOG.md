@@ -1,5 +1,15 @@
 # Rattan changes
 
+## 0.1.24 · 2026-12-21
+
+Company sellers can finish a busy referral cohort on one partner roster allowance. Each verified continuation counts only new partner records. Every page still goes through access, rate, policy and audit checks.
+
+Use the signed company report grant on rattan.report.run. Business signs for the owner. A separately signed eligible roster admin needs both grants together. Keep the reader, intake dates, fixed past outcomesThrough, filters, page size and numeric revision unchanged. Copy nextOffset and continuation from the same reply into data.cohortPage as offset and continuation until nextOffset is null. Count each item and the totals once. New reads pay again. Resume approvals with the original arguments and requestState under current policy. An exhausted cap can block a poll. Withhold partial results. Restart on changed evidence or UTC rollover. Feed completeness and settlement remain unknown. See the [signed page examples](https://github.com/just-every/run-rattan/blob/v0.1.24/docs/agent-surface.md#page-through-cohort-outcomes).
+
+No new migrations. Pause imports, isolate traffic and drain writers. Reconcile each native hold before retiring access. Check uncertain effects against the journal without replay.
+
+Restore signed v0.1.23 only in isolation with matching source and keys on the retained store. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Discard continuations and partial reports. Do not resume old requests. Each .23 page costs the full roster. Keep imports paused and writers closed. Verify Pause, Stop, withdrawal and evidence on the supporting Worker before any separately authorised reopening.
+
 ## 0.1.23 · 2026-12-21
 
 Sellers can follow a busy referral cohort through first payments, renewals and refunds in bounded pages on rattan.report.run. Each page carries whole-cohort totals and coverage counts. Full reports, CSV exports and partner access stay available under the same grants.
