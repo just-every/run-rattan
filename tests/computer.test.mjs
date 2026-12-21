@@ -1,3 +1,4 @@
+import { withdrawnApproval } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -109,19 +110,26 @@ function draftPolicy(){
   return policy
 }
 
-test('A held draft survives bearer expiry and restart while the same computer and sponsor retain authority',async t=>{
+test('A replacement bearer cannot revive an expired draft hold after restart',async t=>{
   const s=await setup(t)
   await s.adopt(draftPolicy())
-  const args=draft('retained')
+  const original=draft('retained')
   const [primary]=s.pairs['rattan.draft.save']
-  assert.equal(code(await s.tool('draft.save',args,{...s.ops.token,scope:primary})),'forbidden')
+  assert.equal(code(await s.tool('draft.save',original,{...s.ops.token,scope:primary})),'forbidden')
   const exp=seconds()+3
   const submit=await s.authorize('draft.save',exp)
-  const pending=await held(s,args,submit)
+  const expired=await held(s,original,submit)
   await s.reopen()
   await delay(Math.max(0,exp*1000-Date.now()+50))
-  assert.equal(code(await submit(args)),401)
-  // Issuing only the primary also cannot withdraw an earlier approval request.
+  assert.equal(code(await submit(original)),401)
+  const refusal=await expired.approve()
+  assert.equal(refusal.status,409)
+  assert.equal((await refusal.json()).code,'approval_expired')
+  assert.equal(code(await expired.resume()),'approval_expired')
+  assert.equal((await s.tool('programme.preview',{},{scope:'rattan:programme:read'})).structuredContent.revision,0)
+  // An independently authorized draft still needs the full pair and its own decision.
+  const args=draft('new-draft')
+  const pending=await held(s,args,await s.authorize('draft.save'))
   assert.equal(code(await s.tool('draft.save',args,{...s.ops.token,scope:primary})),'forbidden')
   const {approval}=await (await pending.approve()).json()
   assert.equal(approval.state,'executed')
@@ -178,12 +186,13 @@ test('Removal, policy restriction, consent withdrawal and Stop each prevent a he
   const withdrawn=await hold('withdrawn')
   await s.adopt(policy,{revoked:{agents:[],consents:[s.ops.token.consent]}})
   await s.reopen()
-  assert.equal((await withdrawn.approve()).status,409)
+  await withdrawnApproval(await withdrawn.approve())
   assert.equal(code(await withdrawn.resume()),401)
-  await s.adopt(policy)
-  assert.equal((await withdrawn.approve()).status,409)
+  await s.adopt(policy,{revoked:{agents:[],consents:[s.ops.token.consent]}})
+  await withdrawnApproval(await withdrawn.approve())
   assert.equal((await s.tool('programme.preview',{},{scope:'rattan:programme:read'})).structuredContent.revision,0)
 
+  s.ops.token.consent='renewed'
   const stopped=await hold('stopped')
   await s.stop()
   await s.reopen()

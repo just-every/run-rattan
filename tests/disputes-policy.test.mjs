@@ -1,3 +1,4 @@
+import { withheldClasses, independentWithdrawals, withdrawal, withdrawnApproval } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
@@ -67,7 +68,7 @@ test('Each returned challenge counts once. Invalid filters, stale pages and bloc
   }
   const over = await read()
   refused(over, 'policy_blocked')
-  assert.deepEqual(facts(over), units(3))
+  assert.deepEqual(await withheldClasses(state, over), units(3))
   assert.deepEqual(await usage(), [])
   const empty = await page({ offset: 3 }, revision)
   assert.deepEqual(empty.result.disputes, [])
@@ -107,7 +108,7 @@ test('Owner decisions bind the first and continued pages across restart and a sa
   assert.equal(first.result.disputes[0].laterDecisionAt, null)
   assert.deepEqual((await approved.resume()).structuredContent.result.disputes, first.result.disputes)
   refused(await approved.resume(reader, { limit: 2 }), 'invalid_arguments')
-  refused(await approved.resume({ ...reader, consent: 'different' }), 'approval_evidence_changed')
+  refused(await approved.resume({ ...reader, consent: 'different' }), 'approval_authority_lost')
   const held = await hold()
   const next = await hold(reader, { limit: 1, offset: first.result.nextOffset }, first.revision)
   await write('claim.resolve', { saleId, claimId, evidenceId: claimId })
@@ -139,7 +140,7 @@ test('A held delegation cannot outlive the roster even if the native account rem
   assert.deepEqual(await usage(admin.act.sub), [units(1)])
 })
 
-test('Pause, tighter policy, revoked authority and Stop block fresh pages and approved resumes', async t => {
+test('Pause, tighter policy, revoked authority and Stop block fresh pages and approved resumes', independentWithdrawals(async (t, ending) => {
   const { state, hold, read, owner, usage } = await setup(t)
   const document = policy(1, 10, 'approval')
   await state.adopt(document)
@@ -150,26 +151,28 @@ test('Pause, tighter policy, revoked authority and Stop block fresh pages and ap
   refused(await approved.resume(), 'agents_paused')
   assert.equal((await state.send('/agents/api/pause', { paused: false }, owner)).status, 200)
   await state.adopt(policy(1, 1))
-  refused(await approved.resume(), 'policy_blocked')
+  refused(await approved.resume(), 'approval_authority_lost')
   await state.adopt(document, { paused: true })
   refused(await read(), 'agents_paused')
-  for (const revoked of [{ agents: [], consents: [reader.consent] }, { agents: [reader.act.sub], consents: [] }]) {
+  if (ending !== 'stop') {
+    const revoked = withdrawal(ending, reader)
     await state.adopt(document)
     const pending = await hold()
     await state.adopt(document, { revoked })
-    assert.equal((await pending.decide()).status, 409)
+    await withdrawnApproval(await pending.decide())
     refused(await approved.resume(), 401)
     refused(await read(), 401)
+  } else {
+    await state.adopt(document)
+    const stopped = await hold()
+    await state.roster(null, true)
+    await state.reopen()
+    assert.equal((await stopped.decide()).status, 403)
+    refused(await read(), 401)
+    refused(await approved.resume(), 401)
   }
-  await state.adopt(document)
-  const stopped = await hold()
-  await state.roster(null, true)
-  await state.reopen()
-  assert.equal((await stopped.decide()).status, 403)
-  refused(await read(), 401)
-  refused(await approved.resume(), 401)
   assert.deepEqual(await usage(), [units(1)])
-})
+}))
 
 test('Retained-store undo preserves owner review, original explanation, decision history and page charge', async t => {
   const { state, write, claimId, read, owner, usage, snapshot, explain } = await setup(t)

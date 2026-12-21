@@ -1,3 +1,4 @@
+import { withheldClasses, independentWithdrawals, withdrawal } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
@@ -48,7 +49,7 @@ test('Sensitive policy measures actual introduction pages, with stable tie order
   }
   const over = await read()
   refused(over, 'policy_blocked')
-  assert.deepEqual(facts(over), units(3))
+  assert.deepEqual(await withheldClasses(state, over), units(3))
   assert.deepEqual(await usage(state), [])
   const empty = await report({ start: march.start, end: '2026-03-01T23:59:59.999Z' })
   assert.deepEqual(empty.introductions, [])
@@ -116,7 +117,7 @@ test('Company discovery requires separate consent and native eligibility, includ
   refused(await delegated({ data: march }), 'forbidden')
 })
 
-test('An owner decides a specific page. A late submission cannot replace a row on hold or replay for the same charge', async t => {
+test('An owner decides a specific page. A late submission cannot replace a row on hold or replay for the same charge', independentWithdrawals(async (t, ending) => {
   const { state, submit, current, read, milestone } = await lab(t)
   await submit('studio-2', '02')
   const heldPolicy = policy(1, 10, 'approval')
@@ -149,7 +150,7 @@ test('An owner decides a specific page. A late submission cannot replace a row o
     assert.equal((await approved.resume()).structuredContent.result.introductions[0].claimId, 'studio-2')
   }
   refused(await approved.resume({ ...data, offset: 1 }), 'invalid_arguments')
-  refused(await approved.resume(data, { ...reader, consent: 'unrelated' }), 'approval_evidence_changed')
+  refused(await approved.resume(data, { ...reader, consent: 'unrelated' }), 'approval_authority_lost')
   const pending = await hold()
   await submit('desk-1', '01')
   assert.equal((await pending.decide('approve')).code, 'approval_evidence_changed')
@@ -161,21 +162,23 @@ test('An owner decides a specific page. A late submission cannot replace a row o
   await milestone('desk-1', 'ack', 'acknowledged', '02')
   refused(await fresh.resume(), 'approval_evidence_changed')
   await state.adopt(policy(1, 1))
-  refused(await fresh.resume(), 'policy_blocked')
+  refused(await fresh.resume(), 'approval_authority_lost')
   await state.adopt(heldPolicy, { paused: true })
   refused(await fresh.resume(), 'agents_paused')
-  for (const revoked of [{ agents: [], consents: [reader.consent] }, { agents: [reader.act.sub], consents: [] }]) {
+  if (ending !== 'stop') {
+    const revoked = withdrawal(ending, reader)
     await state.adopt(heldPolicy, { revoked })
     refused(await fresh.resume(), 401)
     refused(await read(data), 401)
+  } else {
+    await state.adopt(heldPolicy)
+    await state.roster(null, true)
+    await state.reopen()
+    refused(await fresh.resume(), 401)
+    refused(await read(data), 401)
   }
-  await state.adopt(heldPolicy)
-  await state.roster(null, true)
-  await state.reopen()
-  refused(await fresh.resume(), 401)
-  refused(await read(data), 401)
   assert.deepEqual(await usage(state), [units(1), units(1)])
-})
+}))
 
 test('The original review and page charge survive a retained-store rollback and restart', async t => {
   const { state, submit, read, current } = await lab(t)

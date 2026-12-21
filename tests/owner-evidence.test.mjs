@@ -1,8 +1,9 @@
+import { withheldClasses } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {autonomousPolicy} from './agent-signing.mjs'
 import {member} from './recipient.mjs'
-import {close,decision,event,policy,ownerPage,queueRow,approvalViews} from './payout-policy.mjs'
+import {close,event,policy,ownerPage,queueRow,approvalViews} from './payout-policy.mjs'
 
 const ownerApproval=async(s,result)=>{
   assert.equal(result.resultType,'input_required')
@@ -25,8 +26,8 @@ test('programme exposure and a sales contact’s private commitment never become
   const published=await s.tool('programme.publish',args({...terms,id:'later',effectiveAt:'2026-05-01'}))
   const review=published._meta['com.runeditrun/review'].id
   const exposure=queueRow(await ownerPage(s),'review',review)
-  assert.match(exposure,/Financial actions: USD 165\.00/)
-  assert.match(exposure,/Commitments: USD 165\.00/)
+  assert.match(exposure,/Financial actions: Policy amount USD 165\.00 \(16,500 minor units\)/)
+  assert.match(exposure,/Commitments: Policy amount USD 165\.00 \(16,500 minor units\)/)
   assert.doesNotMatch(exposure,/Amount:|Payee:|USD 15\.00|unit unknown/)
 
   document.rules.push({id:'referral',class:'commitment',agent:token.act.sub,do:'approval',approver:['role:owner'],wait:'PT1H'})
@@ -35,9 +36,9 @@ test('programme exposure and a sales contact’s private commitment never become
     kind:'introduction',occurredAt:'2026-02-04T00:00:00Z',evidence:'crm/another'})
   const result=await s.tool('claim.record',{...input,revision},token)
   const approval=await ownerApproval(s,result)
-  assert.equal(decision(result).classes.find(c=>c.class==='commitment').facts.measure,0)
+  assert.equal((await withheldClasses(s,result)).find(c=>c.class==='commitment').facts.measure,0)
   for(const html of await approvalViews(s,approval)){
-    assert.match(html.split('<button')[0],/Commitments: USD 0\.00/)
+    assert.match(html.split('<button')[0],/Commitments: Policy amount USD 0\.00 \(0 minor units\)/)
     assert.match(html,/No new commitment or contact/)
     assert.doesNotMatch(html,/Amount:|Payee:|USD (165|15|120)\.00|\b(16500|12000|1500) USD|unit unknown/)
   }

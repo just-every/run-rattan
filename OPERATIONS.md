@@ -70,7 +70,7 @@ mail, set `MAIL_PROVIDER=resend` (or `sendgrid` or `cloudflare`), a real verifie
 `MAIL_FROM`, and `MAIL_API_KEY`. Cloudflare additionally needs a declared
 `MAIL_ACCOUNT_ID` binding. Missing enabled-provider inputs still refuse. Do not
 combine `none` with sending credentials. A missing provider never means off.
-See the [deploy kit reference for the pinned release](https://github.com/runeditrun/base/blob/rer-v0.2.248/modules/deploy-kit/README.md#rer-deploy-inputs-the-hosted-owner-secret-changes-and-removal)
+See the [deploy kit reference for the pinned release](https://github.com/runeditrun/base/blob/rer-v0.2.263/modules/deploy-kit/README.md#rer-deploy-inputs-the-hosted-owner-secret-changes-and-removal)
 for account scope, resource ownership, migration, receipt and health checks.
 Local validation does not prove hosted acceptance, provider delivery or remote
 health.
@@ -96,3 +96,11 @@ is 2,000,000 bytes. A synthetic close with 200 sale-and-refund pairs used
 with less room when source records or references are larger. Retained snapshots
 also accumulate across revisions. Use small trials and verify a storage migration
 and restore before onboarding a high-volume programme. [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
+
+## Agent access on retained stores
+
+Pause imports and writes. Drain old writers. Reconcile each native hold separately before revoking the agent. Check the retained schema and apply missing 0051_agent_review_version.sql then 0052_agent_saved_authority.sql once. Legacy unbound holds cannot execute. Reconcile uncertain work against native evidence without replay. Inspect the applied migration ledger and the review version column, saved authority triggers and Business Stop trigger before admitting traffic. Do not infer a migration from a package version. Preserve cumulative withdrawals across policy changes.
+
+For an isolated return, keep writes and imports closed. Restore the signed v0.1.21 Worker with its matching source and keys against the forward store. Keep migrations, revisions, reservations, audit, approvals, evidence, replay records and revocations. The older Worker cannot enforce the new authority checks. Verify Pause, Stop and withdrawn access on the upgraded Worker before reopening writes.
+
+The normal build leaves `RATTAN_ACTIONS` unbound. Sync and assignment require a separately authorised service. The [disposable verifier](docs/agent-surface.md#reproduce-the-local-lab) supplies its own isolated service. Never deploy its output.

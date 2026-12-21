@@ -1,4 +1,4 @@
-import type { PeopleAdapter, ToolContext } from '../../modules/agent-door/index.ts'
+import { prepareBearerWrite, type PeopleAdapter, type ToolContext } from '../../modules/agent-door/index.ts'
 
 // Additional signed permission per operation. Old area grants still mean
 // exactly what they did before, even for a Business admin. New tools default off.
@@ -48,6 +48,10 @@ export function currentMember(db:D1Database,lookup:MemberLookup):MemberLookup {
 export function writeAuthority(ctx:ToolContext,subject:string|null,delegated:boolean) {
   const {person,agent,consent,operationId,idempotencyKey}=ctx
   return {
+    async append(sql:string,bindings:unknown[]) {
+      const effect=prepareBearerWrite(ctx,sql,...bindings)
+      return ctx.approvalBatch?(await ctx.approvalBatch(effect))[0]!:await effect.run()
+    },
     sql:`EXISTS (
       SELECT 1 FROM oa_operators o
       JOIN agent_door_agents a ON a.sponsor=o.id

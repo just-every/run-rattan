@@ -1,7 +1,7 @@
+import { independentWithdrawals, withdrawal } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { operatorPolicyRefs } from '../src/modules/agent-door/operator-people.ts'
-import { rosterRetirementStatements } from '../src/modules/business-settings/retire.ts'
+import { retireOperator } from './operator-erasure.mjs'
 import { autonomousPolicy, seconds } from './agent-signing.mjs'
 import { code, lab, pairs } from './surface-lab.mjs'
 import { managerLab, manager, writer, reader, proposal, save, lookup, page, checkChange, retained } from './change-lab.mjs'
@@ -98,9 +98,11 @@ test('A held delegation lost before approval has no change. Demotion and retirem
   assert.equal(code(await open(read)), 'forbidden')
   await roster()
   assert.deepEqual((await events(read)).events, [event])
-  const db = state.env.DB
-  const refs = await operatorPolicyRefs(db, ops.operator.id)
-  await db.batch(await rosterRetirementStatements(db, refs, { erasure_id: crypto.randomUUID() }))
+  await state.adopt(sensitive('approval'))
+  const pending = await open(read)
+  assert.equal(pending.resultType, 'input_required')
+  await retireOperator(state, ops, pending)
+  await state.adopt(autonomousPolicy())
   await state.reopen()
   await roster()
   assert.equal(code(await state.tool('events.list', {}, read)), 401)
@@ -109,7 +111,7 @@ test('A held delegation lost before approval has no change. Demotion and retirem
   assert.deepEqual((await events(reader)).events.filter(e => e.type.startsWith('rattan.')), [])
 })
 
-test('Signed withdrawal, Pause, consent and agent revocation, and Stop close the feed', async t => {
+test('Signed withdrawal, Pause, consent and agent revocation, and Stop close the feed', independentWithdrawals(async (t, ending) => {
   const state = await managerLab(t)
   const before = await page(state, reader)
   await state.tool('draft.save', save, writer)
@@ -132,19 +134,23 @@ test('Signed withdrawal, Pause, consent and agent revocation, and Stop close the
   }
   await state.adopt(autonomousPolicy(), { paused: true })
   await denied('agents_paused')
-  await state.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [manager.consent] } })
-  await denied(401)
-  const fresh = { ...reader, consent: 'different-consent' }
-  assert.deepEqual((await page(state, fresh, before.cursor, 20)).events.filter(e => e.type.startsWith('rattan.')), [])
-  assert.equal(code(await state.tool('draft.read', lookup(event), fresh)), 'invalid_arguments')
-  await state.adopt(autonomousPolicy(), { revoked: { agents: [manager.act.sub], consents: [] } })
-  await denied(401)
+  if (ending !== 'stop') {
+    await state.adopt(autonomousPolicy(), { revoked: withdrawal(ending, reader) })
+    await denied(401)
+    if (ending === 'consent') {
+      const fresh = { ...reader, consent: 'different-consent' }
+      assert.deepEqual((await page(state, fresh, before.cursor, 20)).events.filter(e => e.type.startsWith('rattan.')), [])
+      assert.equal(code(await state.tool('draft.read', lookup(event), fresh)), 'invalid_arguments')
+    }
+    await assert.rejects(state.adopt(autonomousPolicy()), /policy_stale/)
+    return denied(401)
+  }
   await state.adopt(autonomousPolicy())
   assert.deepEqual((await page(state, reader, before.cursor)).events, [event])
   await state.roster(null, true)
   await state.reopen()
   await denied(401)
-})
+}))
 
 test('A copied URI cannot cross clients or restore a natively revoked agent', async t => {
   const state = await managerLab(t)

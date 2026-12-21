@@ -1,3 +1,4 @@
+import actions from './verify-actions.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { autonomousPolicy } from './agent-signing.mjs'
@@ -55,20 +56,16 @@ export async function lab(t, actions) {
 
 // Only the service-binding boundary is synthetic. The Worker processes the plan and evidence.
 export function actionSource() {
-  const plan = { id: 'follow-up', revision: 'plan-1', partnerId: 'agency', claimId: 'intro-7',
-    kind: 'follow_up', disposition: 'allowed', authorityEvidence: 'lab/plan', channel: 'lab',
-    purpose: 'Check progress', audience: ['stella@example.test'], proof: 'resolution',
-    dueAt: '2099-01-01T00:00:00Z', validUntil: '2099-02-01T00:00:00Z', factIds: [], materialIds: [] }
   const evidence = []
   const requests = []
   return {
     requests,
     async fetch(request) {
       requests.push([request.method, request.url])
-      return Response.json({ plan, materials: [], evidence })
+      return actions.fetch(request, { fixture: evidence })
     },
     observe(attemptId) {
-      evidence.push({ caseId: plan.id, revision: plan.revision, attemptId, id: 'check',
+      evidence.push({ caseId: 'follow-up', revision: 'plan-1', attemptId, id: 'check',
         kind: 'unknown', observedAt: new Date().toISOString(), reference: 'lab/observation' })
     },
   }

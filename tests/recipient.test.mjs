@@ -1,3 +1,4 @@
+import { withheldClasses } from './policy-evidence.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {installation} from './installation.mjs'
@@ -67,13 +68,13 @@ test('other memberships and revenue cannot change a recipient’s decision metad
   await adopt(heldPolicy())
   const pending=await readOffer()
   assert.ok(pending._meta?.['com.runeditrun/approval'])
-  assert.deepEqual(measures(pending),expected)
+  assert.deepEqual((await withheldClasses(state,pending)).map(row=>[row.class,row.facts.measure]),expected)
   const policy=autonomousPolicy()
   policy.rules.push({id:'protect',class:'sensitive',do:'blocked'})
   await adopt(policy)
   const blocked=await readOffer()
   assert.equal(blocked._meta?.['com.runeditrun/error']?.code,'policy_blocked')
-  assert.deepEqual(measures(blocked),expected)
+  assert.deepEqual((await withheldClasses(state,blocked)).map(row=>[row.class,row.facts.measure]),expected)
   await adopt(autonomousPolicy())
   const path=new URL(url)
   const current=await offerFormRevision(state,person.cookie,url)

@@ -234,7 +234,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           throw new ToolRefusal('self_escalation',`rattan.${name} would widen the access of the person this agent acts for, or of this agent. Nothing ran.`)
         return {subject:String(data.id??data.partnerId??'partner'),widens:true}
       },
-      summary:args=>operationSummary(name,title,(args.data??{}) as Data,payoutBooks.get(args)?.summary),
+      summary:readOnly?undefined:args=>operationSummary(name,title,(args.data??{}) as Data,payoutBooks.get(args)?.summary),
       async run(args,ctx){
         const {context,data,book,revision,delegate}=await guard(args,ctx)
         const source=offerInput(data)
@@ -262,6 +262,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         try {
           outcome=await execute(ctx.db,commands,name,data,context,!readOnly&&!exporting,revision,scoped,admission)
         } catch (e) {
+          if(e instanceof ToolRefusal)throw e
           if(e instanceof AuthorityChanged&&exporting)throw new ToolRefusal('forbidden',
             'Access or the verified preparation changed during export. No statement was returned.',
             {next:'Check the current grant and original batch evidence before requesting a fresh export.'})

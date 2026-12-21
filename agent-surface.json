@@ -1174,6 +1174,55 @@
   },
   "resources": [],
   "notTools": [],
+  "verification": {
+    "sponsors": [
+      {
+        "label": "owner"
+      },
+      {
+        "label": "recipient",
+        "email": "ops@example.test",
+        "initializer": "tests/verify-person.mjs"
+      },
+      {
+        "label": "sales",
+        "email": "stella@example.test",
+        "initializer": "tests/verify-person.mjs"
+      }
+    ],
+    "journeyRoles": {
+      "owner": [
+        "sponsor",
+        "owner"
+      ],
+      "recipient": [
+        "sponsor",
+        "offerRecipient",
+        "acceptanceActor",
+        "finance"
+      ],
+      "sales": [
+        "sponsor",
+        "sales",
+        "salesIntake"
+      ]
+    },
+    "journey": "tests/verify-steps.mjs",
+    "fixtures": {
+      "module": "tests/verify-phases.mjs"
+    },
+    "network": {
+      "module": "tests/verify-actions.mjs",
+      "origins": [
+        "https://actions.invalid"
+      ]
+    },
+    "rpc": {
+      "RATTAN_ACTIONS": {
+        "origin": "https://actions.invalid"
+      }
+    }
+  },
   "journey": [
     {
       "id": "workspace.revision",
@@ -1413,6 +1462,10 @@
         {
           "class": "sensitive"
         }
+      ],
+      "discoveryRoles": [
+        "sponsor",
+        "offerRecipient"
       ]
     },
     {

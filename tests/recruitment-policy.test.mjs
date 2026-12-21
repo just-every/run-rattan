@@ -1,3 +1,4 @@
+import { withheldClasses, independentWithdrawals, withdrawal } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
@@ -47,7 +48,7 @@ test('Sensitive limits count the actual offer page before membership, including 
   }
   const blocked = await read()
   refused(blocked, 'policy_blocked')
-  assert.deepEqual(facts(blocked), units(3))
+  assert.deepEqual(await withheldClasses(state, blocked), units(3))
   assert.deepEqual(await usage(state), [])
   const none = await read({ start: '2026-01-01', end: new Date(Date.parse(first.at) - 1).toISOString() })
   assert.deepEqual(facts(none), units(0))
@@ -129,7 +130,7 @@ test('Signed discovery requires the separate company read and rechecks the exact
   refused(await delegated({ data: window }), 401)
 })
 
-test('The owner decides each held read. Resume refreshes its records without charging twice or admitting later offers', async t => {
+test('The owner decides each held read. Resume refreshes its records without charging twice or admitting later offers', independentWithdrawals(async (t, ending) => {
   const { state, read, window, write, offer, pending } = await lab(t)
   const policy = allowance(3, 10, 'approval')
   await state.adopt(policy)
@@ -165,16 +166,18 @@ test('The owner decides each held read. Resume refreshes its records without cha
   assert.equal((await changed.decide('approve')).code, 'approval_evidence_changed')
   refused(await held.resume(), 'approval_evidence_changed')
   await state.adopt(allowance(1, 10))
-  refused(await held.resume(), 'policy_blocked')
+  refused(await held.resume(), 'approval_authority_lost')
   await state.adopt(policy, { paused: true })
   refused(await held.resume(), 'agents_paused')
-  for (const revoked of [{ agents: [], consents: [reader.consent] }, { agents: [reader.act.sub], consents: [] }]) {
+  if (ending !== 'stop') {
+    const revoked = withdrawal(ending, reader)
     await state.adopt(policy, { revoked })
     refused(await held.resume(), 401)
     refused(await read(), 401)
+  } else {
+    await state.adopt(policy)
+    await state.roster(null, true)
+    refused(await held.resume(), 401)
   }
-  await state.adopt(policy)
-  await state.roster(null, true)
-  refused(await held.resume(), 401)
   assert.deepEqual(await usage(state), [units(1)])
-})
+}))

@@ -1,12 +1,14 @@
 # Rattan changes
 
-## 0.1.22 · 2026-12-20
+## 0.1.22 · 2026-12-21
 
-Managers can read agent-surface.json offline to choose among 51 Rattan tools by sponsor, grant and policy class. The walkthrough follows a referral through a partial refund and shows where to stop for separate claim, handoff and payout authority.
+Managers can inspect the scopes and sponsor roles for all 51 Rattan tools in agent-surface.json. The local walkthrough follows a referral through a partial refund. Approval now checks the original authority through execution. A fresh token cannot revive an expired hold. Pending and refused calls withhold private facts.
 
-Check visibleTo and the primary scope, then confirm the signed tools/list and current policy before calling. Business signs for the owner today. A separately signed eligible roster admin needs both grants from rattan_company_scopes on one bearer. Partner access stays scoped to the contact. Only the named recipient can assent. Discovery grants no access. See the [manager walkthrough](https://github.com/just-every/run-rattan/blob/v0.1.22/docs/agent-surface.md).
+Check visibleTo, then confirm the signed tools/list and current policy. Discovery does not grant decision or sales authority. Business issues for the owner only. A separately signed eligible roster admin needs both grants from rattan_company_scopes on one bearer. Partner access stays scoped to the contact. Only the named recipient can assent. See the [manager walkthrough](https://github.com/just-every/run-rattan/blob/v0.1.22/docs/agent-surface.md).
 
-To undo, isolate traffic, reconcile holds on v0.1.22 and pause agents. Restore the complete signed v0.1.21 Worker and matching source against the current store and keys. Keep revisions, reservations, evidence, approvals, replay records, policy, audit and revocations. Check Pause, Stop and withdrawn access before reopening. Use signed discovery without the offline map. No migration, store rewind or resubmission is needed.
+Pause imports and writes. Drain old writers. Reconcile each native hold separately before revoking the agent. Check the retained schema and apply missing 0051_agent_review_version.sql then 0052_agent_saved_authority.sql once. Legacy unbound holds cannot execute. Reconcile uncertain work against native evidence without replay.
+
+For an isolated return, keep writes and imports closed. Restore the signed v0.1.21 Worker with its matching source and keys against the forward store. Keep migrations, revisions, reservations, audit, approvals, evidence, replay records and revocations. The older Worker cannot enforce the new authority checks. Verify Pause, Stop and withdrawn access on the upgraded Worker before reopening writes.
 
 ## 0.1.21 · 2026-12-20
 

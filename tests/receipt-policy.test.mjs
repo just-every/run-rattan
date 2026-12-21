@@ -1,3 +1,4 @@
+import { withheldClasses } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {operation,recorder,code,decision,money,usd,event,policy,close,usage,ownerPage,queueRow,approvalViews} from './payout-policy.mjs'
@@ -9,8 +10,10 @@ test('USD 50 policy sees the same USD 15 close before and after a USD 120 shadow
   const before=await record(args(data))
   await shadow()
   const after=await record(args(data))
-  assert.deepEqual([before,after].map(r=>[money(r)?.facts.measure,decision(r)?.disposition]),
-    [[1500,'approval'],[1500,'approval']])
+  for(const reply of [before,after]){
+    assert.equal(decision(reply).disposition,'approval')
+    assert.equal((await withheldClasses(s,reply)).find(row=>row.class==='money').facts.measure,1500)
+  }
   await s.adopt(policy('review'))
   const call=args(data)
   const result=await record(call)
@@ -46,7 +49,7 @@ test('partial evidence cannot split the batch limit and only admitted calls use 
     await s.adopt(policy('autonomous',{max}))
     const blocked=await record(submitted)
     assert.equal(code(blocked),'policy_blocked')
-    assert.equal(money(blocked).facts.measure,1500)
+    assert.equal((await withheldClasses(s,blocked)).find(row=>row.class==='money').facts.measure,1500)
   }
   await s.adopt(policy('autonomous',{max:usd(1500),max_per_day:usd(3000)}))
   const first=await record(submitted)
@@ -143,8 +146,10 @@ test('a competing recording wins at most once and replay still requires current 
   assert.equal(code(await record(winner)),'agents_paused')
   await s.adopt(policy('review'),{revoked:{agents:[],consents:['consent']}})
   assert.equal(code(await record(winner)),401)
-  await s.adopt(policy('review'))
+  const active={...recorder,consent:'fresh'}
+  assert.ok((await s.tool('workspace.revision',{}, {...active,scope:'rattan:workspace:read'})).structuredContent)
   await s.roster(null,true)
+  assert.equal(code(await s.tool(operation,winner,active)),401)
   assert.equal(code(await record(winner)),401)
 })
 
@@ -202,7 +207,7 @@ test('replacing a batch at the same revision after policy admission cannot commi
     END`).run()
   const call=args(event('payment',1500))
   const result=await record(call)
-  assert.equal(money(result).facts.measure,1500)
+  assert.equal((await withheldClasses(s,result)).find(row=>row.class==='money').facts.measure,1500)
   assert.equal(code(result),'revision_conflict')
   const row=await s.env.DB.prepare('SELECT revision,body FROM rattan_revisions ORDER BY revision DESC LIMIT 1').first()
   assert.equal(row.revision,call.revision)
@@ -255,7 +260,7 @@ test('receipt review and pending approval show the batch separately from each ev
     const views=await approvalViews(s,approval)
     for(const html of views)assert.match(html,/1100 USD cents/)
     for(const html of [row,...views]){
-      assert.match(html.split('<button')[0],/Financial actions: USD 15\.00, a known counterparty/)
+      assert.match(html.split('<button')[0],/Financial actions: Policy amount USD 15\.00 \(1,500 minor units\), a known counterparty/)
       assert.match(html,/1500 USD cents/)
       assert.ok(html.includes(approval.summary.items[0]))
       assert.doesNotMatch(html,/1,500 USD|Amount:|Payee:|finance\/|unit unknown/)

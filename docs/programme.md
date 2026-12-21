@@ -158,10 +158,12 @@ Business person and native operator have distinct IDs.
 - Only for a separately signed admin request the explicit pair for the operation. Check [import scopes](#historical-inputs-and-shared-scopes) and any
   required `/2` receiver qualification for the exact combined grant before
   requesting management access. Keep the pair together on renewal. A new
-  token with fewer scopes or expiry of the old bearer leaves held work
-  outstanding. To withdraw authority, propagate the revoked consent or agent
-  in signed policy and cease issuance. Verify the pending decision and read
-  the records again. Removal, a tighter policy and Stop can prevent approval.
+  token cannot extend an earlier hold. The original Business authorization
+  must still be valid at execution and on a fresh approved read. Withdraw the
+  original token or propagate revoked consent or agent identity in signed
+  policy and cease issuance. Pause and Stop withdraw outstanding Business
+  holds even across Resume. Reconcile native work separately before revoking.
+  Check the original record and decision before considering new work.
 - These tests cover the receiver. Live issuance, qualification, renewal and
   independent CRM matching are outside the synthetic check.
 

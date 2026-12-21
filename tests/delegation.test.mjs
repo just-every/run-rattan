@@ -1,3 +1,4 @@
+import { independentWithdrawals, withdrawal as revocation } from './policy-evidence.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {autonomousPolicy} from './agent-signing.mjs'
@@ -312,7 +313,7 @@ test('A delegated CRM correction survives restart with the dispute, commission a
   assert.match(await (await native('/app/payouts')).text(),/journal\/408/)
 })
 
-test('Company review and approval, restriction, revocation and Stop apply to signed CRM calls and replay',async t=>{
+test('Company review and approval, restriction, revocation and Stop apply to signed CRM calls and replay', independentWithdrawals(async (t, ending) => {
   const {call,tool,adopt,send,ops,partner,cookie,revision,roster,stop,discover}=await qualified(t)
   const args=write(proof('opp/999'),revision)
   const read=()=>call(lookup,crm)
@@ -384,14 +385,15 @@ test('Company review and approval, restriction, revocation and Stop apply to sig
   await roster('member')
   for(const action of [read,record])assert.equal(code(await action()),'forbidden')
   await roster()
-  await adopt(autonomousPolicy(),{revoked:{agents:[],consents:[ops.token.consent]}})
-  for(const action of [read,record])assert.equal(code(await action()),401)
-  await adopt(autonomousPolicy(),{revoked:{agents:[ops.token.act.sub],consents:[]}})
-  assert.equal(code(await record()),401)
+  if(ending!=='stop'){
+    await adopt(autonomousPolicy(),{revoked:revocation(ending,ops.token)})
+    for(const action of [read,record])assert.equal(code(await action()),401)
+    return
+  }
   await adopt(autonomousPolicy())
   assert.ok((await read()).structuredContent)
   assert.ok((await tool(lookup,crm)).structuredContent)
   await stop()
   for(const action of [read,record])assert.equal(code(await action()),401)
   assert.equal(code(await tool(lookup,crm)),401)
-})
+}))

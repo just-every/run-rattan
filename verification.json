@@ -23,7 +23,9 @@
       "hosted": true,
       "commands": [
         "pnpm run build",
-        "pnpm run test:runtime"
+        "pnpm run test:runtime",
+        "node scripts/build-deployment-spec.mjs --check",
+        "pnpm exec vite build --config tests/verify-vite.mjs"
       ]
     }
   ],

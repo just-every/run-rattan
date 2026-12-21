@@ -1,3 +1,4 @@
+import { withheldClasses, independentWithdrawals, withdrawal } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
@@ -122,7 +123,7 @@ test('The sensitive limit charges actual rows, including zero, and a continuatio
   }
   const over = await read()
   refused(over, 'policy_blocked')
-  assert.deepEqual(facts(over), units(3))
+  assert.deepEqual(await withheldClasses(state, over), units(3))
   assert.deepEqual(await usage(state), [])
   const empty = await page({ offset: 3 }, revision)
   assert.deepEqual(empty.cases, [])
@@ -144,7 +145,7 @@ test('The sensitive limit charges actual rows, including zero, and a continuatio
   assert.deepEqual(await usage(state), [units(0), units(2), units(1)])
 })
 
-test('Owner approval binds even the first page across restart, equal-count changes, consent, Pause, revocation and Stop', async t => {
+test('Owner approval binds even the first page across restart, equal-count changes, consent, Pause, revocation and Stop', independentWithdrawals(async (t, ending) => {
   const { state, action, current, read } = await lab(t)
   const subject = action('intro-8')
   await subject.start()
@@ -181,7 +182,7 @@ test('Owner approval binds even the first page across restart, equal-count chang
     assert.equal(result.cases[0].state, 'prepared')
   }
   refused(await approved.resume({ limit: 2 }), 'invalid_arguments')
-  refused(await approved.resume(data, { ...reader, consent: 'different' }), 'approval_evidence_changed')
+  refused(await approved.resume(data, { ...reader, consent: 'different' }), 'approval_authority_lost')
   const pending = await hold()
   await subject.assign('try-8')
   assert.equal((await pending.decide('approve')).code, 'approval_evidence_changed')
@@ -195,19 +196,21 @@ test('Owner approval binds even the first page across restart, equal-count chang
   refused(await read(), 'agents_paused')
   assert.equal((await state.send('/agents/api/pause', { paused: false }, owner)).status, 200)
   await state.adopt(policy(1, 1))
-  refused(await fresh.resume(), 'policy_blocked')
-  for (const revoked of [{ agents: [], consents: [reader.consent] }, { agents: [reader.act.sub], consents: [] }]) {
+  refused(await fresh.resume(), 'approval_authority_lost')
+  if (ending !== 'stop') {
+    const revoked = withdrawal(ending, reader)
     await state.adopt(heldPolicy, { revoked })
     refused(await fresh.resume(), 401)
     refused(await read(data), 401)
+  } else {
+    await state.adopt(heldPolicy)
+    await state.roster(null, true)
+    await state.reopen()
+    refused(await fresh.resume(), 401)
+    refused(await read(data), 401)
   }
-  await state.adopt(heldPolicy)
-  await state.roster(null, true)
-  await state.reopen()
-  refused(await fresh.resume(), 401)
-  refused(await read(data), 401)
   assert.deepEqual(await usage(state), [units(1), units(1)])
-})
+}))
 
 test('Review and sensitive usage survive undo with the same retained store', async t => {
   const { state, action, current, read } = await lab(t)

@@ -1,3 +1,4 @@
+import { withheldClasses, withdrawnApproval } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {computers} from './computer.mjs'
@@ -167,7 +168,7 @@ test('sensitive policy controls one statement even with other partners and money
   await s.adopt(inspectionPolicy('blocked'))
   const blocked=await inspect(s,call)
   assert.equal(code(blocked),'policy_blocked')
-  assert.deepEqual(classes(blocked),sensitive)
+  assert.deepEqual(await withheldClasses(s,blocked),sensitive)
   assert.equal(blocked.structuredContent,undefined)
   assert.doesNotMatch(JSON.stringify(blocked),/1500 USD cents|billing\/sale|@|agency|buyer/)
   assert.deepEqual(await reservations(s),[])
@@ -376,7 +377,7 @@ test('replacing evidence after admission returns no statement, review or usage',
       WHERE revision=(SELECT MAX(revision) FROM rattan_revisions);
     END`).run()
   const reply=await inspect(s,args(batch))
-  assert.deepEqual(classes(reply),sensitive)
+  assert.deepEqual(await withheldClasses(s,reply),sensitive)
   assert.equal(code(reply),'revision_conflict')
   assert.equal(reply.structuredContent,undefined)
   assert.equal(review(reply),undefined)
@@ -409,8 +410,8 @@ test('fresh exports and replays retain the exact delegation, consent, Pause and 
   assert.equal(code(await inspect(s,request)),'agents_paused')
   await s.adopt(inspectionPolicy('review'),{revoked:{agents:[],consents:[inspector.consent]}})
   for(const input of [request,args(batch)])assert.equal(code(await inspect(s,input)),401)
-  await s.adopt(inspectionPolicy('approval'))
-  const held=await hold(s,args(batch))
+  await s.adopt(inspectionPolicy('approval'),{revoked:{agents:[],consents:[inspector.consent]}})
+  const held=await hold(s,args(batch),{...inspector,consent:'fresh'})
   await s.roster(null,true)
   await s.reopen()
   assert.equal((await held.decide('approve')).status,403)
@@ -459,7 +460,7 @@ test('pending evidence stays with the original decision and an owner refusal sur
     assert.match(await ownerPage(s,'/agents/approvals/'+legacy.approval.id),/1,500 USD/)
     await s.reopen()
     for(const html of await approvalViews(s,legacy.approval)){
-      assert.match(html.split('<button')[0],/Financial actions: USD 15\.00/)
+      assert.match(html.split('<button')[0],/Financial actions: Policy amount USD 15\.00 \(1,500 minor units\)/)
       assert.ok(html.includes(legacy.approval.summary.target.name))
       assert.ok(html.includes(legacy.approval.summary.items[0]))
       assert.doesNotMatch(html,/1,500 USD|Amount:|unit unknown/)
@@ -479,7 +480,7 @@ test('pending evidence stays with the original decision and an owner refusal sur
   assert.equal(code(await refused.resume()),'approval_rejected')
   const withdrawn=await hold(s,args(batch))
   await s.adopt(inspectionPolicy('approval'),{revoked:{agents:[],consents:[inspector.consent]}})
-  assert.equal((await withdrawn.decide('approve')).status,409)
+  await withdrawnApproval(await withdrawn.decide('approve'))
   assert.equal(code(await withdrawn.resume()),401)
   assert.deepEqual(await reservations(s),[])
 })
@@ -510,7 +511,7 @@ test('retained reviews and daily usage survive upgrade, rollback and new inspect
     await s.reopen()
     assert.deepEqual(await reviews(s),priorReviews)
     const after=queueRow(await ownerPage(s),'review',review(first))
-    assert.match(after,/Financial actions: USD 15\.00/)
+    assert.match(after,/Financial actions: Policy amount USD 15\.00 \(1,500 minor units\)/)
     assert.match(after,/Sending outside the company: 1 recipient/)
     assert.doesNotMatch(after,/1,500 USD|Amount:|unit unknown/)
     assert.equal(code(await s.tool(operation,original,recorder)),403)
@@ -550,7 +551,7 @@ test('retained reviews and daily usage survive upgrade, rollback and new inspect
     await s.adopt(policy('autonomous',limits))
     const blocked=await record(call)
     assert.equal(code(blocked),'policy_blocked')
-    assert.deepEqual(money(blocked).facts,{measure:1500,currency:'USD',counterparty:'known'})
+    assert.deepEqual((await withheldClasses(s,blocked)).find(row=>row.class==='money').facts,{measure:1500,currency:'USD',counterparty:'known'})
     assert.deepEqual(await reservations(s),history)
   }
   await s.adopt(policy('review',{max_per_day:usd(recorded+1500)}))
@@ -598,7 +599,7 @@ test('the final export read still requires the preparation when only its retaine
       UPDATE rattan_revisions SET actor='other@example.test' WHERE operation='payout.prepare';
     END`).run()
   const result=await inspect(s,args(batch))
-  assert.deepEqual(classes(result),sensitive)
+  assert.deepEqual(await withheldClasses(s,result),sensitive)
   assert.equal(code(result),'forbidden')
   assert.equal(result.structuredContent,undefined)
   assert.deepEqual(await reservations(s),[])

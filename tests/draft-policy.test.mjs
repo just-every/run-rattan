@@ -1,3 +1,4 @@
+import { withheldClasses, independentWithdrawals, withdrawal } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {autonomousPolicy} from './agent-signing.mjs'
@@ -94,7 +95,7 @@ test('Only a saved draft qualifies and each fresh read consumes the shared daily
   await s.adopt(allowance({max:0}))
   const blocked=await read()
   refused(blocked,'policy_blocked')
-  assert.deepEqual(decision(blocked).classes[0].facts,sensitive[0].facts)
+  assert.deepEqual((await withheldClasses(s, blocked))[0].facts,sensitive[0].facts)
   await s.adopt(allowance({max:1,max_per_day:1}))
   for(const data of [{},{id:42},{id:'absent'},{id:['studio','other']},{...lookup.data,measure:0},
     {...lookup.data,partnerId:'agency'},{...lookup.data,facts:{measure:1}},{...lookup.data,limit:1}]){
@@ -142,7 +143,7 @@ test('Draft IDs and count hints cannot narrow company reads, saves or payout ope
   ]){
     const reply=await call(name,input,scope)
     refused(reply,'policy_blocked')
-    assert.deepEqual(decision(reply).classes.find(c=>c.class==='sensitive').facts,{measure:3,kind:'partner records'},name)
+    assert.deepEqual((await withheldClasses(s, reply)).find(c=>c.class==='sensitive').facts,{measure:3,kind:'partner records'},name)
   }
   const inspect=data=>call('payout.export',args(data),'payout:inspect')
   refused(await inspect(lookup.data),'invalid_arguments')
@@ -157,7 +158,7 @@ test('Draft IDs and count hints cannot narrow company reads, saves or payout ope
   assert.deepEqual(await usage(s),[[{class:'sensitive',facts:{measure:1,kind:'payout statement'}}],sensitive])
 })
 
-test('An approval charges once and each resume checks current visibility and policy',async t=>{
+test('An approval charges once and each resume checks current visibility and policy', independentWithdrawals(async (t, ending) => {
   const {s,add,read}=await programme(t)
   await add('second')
   const policy=allowance({max:1,max_per_day:2},'approval')
@@ -192,18 +193,20 @@ test('An approval charges once and each resume checks current visibility and pol
   await add('fourth')
   assert.deepEqual((await held.resume()).structuredContent,{revision:result.revision+1,result:result.result})
   await s.adopt(allowance({max:1,max_per_day:1}))
-  refused(await held.resume(),'policy_blocked')
+  refused(await held.resume(),'approval_authority_lost')
   await s.adopt(policy,{paused:true})
   refused(await held.resume(),'agents_paused')
-  for(const revoked of [{agents:[],consents:[reader.consent]},{agents:[reader.act.sub],consents:[]}]){
+  if (ending !== 'stop') {
+    const revoked = withdrawal(ending, reader)
     await s.adopt(policy,{revoked})
     for(const call of [read,held.resume])refused(await call(),401)
+  } else {
+    await s.adopt(policy)
+    await s.roster(null,true)
+    refused(await held.resume(),401)
   }
-  await s.adopt(policy)
-  await s.roster(null,true)
-  refused(await held.resume(),401)
   assert.deepEqual(await usage(s),[sensitive])
-})
+}))
 
 test('The owner page, exact signed delegation, partner exclusion, demotion and Stop survive roster growth',async t=>{
   const {s,add,read}=await programme(t)

@@ -131,6 +131,14 @@ git diff --check
 
 The lab creates disposable signed identities and local D1, disables mail, denies outbound requests and supplies a synthetic case service at the network boundary. The journey is test input only. The test resolves Base’s `$from` pointers against prior structured results, supplies a fresh key for each keyed call and uses the named recipient’s native form before reading the receipt. It compares the owner’s native CSV with the signed export. Never run these fixtures against an installation.
 
-For a retained-store comparison, set `RATTAN_BASE_WORKER` to the absolute path of the saved pre-change `dist/server` directory for the event and journey tests. Each reopens the same synthetic store with that Worker and then the new Worker. Both must preserve the revision, role filters, historical replay and fresh unknown payout. Undo this change by restoring the previous Worker and its matching source lock. Use the original ID selectors on that build. It can read the saved draft and replay its receipt, but cannot interpret the new event URIs. Returning to the new Worker makes the same retained event IDs visible again. Earlier writes have no backfill. Keep the current store, configuration, audit, approvals, replay records and revocations. No migration, rewind or resubmission is needed.
+The installed verifier checks discovery separately from the roles used later in the journey. It uses distinct owner, recipient and sales identities. The owner makes policy decisions. The recipient posts their own assent before reading the receipt. The sales contact submits only for their own membership. No fixture grants a live role or enrolls a company.
 
-After changing tool metadata or contract prose, run `node scripts/agent-surface.mjs write`, then `node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock`. The writer runs contract-docs, reads product and Base tool definitions and validates the declaration against the contract. The source tests check byte-for-byte regeneration. The pinned Base runtime conformance runner assumes one sponsor can list the entire declaration. That assumption cannot hold for owner and partner-only tools together. It also runs the journey as a single caller and checks for record-change events. The role-specific tests above verify the union and the saved outcomes. Keep the official checks enabled. These checks do not establish live issuance, delivery, external settlement or full Base runtime conformance.
+For installed conformance in an isolated checkout with disposable data and mail disabled, run the following after the normal build. The verification build adds a test service to the Worker configuration. Discard that output. The last command rebuilds the ordinary unbound Worker and checks the deployment specification.
+
+```sh
+pnpm exec vite build --config tests/verify-vite.mjs
+node node_modules/@runeditrun/rer/cli/agent-door.mjs .
+pnpm run check:deployment-spec
+```
+
+After changing tool metadata or contract prose, run `node scripts/agent-surface.mjs write`, then `node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock`. For upgrades and an isolated return, follow the [retained store procedure](../OPERATIONS.md#agent-access-on-retained-stores). Never reset a retained programme or replay an uncertain outcome.

@@ -130,6 +130,7 @@ export function fixtures(tools) {
     }
     const expect = tool.classes.map(risk => ({ class: risk }))
     previous = { id, tool: tool.name, sponsor, args, expect }
+    if (id === 'offer') previous.discoveryRoles = ['sponsor', 'offerRecipient']
     journey.push(previous)
   }
   enrolment(step)
@@ -140,6 +141,22 @@ export function fixtures(tools) {
   const escalation = (local, data) => ({ id: local, tool: 'rattan.' + local,
     args: { data, revision: from('workspace.read', '/revision') } })
   return {
+    verification: {
+      sponsors: [
+        { label: 'owner' },
+        { label: 'recipient', email: offer.email, initializer: 'tests/verify-person.mjs' },
+        { label: 'sales', email: referral.actor, initializer: 'tests/verify-person.mjs' },
+      ],
+      journeyRoles: {
+        owner: ['sponsor', 'owner'],
+        recipient: ['sponsor', 'offerRecipient', 'acceptanceActor', 'finance'],
+        sales: ['sponsor', 'sales', 'salesIntake'],
+      },
+      journey: 'tests/verify-steps.mjs',
+      fixtures: { module: 'tests/verify-phases.mjs' },
+      network: { module: 'tests/verify-actions.mjs', origins: ['https://actions.invalid'] },
+      rpc: { RATTAN_ACTIONS: { origin: 'https://actions.invalid' } },
+    },
     journey, witness: { tool: 'rattan.workspace.revision', args: {} },
     escalations: [
       escalation('partner.invite', { ...offer, id: 'self', email }),
