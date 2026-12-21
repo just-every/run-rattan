@@ -1,3 +1,4 @@
+import { cohortTarget, finishPage, paidReport } from './cohort-allowance.ts'
 import { cohortBinding } from './report-page.ts'
 import { checkCohortInput, cohortPage } from '../report/cohort-page.ts'
 import { selectDraft } from '../programme/drafts.ts'
@@ -72,7 +73,7 @@ const descriptions:Record<string,string>={
   'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment.',
   'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId. ' +
     'Company only: add data.cohortPage {} with fixed past outcomesThrough for whole-cohort totals, coverage counts and paged details. ' +
-    'Use cohortPage.limit (default 50, max 100) and nextOffset as cohortPage.offset with identical filters and top-level revision until null. Restart on change. Each page counts the full roster. Withhold figures on partial reads. Feed completeness is unknown.',
+    'Use cohortPage.limit (default 50, max 100) and nextOffset as cohortPage.offset with identical filters and top-level revision until null. Restart on change. The first page counts the full roster. Copy each continuation into cohortPage.continuation with unchanged limit and reader to count no additional partners that UTC day under the same policy. Withhold figures on partial reads. Feed completeness is unknown.',
   'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope. Omit cohortPage.',
   'workspace.read':'List programme, partner, sale and batch IDs with the current company revision.',
   'workspace.revision':'Check whether the saved revision changed without reading partner records.',
@@ -175,20 +176,23 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       scope:primary,classes,clauses,readOnly,untrusted:true,
       ...(paged?.revisionBound&&{target:async(args,ctx)=>paged.target((await guard(args,ctx)).revision)}),
       ...(name==='report.run'&&{target:async(args,ctx)=>projection(args)
-        ?cohortBinding.target((await guard(args,ctx)).revision):null}),
+        ?cohortTarget(ctx,await guard(args,ctx)):null}),
       inputSchema:paged?.schema??{
         type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},
         required:readOnly?[]:['data','revision'],additionalProperties:false,
       },
       outputSchema:{type:'object'},
       async classify(args,ctx,completed){
-        const {book,data,context,revision}=await guard(args,ctx)
+        const {book,data,context,revision,delegate}=await guard(args,ctx)
         if(projection(args)){
           try {
             checkCohortInput(book,data,context,args.revision)
           } catch {
             throw new ToolRefusal('invalid_arguments','Supply a fixed cohort window and a valid cohortPage.',
               {next:'Use start, end and a fixed past UTC outcomesThrough. Include revision for a positive offset.'})
+          }
+          if(await paidReport(ctx,data,revision,delegate,rosterMeasure(book),args.revision)){
+            return [{class:'sensitive',facts:{measure:0,kind:'partner records'}}]
           }
         }
         if(paged){
@@ -262,6 +266,13 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         // Check a cohort revision only after policy admits the read.
         const binding=projection(args)?cohortBinding:paged
         if(binding&&args.revision!==undefined&&args.revision!==revision)throw binding.changed(ctx,revision)
+        // A mismatched reference can still be admitted at full price. Reject
+        // it before execution could reveal membership or page boundaries.
+        if(projection(args)){
+          const target=await cohortTarget(ctx,{data,revision,delegate})
+          const continuing=(data.cohortPage as Data).continuation!==undefined
+          await cohortBinding.check(ctx,revision,continuing?0:rosterMeasure(book),target.id)
+        }
         if(!readOnly&&args.revision!==visible)throw stale(visible)
         const subject=delegate??(!readOnly&&ctx.consent?(await businessMember?.(ctx.person))?.id:null)
         const admission=readOnly?undefined:writeAuthority(ctx,subject??null,context.role==='delegate')
@@ -301,7 +312,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             :`rattan.${name} refused the data. The reason is withheld because it could name another partner's record.`,
             {...reason?{reason}:{},next:`Correct data to rattan.${name}'s record format (its description and the operating guide) and send it again with the same idempotency_key.`})
         }
-        if(projection(args))await cohortBinding.check(ctx,revision,rosterMeasure(book))
+        if(projection(args))await finishPage(ctx,data,revision,delegate,rosterMeasure(book),outcome.result as Data)
         if(paged)await paged.check(ctx,revision,outcome.result)
         const {committedRevision,...response}=outcome
         if(committedRevision!==null){

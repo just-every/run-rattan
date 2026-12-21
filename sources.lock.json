@@ -64,7 +64,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "278e5cbfc7f78992627d4ccc6b9052f22f74d084a085855cf1d00843410c591c",
+      "sha256": "e91be7e1219b85a7719360fd65a52b003be523a8cbc315ed848600308580e38b",
       "executable": false
     },
     "AGENTS.md": {
@@ -96,7 +96,7 @@
       "executable": false
     },
     "docs/agent-surface.md": {
-      "sha256": "53094b16a1239c7706aa54b11dfeafd1b56c20a66e7fd823265f142b99c29cb5",
+      "sha256": "332bc16197845fd2de3bc943c0daad7e346f9b461df1d175cc797a7e9e16f554",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -2151,6 +2151,10 @@
       "sha256": "620e1c5d16f0842cc2e0b1a1c797d50735312f3037e293b3e4096bea4268f08f",
       "executable": false
     },
+    "src/rattan/agent/cohort-allowance.ts": {
+      "sha256": "30e5dba43a70cacb8aa4fb1c16d9a1d3ae3d4cbb769c7d86d677a55d8210c6fb",
+      "executable": false
+    },
     "src/rattan/agent/discovery.ts": {
       "sha256": "902be24f5910a26f5fdf3a0ee38ab910ddc80c9349073c966b92800cc9f7ebba",
       "executable": false
@@ -2176,11 +2180,11 @@
       "executable": false
     },
     "src/rattan/agent/report-page.ts": {
-      "sha256": "ef31c88e2861a7e9f11bc855cc8734a9fdd851553964043dfa82c8f6f5116d3a",
+      "sha256": "e11b95525f2deb25bf4694d25f819d2563f4a892a041bab5e23e5d62164b1d7d",
       "executable": false
     },
     "src/rattan/agent/tools.ts": {
-      "sha256": "a989bcf717cf38c4e805ff4465fac2b9c72e18706a7279f5f078bb05b77560dd",
+      "sha256": "b6f44e3b1d2b194896c9f8de3332c3c82770b80a68dd6d36d46181b99d8a228a",
       "executable": false
     },
     "src/rattan/billing/index.ts": {
@@ -2320,7 +2324,7 @@
       "executable": false
     },
     "src/rattan/report/cohort-page.ts": {
-      "sha256": "7b15fded89dfbddd657b1334fb7c3897bb375b9cf9544ff791ee40a7f326650f",
+      "sha256": "38edf5db282a70f866f73aefc82908d3f6ca775939a5365fb45085a7d595b591",
       "executable": false
     },
     "src/rattan/report/cohort.ts": {
@@ -2384,7 +2388,7 @@
       "executable": false
     },
     "src/rattan/revision.ts": {
-      "sha256": "7286205cf3c56a6ef1292dd60b65775210af3358e4ad1eae57bccbfb114b0c42",
+      "sha256": "7e94d7fe8a8294a470d599e0182c68adeb8093be8fa87a1d595342367f3aa4e1",
       "executable": false
     },
     "src/rattan/settlement.ts": {
@@ -2596,7 +2600,7 @@
       "executable": false
     },
     "tests/cohort-page.test.mjs": {
-      "sha256": "d39e59d902bab77d26d3c5447c9ef922e1bf217eb9b10f319fe51c249c72d427",
+      "sha256": "850ab8ef93dc6d5722e3e208f9dd915f3faba3af6744a35299789133b336591b",
       "executable": false
     },
     "tests/commission.test.mjs": {

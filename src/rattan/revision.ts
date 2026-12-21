@@ -8,6 +8,10 @@ async function token(value:unknown):Promise<string> {
   return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')
 }
 
+export function cohortReference(fields: unknown[]) {
+  return token(['rattan.cohort', ...fields])
+}
+
 export function changeReference(fields: unknown[]) {
   return token(['rattan.change', ...fields])
 }

@@ -80,7 +80,7 @@ function pageBinding(subject: string, tool: string, kind: string, targetKind: st
 
   // A resumed read reuses the original reservation. A fresh read can
   // race an append. Always check the page that would actually be returned.
-  async function check(ctx: ToolContext, revision: number, count: number) {
+  async function check(ctx: ToolContext, revision: number, count: number, targetId = String(revision)) {
     const admitted = await ctx.db.prepare(`SELECT json_extract(row,'$.resource.kind') AS kind,
         json_extract(row,'$.resource.id') AS revision, json_extract(row,'$.sponsor.id') AS sponsor,
         json_extract(row,'$.consent') AS consent
@@ -88,7 +88,7 @@ function pageBinding(subject: string, tool: string, kind: string, targetKind: st
         AND json_extract(row,'$.tool')=? AND json_extract(row,'$.classes[0].facts.kind')=?
         AND json_extract(row,'$.classes[0].facts.measure')=?`)
       .bind(ctx.operationId, ctx.agent.id, tool, kind, count).first()
-    if (!admitted || (revisionBound && (admitted.kind !== targetKind || admitted.revision !== String(revision) ||
+    if (!admitted || (revisionBound && (admitted.kind !== targetKind || admitted.revision !== targetId ||
         admitted.sponsor !== ctx.person.id || admitted.consent !== ctx.consent))) throw changed(ctx, revision)
   }
 
