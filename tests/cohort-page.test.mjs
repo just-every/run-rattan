@@ -384,3 +384,59 @@ test('Cohort approval binds the original revision and charges the report roster 
   assert.doesNotMatch(JSON.stringify(refused), /original|alpha|partner records|referralCount/)
   assert.deepEqual(await measures(state), [3, 0])
 })
+
+test('An approved cohort is collected to null after its opening page spends the last of the allowance', async t => {
+  const { state, submit, stage, revision } = await lab(t)
+  await submit('original', 'alpha', '03-01')
+  await stage('original', 'won', '03-02')
+  const policy = allowance()
+  Object.assign(policy.rules.at(-1), { do: 'approval', approver: ['role:owner'], wait: 'PT1H' })
+  await state.adopt(policy)
+  const owner = { cookie: state.cookie }
+  async function collect(input) {
+    const held = await read(state, input, revision())
+    assert.equal(held.resultType, 'input_required')
+    const path = '/agents/api/approvals/' + held._meta['com.runeditrun/approval'].id
+    const { approval } = await (await state.send(path, undefined, owner)).json()
+    const decided = await (await state.send(path + '/approve',
+      { revision: approval.revision, summary_sha256: approval.summary_sha256 }, owner)).json()
+    assert.equal(decided.approval.state, 'executed')
+    const poll = () => state.tool('report.run', { data: input, revision: revision() }, manager, undefined, held.requestState)
+    const reply = await poll()
+    assert.equal(code(reply), undefined)
+    assert.deepEqual((await poll()).structuredContent, reply.structuredContent)
+    return reply.structuredContent.result
+  }
+  let page = await collect(data)
+  const rows = [...page.items]
+  await blocked(state, await read(state, data, revision()))
+  while (page.nextOffset !== null) {
+    page = await collect(following(page))
+    assert.equal(page.offset, rows.length)
+    rows.push(...page.items)
+  }
+  assert.equal(rows.length, page.totalItems)
+  assert.deepEqual(await measures(state), [3, 0, 0])
+})
+
+test('A reviewed cohort continues when a smaller review rule covers pages with no new partners', async t => {
+  const { state, submit, stage, revision } = await lab(t)
+  await submit('original', 'alpha', '03-01')
+  await stage('original', 'won', '03-02')
+  const policy = allowance()
+  policy.reviewers = ['role:owner']
+  const { max, ...rule } = policy.rules.pop()
+  policy.rules.push({ ...rule, do: 'review' }, { ...rule, id: 'small', max: 1, do: 'review' })
+  await state.adopt(policy)
+  const reviews = new Set()
+  let input = data, page
+  do {
+    const reply = await read(state, input, revision())
+    assert.equal(code(reply), undefined)
+    reviews.add(reply._meta['com.runeditrun/review'].id)
+    page = reply.structuredContent.result
+    if (page.nextOffset !== null) input = following(page)
+  } while (page.nextOffset !== null)
+  assert.equal(reviews.size, page.totalItems)
+  assert.deepEqual(await measures(state), [3, 0, 0])
+})

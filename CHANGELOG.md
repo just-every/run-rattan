@@ -1,5 +1,15 @@
 # Rattan changes
 
+## 0.1.25 · 2026-12-21
+
+Company sellers can collect every page of an approved referral cohort, even when the approval used the last of the day’s allowance. Reviewed cohorts also continue when a page that counts no new partners falls under another review rule with the same reviewers.
+
+Use the signed company report grant on rattan.report.run. When a page is held, wait for its decision and resume with the identical arguments and the original requestState. Collecting an approved page counts its execution once. Each page still needs its own decision, and a new report pays again. Copy nextOffset and continuation from the same reply into data.cohortPage as offset and continuation until nextOffset is null. Withhold partial results. Discard them and restart when UTC midnight passes or the report revision or policy changes. Feed completeness and settlement remain unknown. See the [signed page examples](https://github.com/just-every/run-rattan/blob/v0.1.25/docs/agent-surface.md#page-through-cohort-outcomes).
+
+No new migrations. Before upgrading, pause imports, isolate traffic, drain writers and reconcile each native hold. Discard 0.1.24 continuations, partial reports and request states, including approved pages not yet collected. The refreshed shared agent door withholds Business agent access unless the signed settings and policy name the same installation, and refuses policy JSON with repeated keys or inexact limits. Check both before reopening.
+
+Restore signed v0.1.24 only in isolation with matching source and keys on the retained store. First withdraw saved approvals and access while 0.1.25 is still running, because the older version cannot enforce fixed collection. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Keep imports paused and writers closed. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+
 ## 0.1.24 · 2026-12-21
 
 Company sellers can finish a busy referral cohort on one partner roster allowance. Each verified continuation counts only new partner records. Every page still goes through access, rate, policy and audit checks.

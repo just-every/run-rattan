@@ -1,4 +1,5 @@
-import { admitPage, cohortTarget, paidReport } from './cohort-allowance.ts'
+import { cohortProof, cohortTarget } from './cohort-proof.ts'
+import { admitPage, paidReport } from './cohort-allowance.ts'
 import { cohortBinding } from './report-page.ts'
 import { checkCohortInput, cohortPage } from '../report/cohort-page.ts'
 import { selectDraft } from '../programme/drafts.ts'
@@ -88,8 +89,6 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
   const sync=feed(source)
   const commands:Commands={...product,'claim.disputes':listDisputes,
     'handoff.cases':listCases,'handoff.sync':sync,'partner.record_acceptance':reconcileAcceptance}
-  commands['report.run']=(book,data,ctx)=>Object.hasOwn(data,'cohortPage')
-    ?cohortPage(book,data,ctx):product['report.run'](book,data,ctx)
   // An assignment can release a dispatch packet. Re-read the installation's
   // current contact permission and restrictions before reserving an attempt.
   commands['handoff.assign']=async(book,data,ctx)=>{
@@ -175,15 +174,31 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         (delegation?' Only a separately signed, eligible roster admin needs both '+primary+' and '+delegation+' on one bearer. The extra alone fails.':''),
       scope:primary,classes,clauses,readOnly,untrusted:true,
       ...(paged?.revisionBound&&{target:async(args,ctx)=>paged.target((await guard(args,ctx)).revision)}),
-      ...(name==='report.run'&&{target:async(args,ctx)=>projection(args)
-        ?cohortTarget(ctx,await guard(args,ctx)):null}),
+      ...(name==='report.run'&&{
+        async target(args,ctx){
+          if(!projection(args))return null
+          const access=await guard(args,ctx)
+          return cohortTarget(await cohortProof(ctx,access),access.data)
+        },
+        async fixedRead(args,ctx){
+          if(!projection(args))return null
+          const access=await guard(args,ctx)
+          const proof=await cohortProof(ctx,access)
+          if((access.data.cohortPage as Data).continuation!==undefined&&
+              !await paidReport(ctx,access.data,proof,rosterMeasure(access.book),args.revision)){
+            throw new ToolRefusal('approval_evidence_changed','The paid cohort changed.')
+          }
+          return proof
+        },
+      }),
       inputSchema:paged?.schema??{
         type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},
         required:readOnly?[]:['data','revision'],additionalProperties:false,
       },
       outputSchema:{type:'object'},
       async classify(args,ctx,completed){
-        const {book,data,context,revision,delegate}=await guard(args,ctx)
+        const access=await guard(args,ctx)
+        const {book,data,context,revision}=access
         if(projection(args)){
           try {
             checkCohortInput(book,data,context,args.revision)
@@ -191,7 +206,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             throw new ToolRefusal('invalid_arguments','Supply a fixed cohort window and a valid cohortPage.',
               {next:'Use start, end and a fixed past UTC outcomesThrough. Include revision for a positive offset.'})
           }
-          if(await paidReport(ctx,data,revision,delegate,rosterMeasure(book),args.revision)){
+          if(await paidReport(ctx,data,await cohortProof(ctx,access),rosterMeasure(book),args.revision)){
             return [{class:'sensitive',facts:{measure:0,kind:'partner records'}}]
           }
         }
@@ -258,7 +273,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       },
       summary:readOnly?undefined:args=>operationSummary(name,title,(args.data??{}) as Data,payoutBooks.get(args)?.summary),
       async run(args,ctx){
-        const {context,data,book,revision,delegate}=await guard(args,ctx)
+        const access=await guard(args,ctx)
+        const {context,data,book,revision,delegate}=access
         const source=offerInput(data)
         const scoped=isCompany(context)?undefined:(snapshot:typeof book)=>
           source?offerRevision(snapshot,source,context):membershipRevision(snapshot,context)
@@ -266,7 +282,16 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         // Check a cohort revision only after policy admits the read.
         const binding=projection(args)?cohortBinding:paged
         if(binding&&args.revision!==undefined&&args.revision!==revision)throw binding.changed(ctx,revision)
-        const finishPage=projection(args)?await admitPage(ctx,data,revision,delegate,rosterMeasure(book)):undefined
+        const proof=projection(args)?await cohortProof(ctx,access):undefined
+        const finishPage=proof?await admitPage(ctx,data,proof,rosterMeasure(book)):undefined
+        // execute reloads the book. Bind the exact snapshot passed to the
+        // projector, even if a replacement retained the numeric revision.
+        let fixedRead:typeof proof
+        const runCommands:Commands=proof?{...commands,[name]:async(snapshot,input,reader)=>{
+          fixedRead=await cohortProof(ctx,{...access,book:snapshot,context:reader})
+          if(fixedRead.snapshot!==proof.snapshot)throw cohortBinding.changed(ctx,revision)
+          return cohortPage(snapshot,input,reader)
+        }}:commands
         if(!readOnly&&args.revision!==visible)throw stale(visible)
         const subject=delegate??(!readOnly&&ctx.consent?(await businessMember?.(ctx.person))?.id:null)
         const admission=readOnly?undefined:writeAuthority(ctx,subject??null,context.role==='delegate')
@@ -285,7 +310,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         }
         let outcome
         try {
-          outcome=await execute(ctx.db,commands,name,data,context,!readOnly&&!exporting,revision,scoped,admission)
+          outcome=await execute(ctx.db,runCommands,name,data,context,!readOnly&&!exporting,revision,scoped,admission)
         } catch (e) {
           if(e instanceof ToolRefusal)throw e
           if(e instanceof AuthorityChanged&&exporting)throw new ToolRefusal('forbidden',
@@ -299,6 +324,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             if(binding)throw binding.changed(ctx,latest.revision)
             throw stale(scoped?await scoped(latest.book):latest.revision)
           }
+          if(proof)throw new ToolRefusal('invalid_arguments','The cohort window or page is invalid.',
+            {next:'Withhold partial results. Check the fixed window and use the offset and reference from one reply.'})
           // The company's agent reads the command's own sentence and can correct the call.
           // A partner's reason stays withheld: it could name another partner's record.
           const reason=isCompany(context)&&e instanceof Error?e.message:undefined
@@ -306,13 +333,18 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             :`rattan.${name} refused the data. The reason is withheld because it could name another partner's record.`,
             {...reason?{reason}:{},next:`Correct data to rattan.${name}'s record format (its description and the operating guide) and send it again with the same idempotency_key.`})
         }
-        finishPage?.(outcome.result as Data)
+        if(finishPage){
+          if(!fixedRead)throw cohortBinding.changed(ctx,revision)
+          const latest=await cohortProof(ctx,await guard(args,ctx))
+          if(latest.snapshot!==fixedRead.snapshot)throw cohortBinding.changed(ctx,revision)
+          finishPage(outcome.result as Data)
+        }
         if(paged)await paged.check(ctx,revision,outcome.result)
         const {committedRevision,...response}=outcome
         if(committedRevision!==null){
           ctx.emit(tool.name,await changeUri(ctx.operationId,name,committedRevision,subject??null,context,data))
         }
-        return {result:JSON.parse(JSON.stringify(response))}
+        return {result:JSON.parse(JSON.stringify(response)),fixedRead}
       }
     }
     const units=displayUnits[name]
