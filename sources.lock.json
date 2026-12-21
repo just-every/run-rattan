@@ -64,7 +64,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "433d971af896c3a37f04f24954de75b8934343463fb5686424d334b95c5a2dd4",
+      "sha256": "da009037267171ea179131a44132d5fb46bf7f006a0dafca3939fd8b9097dd6f",
       "executable": false
     },
     "AGENTS.md": {
@@ -96,7 +96,7 @@
       "executable": false
     },
     "docs/agent-surface.md": {
-      "sha256": "07bca88561f636c77205f60ffe06c0c27ef0c936b05d2966bd18787c4378ca91",
+      "sha256": "d20402f4dc617a030a664479829091578502e856aa8fb4412177591f709d698f",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -120,7 +120,7 @@
       "executable": false
     },
     "docs/programme.md": {
-      "sha256": "0a087d18991d55dc661bf90cee9c2ec04df49b74f94059cc49fbe911c64f80bd",
+      "sha256": "456ed1293dc625ec1db047e992ece9f260a4b9138a398776e8d26945fbd73c03",
       "executable": false
     },
     "docs/site.json": {
@@ -2144,7 +2144,7 @@
       "executable": false
     },
     "src/rattan/agent/catalogue.ts": {
-      "sha256": "4e560bedb138dfd323bd03b72357609a76775e627c2dcf529326ac22a10864a8",
+      "sha256": "31070e2f8c6ba81ba6d41179cc0066c734a82c824e04aa5bb156e375ded091b1",
       "executable": false
     },
     "src/rattan/agent/changes.ts": {
@@ -2176,11 +2176,11 @@
       "executable": false
     },
     "src/rattan/agent/report-page.ts": {
-      "sha256": "cbf9caa96ed81e834b85057b93bdf5cb9c3b7eeaaed4f9cd3162282f3d013331",
+      "sha256": "51f97572943b7325a997306e2e5b6c4142470aa82fdd9aed52570920e9fad6bf",
       "executable": false
     },
     "src/rattan/agent/tools.ts": {
-      "sha256": "2c28f3ff87e0a64cb2900591d7f316036fb3b69a82f08541b2f562a8cdc41c89",
+      "sha256": "5c31556098c9e19fe645645ebee484e14f30b7305b44881350f48c4c00f3a59e",
       "executable": false
     },
     "src/rattan/billing/index.ts": {
@@ -2319,6 +2319,10 @@
       "sha256": "e8e178ab9a991a3192ba3727e38e1b355ccc99fba537087286d93ad754f2adee",
       "executable": false
     },
+    "src/rattan/report/cohort-page.ts": {
+      "sha256": "aec5254e448123fafe12effcdbd272ace1cbcc66a032ecb0c57548bac1b42eb1",
+      "executable": false
+    },
     "src/rattan/report/cohort.ts": {
       "sha256": "a80f81ed5f4e0a332358a90011e81d46fa10a91da8ff995b0858a2d68f6a4e36",
       "executable": false
@@ -2332,7 +2336,7 @@
       "executable": false
     },
     "src/rattan/report/filters.ts": {
-      "sha256": "d20bebeceb08f04af3d4b81d26f3ca60ffa9c4b6aa8ca0bd4e920ab047fc692f",
+      "sha256": "4cbfdd4d46db2ecdf3312a2fefcf07a526b3aa321e65aa96385b7464a2f76c71",
       "executable": false
     },
     "src/rattan/report/first-referrals.ts": {
@@ -2591,6 +2595,10 @@
       "sha256": "48134978cb92a0ff349208d33b95a5b2ceaca2d28e25a631144de32587d2363d",
       "executable": false
     },
+    "tests/cohort-page.test.mjs": {
+      "sha256": "3829dd7473d7851c79f6ec028103579f0a302d3d7aa73f1eedccdb97eca0eac9",
+      "executable": false
+    },
     "tests/commission.test.mjs": {
       "sha256": "a906a4a1ba08912ea724bea73970d46f9a1a58506a55c16a83f2c6904076bef5",
       "executable": false
@@ -2744,7 +2752,7 @@
       "executable": false
     },
     "tests/report.test.mjs": {
-      "sha256": "6acf35685bf4559c804a3b621278a4ccfb73e6bb8f72a0c33c1e674aa9b97114",
+      "sha256": "706a5e7fc1ad987c6cb8670ecabdca9e98dd7f05e8d95a2ae5b1c5c24fc80cce",
       "executable": false
     },
     "tests/runtime.mjs": {

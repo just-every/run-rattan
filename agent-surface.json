@@ -761,7 +761,7 @@
         "rosterAdmin",
         "finance"
       ],
-      "description": "Export report.run totals and supporting rows as CSV with the same filters and finance scope. Only a separately signed, eligible roster admin needs both rattan:report:read and rattan:company:report.export on one bearer. The extra alone fails."
+      "description": "Export report.run totals and supporting rows as CSV with the same filters and finance scope. Omit cohortPage. Only a separately signed, eligible roster admin needs both rattan:report:read and rattan:company:report.export on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.report.pipeline",
@@ -817,7 +817,7 @@
         "rosterAdmin",
         "finance"
       ],
-      "description": "Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId. Only a separately signed, eligible roster admin needs both rattan:report:read and rattan:company:report.run on one bearer. The extra alone fails."
+      "description": "Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId. Company only: add data.cohortPage {} with fixed past outcomesThrough for whole-cohort totals, coverage counts and paged details. Use cohortPage.limit (default 50, max 100) and nextOffset as cohortPage.offset with identical filters and top-level revision until null. Restart on change. Each page counts the full roster. Only a separately signed, eligible roster admin needs both rattan:report:read and rattan:company:report.run on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.source.configure",

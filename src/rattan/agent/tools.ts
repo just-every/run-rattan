@@ -1,3 +1,5 @@
+import { cohortBinding } from './report-page.ts'
+import { cohortPage, cohortWindow } from '../report/cohort-page.ts'
 import { selectDraft } from '../programme/drafts.ts'
 import { exportEvidence } from '../payout/index.ts'
 import { exportStatement, receiptEvidence } from '../settlement.ts'
@@ -20,7 +22,7 @@ import { companyScope, writeAuthority } from './authority.ts'
 import { type Admission, AuthorityChanged, Conflict, current, execute, payoutPreparation } from '../store.ts'
 import { isCompany, scope } from '../access.ts'
 import type { Data, Commands } from '../model.ts'
-import { describe, facts } from './catalogue.ts'
+import { describe, facts, rosterMeasure } from './catalogue.ts'
 
 // Saved USD policy facts use cents, whether they measure exposure, a verified
 // batch or a privacy zero. Keep this list independent of today's classes.
@@ -68,8 +70,10 @@ const descriptions:Record<string,string>={
   'payout.prepare':'Stage a statement with data.id, partnerId, mode and cutoff (UTC). No transfer is made or authorised.',
   'payout.export':'Privately inspect one sensitive payout statement with only data.id, the current revision and a fresh idempotency_key. Requires separate company permission to inspect. Check mode, holds and prior receipts. No delivery, payment approval, transfer or change to paid status.',
   'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment.',
-  'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId.',
-  'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope.',
+  'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId. ' +
+    'Company only: add data.cohortPage {} with fixed past outcomesThrough for whole-cohort totals, coverage counts and paged details. ' +
+    'Use cohortPage.limit (default 50, max 100) and nextOffset as cohortPage.offset with identical filters and top-level revision until null. Restart on change. Each page counts the full roster.',
+  'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope. Omit cohortPage.',
   'workspace.read':'List programme, partner, sale and batch IDs with the current company revision.',
   'workspace.revision':'Check whether the saved revision changed without reading partner records.',
   'draft.save':'Save a private company programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
@@ -83,6 +87,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
   const sync=feed(source)
   const commands:Commands={...product,'claim.disputes':listDisputes,
     'handoff.cases':listCases,'handoff.sync':sync,'partner.record_acceptance':reconcileAcceptance}
+  commands['report.run']=(book,data,ctx)=>Object.hasOwn(data,'cohortPage')
+    ?cohortPage(book,data,ctx):product['report.run'](book,data,ctx)
   // An assignment can release a dispatch packet. Re-read the installation's
   // current contact permission and restrictions before reserving an attempt.
   commands['handoff.assign']=async(book,data,ctx)=>{
@@ -97,6 +103,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     const delegation=companyScope(name)
     const exporting=name==='payout.export'
     const paged=pageReads.get('rattan.'+name)
+    const projection=(args:Data)=>name==='report.run'&&Object.hasOwn(args.data??{},'cohortPage')
     const requiresPayoutEvidence=exporting||name==='payout.record_receipts'
     // A prior manage grant may have relied on a sending or money veto.
     const primary=exporting?'rattan:payout:inspect'
@@ -118,7 +125,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         ?await eligibleAdmin(book,person,businessMember):null
       try {
         const now=new Date(ctx.now()).toISOString()
-        if(paged?.revisionBound&&(ctx.door!=='mcp'||!ctx.consent))throw Error()
+        if((paged?.revisionBound||projection(args))&&(ctx.door!=='mcp'||!ctx.consent))throw Error()
         if(person.role!=='owner'&&delegation&&ctx.scopes.includes(delegation)){
           if(!admin)throw Error()
           const context={actor:person.email,role:'delegate' as const,origin:ctx.origin,now}
@@ -130,6 +137,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         }
         const context=scope(book,person.email,person.role==='owner',data.partnerId,ctx.origin,now)
         if(!isCompany(context)){
+          if(projection(args))throw Error()
           if(name==='claim.explain'&&Object.hasOwn(data,'disputeRef'))throw Error()
           if(salesIntake.has(name)){
             if(context.role!=='sales'||Object.hasOwn(data,'claimId'))throw Error()
@@ -166,6 +174,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         (delegation?' Only a separately signed, eligible roster admin needs both '+primary+' and '+delegation+' on one bearer. The extra alone fails.':''),
       scope:primary,classes,clauses,readOnly,untrusted:true,
       ...(paged?.revisionBound&&{target:async(args,ctx)=>paged.target((await guard(args,ctx)).revision)}),
+      ...(name==='report.run'&&{target:async(args,ctx)=>projection(args)
+        ?cohortBinding.target((await guard(args,ctx)).revision):null}),
       inputSchema:paged?.schema??{
         type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},
         required:readOnly?[]:['data','revision'],additionalProperties:false,
@@ -173,6 +183,16 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       outputSchema:{type:'object'},
       async classify(args,ctx,completed){
         const {book,data,context,revision}=await guard(args,ctx)
+        if(projection(args)){
+          if(args.revision!==undefined&&args.revision!==revision)throw cohortBinding.changed(ctx,revision)
+          try {
+            const {offset}=cohortWindow(book,data,context)
+            if(offset&&args.revision===undefined)throw Error()
+          } catch {
+            throw new ToolRefusal('invalid_arguments','Supply a fixed cohort window and a valid cohortPage.',
+              {next:'Use start, end and outcomesThrough through a past UTC instant. Include revision for a positive offset.'})
+          }
+        }
         if(paged){
           if(args.revision!==undefined&&args.revision!==revision)throw paged.changed(ctx,revision)
           return paged.classify(book,data,context,args.revision)
@@ -241,7 +261,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         const scoped=isCompany(context)?undefined:(snapshot:typeof book)=>
           source?offerRevision(snapshot,source,context):membershipRevision(snapshot,context)
         const visible=scoped?await scoped(book):revision
-        if(paged&&args.revision!==undefined&&args.revision!==revision)throw paged.changed(ctx,revision)
+        const binding=projection(args)?cohortBinding:paged
+        if(binding&&args.revision!==undefined&&args.revision!==revision)throw binding.changed(ctx,revision)
         if(!readOnly&&args.revision!==visible)throw stale(visible)
         const subject=delegate??(!readOnly&&ctx.consent?(await businessMember?.(ctx.person))?.id:null)
         const admission=readOnly?undefined:writeAuthority(ctx,subject??null,context.role==='delegate')
@@ -271,7 +292,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             {next:'Send the call again with the same idempotency_key; the door checks current access and names the reason if it still does not hold.'})
           if(e instanceof Conflict){
             const latest=await current(ctx.db)
-            if(paged)throw paged.changed(ctx,latest.revision)
+            if(binding)throw binding.changed(ctx,latest.revision)
             throw stale(scoped?await scoped(latest.book):latest.revision)
           }
           // The company's agent reads the command's own sentence and can correct the call.
@@ -281,6 +302,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             :`rattan.${name} refused the data. The reason is withheld because it could name another partner's record.`,
             {...reason?{reason}:{},next:`Correct data to rattan.${name}'s record format (its description and the operating guide) and send it again with the same idempotency_key.`})
         }
+        if(projection(args))await cohortBinding.check(ctx,revision,rosterMeasure(book))
         if(paged)await paged.check(ctx,revision,outcome.result)
         const {committedRevision,...response}=outcome
         if(committedRevision!==null){

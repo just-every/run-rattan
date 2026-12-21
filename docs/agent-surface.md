@@ -89,13 +89,29 @@ The following JSON objects are `tools/call` parameters for the synthetic lab. Us
 
 The lab returns `intro-7` in `introductions`. Keep the claim and partner IDs. For a next page use `nextOffset` as `data.offset` and pass `structuredContent.revision` beside `data`. Restart on revision change. IDs beginning with `~` are for comparison only. If separately allowed `rattan:claim:read`, check fresh CRM history with `rattan.claim.read_crm` and `{"data":{"claimId":"intro-7"}}`. A preparation, a CRM win and a replayed write cannot establish collected revenue.
 
-**Find the outcome.** With separate company `rattan:report:read`, follow the March cohort through April.
+### Page through cohort outcomes
+
+With company `rattan:report:read`, follow the March cohort through April. For a busy day use the same day for both intake dates. Supply a fixed past UTC instant or a finished UTC day for `outcomesThrough`, at or after the intake end. If continuing from the pipeline, include its numeric `structuredContent.revision` beside `data` on the first call too. Otherwise start here.
 
 ```json
-{"name":"rattan.report.run","arguments":{"data":{"start":"2026-03-01","end":"2026-03-31","mode":"live","outcomesThrough":"2026-04-30"}}}
+{"name":"rattan.report.run","arguments":{"data":{"start":"2026-03-01","end":"2026-03-31","mode":"live","outcomesThrough":"2026-04-30","cohortPage":{"limit":50}}}}
 ```
 
-Match `cohort.referrals` by the returned claim and partner. Check `outcome`, `payments`, `firstSaleId`, `firstRefundStatus` and the report’s coverage. Without attributed payment evidence leave the outcome open. The lab shows `attributed`, sale `sale-7` and a partial refund. Only with `rattan:commission:read` can the company trace the calculation.
+Read `structuredContent.result`. The same whole-cohort `totals`, `basis`, `coverage` counts and cutoff appear on every page. Use totals once. One customer can count in multiple groups. The page omits the activity report. It follows named introductions **and registrations** by occurrence, so pipeline counts can differ.
+
+For example, if revision is 42 and `nextOffset` is 37, continue with
+
+```json
+{"name":"rattan.report.run","arguments":{"revision":42,"data":{"start":"2026-03-01","end":"2026-03-31","mode":"live","outcomesThrough":"2026-04-30","cohortPage":{"limit":50,"offset":37}}}}
+```
+
+Keep filters and revision fixed. `limit` defaults to 50 and ranges from 1 to 100. The 24 KiB result cap can shorten a page. Follow the returned offset until null and check the combined item count against `totalItems`. Each fresh page costs the usual sensitive roster count (minimum one), even with a partner filter. Resume an approval with its exact arguments. On revision conflict or changed approval evidence, discard the pages and restart at the first page under current policy. Late facts and credit corrections can restate past totals.
+
+Match `items` of type `referral` by claim and partner ID. Read `outcome`, `firstSaleId`, `firstRefundStatus`, `milestoneCount` and `paymentCount`. A history can span pages. Join `milestone` and `payment` by claim ID, then `adjustment` by sale ID. Check `credit` for first and repeat collections. A partner filter restricts visibility, omits company firsts and can include posting references as `line` items. Review the trailing `group`, `interval`, `excludedReferral`, `excludedSale` and `exception` items.
+
+Withhold unreconciled figures if a page fails, an item cannot fit, records are missing or exclusions and exceptions leave attribution uncertain. Even after the final page, feed completeness is unknown. Label figures as observed through the cutoff, flag late evidence and gaps, and never infer zero from missing evidence. Test and shadow results are simulations. A CRM win cannot prove collection, and a recorded sale cannot prove settlement.
+
+Omit `cohortPage` for the original full report with `cohort.referrals` and nested payments, or for CSV. Partner finance retains its own full report with `partnerId`. The page option is for signed company reads only. The lab shows `attributed`, sale `sale-7` and a partial refund. Only with `rattan:commission:read` can the company trace the calculation.
 
 ```json
 {"name":"rattan.commission.explain","arguments":{"data":{"saleId":"sale-7"}}}
