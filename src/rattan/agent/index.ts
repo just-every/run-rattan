@@ -36,6 +36,13 @@ const paths = new Set([
   '/api/rer/agent-policy', '/api/rer/agent-decisions', ACCESS_REVOCATION_PATH, INSTALLER_GRANT_PATH, '/agents',
 ])
 const prompts = [
+  ['first_referral', 'Reach the first referral outcome', 'Take a new programme to its first reward. Read each result before the next call. ' +
+    '1. rattan.programme.preview, then rattan.programme.publish once the owner has agreed the terms. ' +
+    '2. rattan.partner.invite. Follow recipientSignIn beside the result, deliver through the permitted channel, then confirm acceptance with rattan.partner.read. Only the recipient can accept. ' +
+    '3. For a link, rattan.tracking.observe kind destination, then rattan.tracking.issue. Give the partner result.href. For a personal introduction use rattan.claim.record instead. ' +
+    '4. After a verified payment, rattan.source.reconcile. For a link or code, record the checkout with rattan.tracking.observe, then rattan.tracking.inspect. ' +
+    '5. rattan.claim.resolve, then rattan.commission.reconcile. Check issues and maturesAt. ' +
+    '6. rattan.report.run with mode live. heldCents is still on hold and maturedOutstandingCents is ready to stage with rattan.payout.prepare. Paying stays with the owner.'],
   ['review_claim', 'Review a claim', 'To find live partner challenges with company permission, start with rattan.claim.disputes and empty data. ' +
     'Use the returned disputeRef with separately authorised rattan.claim.explain. Check history before acting again. A later decision alone cannot establish resolution. ' +
     'Have the host independently verify the account, offering and upstream identity. Check rattan.claim.read_crm for fresh status. Replayed writes are historical. Compare the competing claims, assigned terms, chronology and any prior deal. Record unresolved evidence without assigning credit.'],
@@ -65,7 +72,7 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
     instructions: 'Use existing authority under current policy. Business currently signs for the owner alone. Use the primary scope. The computer is the executor. Its ID, name, an email or extra scopes cannot establish staff access. ' +
       'Only a different issuer contract with signed team identities could support partner sponsors within existing primary rights or admin delegation. For a separately signed active admin outside partner memberships, look up the full tool name in rattan_company_scopes at /.well-known/oauth-protected-resource/mcp. Use one fresh bearer containing both authorised scopes. The extra alone fails. Check the first against com.runeditrun/scope in tools/list. No entry means no company delegation. Never grant yourself access or approval. Respect Pause, Stop, consent and no-send choices. Held Business work requires the original unexpired authorization. Reconcile the native record before considering a new request. ' +
       'Check rattan.claim.read_crm with data.claimId before delivery and after any write or lost acknowledgement. Replays are historical receipts. Require independent host verification of the CRM account, offering and upstream identity. ' +
-      'For a new programme, cite an offering on the company’s own site and label assumptions. Leave unknown terms out. ' +
+      'For the first partner, sale and reward, get the first_referral prompt. For a new programme, cite an offering on the company’s own site and label assumptions. Leave unknown terms out. ' +
       'With company access, preview flat terms under data via rattan.programme.preview (read only). Use its revision to save a private rattan.draft.save with data {id, proposal, source?, assumptions?, terms?} and a unique idempotency_key. ' +
       'Read back via rattan.draft.read with data {id}. Return the ID, assumptions, example or unresolved terms for the owner’s decision. A refused call answers with message (what happened) and next (how to proceed); follow next. For owner work request only the required primary. Never request a pair to change a role. Resume the same call with the same idempotency_key. ' +
       'With events:read and the native read grant, call rattan.events.list. Pass cursor as after until an empty page leaves it unchanged. For your draft.save or partner.invite change, pass {eventUri: uri} as data.id to rattan.draft.read or as data.inviteId to rattan.partner.read. ' +

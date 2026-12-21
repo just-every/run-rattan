@@ -44,9 +44,9 @@ export function guide(brand:string){
     <h2>Follow your writes</h2>
     <p>With events:read and the record’s read grant, call rattan.events.list. Pass cursor as after until an empty page leaves it unchanged. A saved draft or prepared invitation has the writing agent and sponsor on its event. With both grants, pass {eventUri: uri} as data.id to rattan.draft.read or as data.inviteId to rattan.partner.read. Check current status before acting.</p>
     <h2>Start a close</h2><p>Read rattan.workspace.read first. Put the operation fields in data. For writes, include revision and a unique idempotency_key alongside data. Reuse that key only for the same request.</p>
-    <p>Use the review_claim, compare_migration and assemble_close prompts. Keep payment credentials and sign-in links out of arguments. Skip prohibited promotion.</p>
+    <p>Use the first_referral prompt to take a new programme to its first reward. Use the review_claim, compare_migration and assemble_close prompts. Keep payment credentials and sign-in links out of arguments. Skip prohibited promotion.</p>
     <h2 id="invite">Prepare the first invitation</h2>
-    <p>Confirm the recipient’s active installation access. The owner decides the terms. Once published, call rattan.partner.invite. Use the returned delivery URL for the named offer.</p>
+    <p>The owner decides the terms. Once published, call rattan.partner.invite and read recipientSignIn beside the result. If the recipient cannot sign in yet, the owner opens <a href="/app/partners">Partners</a> and chooses Give sign-in access on the offer. Then use the returned delivery URL for the named offer.</p>
     <p>Only the named recipient can accept the displayed version in their own session. The owner can check the receipt with rattan.partner.read. The recipient tool rattan.partner.record_acceptance requires a separately signed recipient. The offer cannot grant installation access.</p>
     ${groups}
     <h2>Resume safely</h2><p>After revision_conflict, read the current evidence again. For agents_paused or policy_blocked, stop. If a permitted action needs a specific person, supply the reason and prepared material. Verify the outcome before resuming. Never repeat an uncertain transfer.</p>

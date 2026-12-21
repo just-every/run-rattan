@@ -23,7 +23,7 @@ test('company discovery matches every primary and only the exact eligible admin 
   assert.ok(discovery.instructions.includes(surface.specialist))
   assert.deepEqual((await owner('resources/templates/list', {})).resourceTemplates, surface.resources)
   assert.deepEqual((await owner('prompts/list', {})).prompts.map(p => p.name).sort(),
-    ['assemble_close', 'compare_migration', 'review_claim'])
+    ['assemble_close', 'compare_migration', 'first_referral', 'review_claim'])
   const company = await list({}, ['owner'])
   assert.ok(company.includes('rattan.programme.publish'))
   assert.ok(!company.includes('rattan.partner.record_acceptance') && !company.includes('rattan.claim.record_dispute'))

@@ -20,6 +20,8 @@ The agent uses the signed `/mcp` interface under an active sponsor. People manag
 
 To [find partner disputes](docs/programme.md#find-partner-disputes-after-a-restart) without sale IDs, call `rattan.claim.disputes` with empty `data` and its own company grant. Use the returned `disputeRef` with separately authorised `rattan.claim.explain`. Check the decision history before acting again.
 
+On a new installation, follow the [first referral](docs/programme.md#first-referral-on-a-new-installation) from agreed terms to a reward in the report.
+
 Before agreeing terms, [save a private programme draft](docs/programme.md#draft-the-first-terms). An owner can open **Programme drafts** from Statements to review assumptions and missing terms.
 
 Use original source IDs and UTC dates. Tool amounts are integer USD cents, and a rate of 2000 basis points means 20%. Use the [first invitation steps](docs/programme.md#prepare-the-first-invitation) to publish terms, prepare an offer and check the recipient's native assent through the existing Business pairing. The guide also covers the first recorded referral and migration. Never put credentials or provider identity files in arguments. A recipient can read their named offer before accepting. Partner records require an authenticated membership.

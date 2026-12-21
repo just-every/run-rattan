@@ -1,5 +1,15 @@
 # Rattan changes
 
+## 0.1.26 · 2026-12-21
+
+An agent can take a new programme to its first referral reward. Each invitation now says whether the partner can sign in and what to do next. Refusals name the missing step, and a sale whose claim arrived late is flagged for a new credit decision.
+
+Get the first_referral prompt or follow First referral on a new installation in docs/programme.md. After rattan.partner.invite, read recipientSignIn beside the result. The owner still gives a partner sign-in access, with Give sign-in access on the open offer in Partners. The partner still accepts the terms in person. No agent can do either. Access from an offer never changes the role of an existing account or restores one that was turned off. The referral redirect adds nothing to the destination, so the company’s site needs its own way to recognise a partner, such as a separate product address for each partner or a checkout code. When rattan.commission.reconcile reports an eligible claim recorded after the decision, run rattan.claim.resolve and reconcile again. Rewards stay held for the agreed period, and the owner approves and makes any payment. See the [first referral steps](https://github.com/just-every/run-rattan/blob/v0.1.26/docs/programme.md#first-referral-on-a-new-installation).
+
+No new migrations. Before upgrading, pause imports, isolate traffic, drain writers and reconcile each native hold.
+
+To undo, restore signed v0.1.25 with matching source and keys on the same store. Partners already given sign-in access keep it after an undo until the owner turns it off. An unused sign-in link also works until it expires. Version 0.1.25 shows neither recipientSignIn nor the owner’s step, and does not flag late claims. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+
 ## 0.1.25 · 2026-12-21
 
 Company sellers can collect every page of an approved referral cohort, even when the approval used the last of the day’s allowance. Reviewed cohorts also continue when a page that counts no new partners falls under another review rule with the same reviewers.

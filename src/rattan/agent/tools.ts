@@ -7,6 +7,7 @@ import { exportEvidence } from '../payout/index.ts'
 import { exportStatement, receiptEvidence } from '../settlement.ts'
 import { exportRevision, membershipRevision, offerRevision, payoutRevision } from '../revision.ts'
 import { changeSelector, changeUri } from './changes.ts'
+import { recipientSignIn } from '../membership/sign-in.ts'
 import { stale } from './answers.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
 import { pipelineRead } from './pipeline.ts'
@@ -51,25 +52,29 @@ const displayUnits:Record<string,MoneyDisplay|undefined>={
 const pageReads=new Map([caseRead,disputeRead,pipelineRead,recruitmentRead].map(read=>[read.tool,read]))
 
 const descriptions:Record<string,string>={
-  'tracking.observe':'Record verified destination, code, click or checkout evidence in data. For a consented click use kind "click", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind "checkout", id, saleId, linkId, linkSource "click", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect.',
+  'portal.read_partner_view':'See what a partner contact sees. The company supplies data.partnerId and role (sales or finance). In links, url is only the destination. To recover the address the partner shares, repeat tracking.issue with its original fields and read href.',
+  'tracking.issue':'Issue a partner’s referral link with data.partnerId, url, future expiresAt (UTC) and your own requestId. First record that exact HTTPS url with tracking.observe kind "destination". Give the partner result.href, never result.url. The redirect adds nothing to the destination, so use a url your site can recognise for each partner (such as your own query value) or map a checkout code.',
+  'tracking.map_code':'Map a checkout code to an issued link with data.id (the link ID) and code. First record the code with tracking.observe kind "code". The code shares the link’s expiry.',
+  'tracking.inspect':'Match data.saleId to its recorded checkout. Record the collection with source.reconcile, then the checkout with tracking.observe, before this. On status "attributed" run claim.resolve and commission.reconcile, in that order. No credit or reward is posted here.',
+  'tracking.observe':'Record verified destination, code, click or checkout evidence in data. For a product page use kind "destination", url (HTTPS) and evidence. For a checkout code use kind "code", code and evidence. For a consented click use kind "click", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind "checkout", id, saleId, linkId, linkSource "click", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect. For a code used at checkout supply code in place of the link fields. For a link reference your checkout itself verified use linkSource "checkout" without clickedAt.',
   'claim.read_crm':'Company access. Supply data.claimId for current CRM link or null, status and chronological evidence history. No contact packet.',
   'claim.link_crm':'Company access. Supply claimId to prepare once qualified or inspect existing status. Record externalRef, matching readBackRef, distinct deliveryEvidence and readBackEvidence, readBackAt (UTC). To withdraw use action "withdraw", expectedRef and reason with claimId. To replace a withdrawn link use action "correct", expectedRef, reason and fresh proof after withdrawal. The host must independently verify the account, offering and upstream identity. Read claim.read_crm before acting and after each write. A replay is historical.',
   'claim.draft':'Prepare an account-only claim in data with id, partnerId, actor (verified sales contact email), customer, offering, kind (introduction or registration) and optional occurredAt (UTC). A draft sends nothing and establishes no credit.',
   'claim.record':'Record prior evidence in data with id, partnerId, actor (original verified sales contact email), customer, offering, kind (introduction or registration), occurredAt (UTC) and evidence. The sponsor is recorded separately. Omit contact details for account-only claims. To qualify a recorded enquiry with company access, supply a new event id, claimId, status "qualified", occurredAt (UTC) and evidence.',
-  'claim.resolve':'Apply the rule to data.saleId. To correct the first sale include claimId and evidenceId. Reconcile commissions after a change.',
+  'claim.resolve':'Apply the rule to data.saleId and record who earns credit. Record an introduction (claim.record) or inspect the checkout (tracking.inspect) first. Without a claim the decision withholds credit. To correct the first sale include claimId and evidenceId. Reconcile commissions after a change.',
   'claim.record_dispute':'A partner submits its own evidence with data.partnerId, saleId, claimId and evidence, using its membership revision.',
   'claim.explain':'Inspect a decision by data.saleId. Company access includes disputes and competing claims. A company may instead pass only data.disputeRef from rattan.claim.disputes. Partners include their own partnerId.',
   'commission.explain':'Trace the basis and adjustments by data.saleId or lineId. Partner finance supplies its own partnerId and lineId.',
-  'partner.invite':'Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Preparation sends nothing. Respect delivery restrictions.',
+  'partner.invite':'Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Finance sees earnings and statements. Sales submits referrals. Preparation sends nothing. Read recipientSignIn beside the result before delivering, because the offer opens only for a recipient who can sign in. Record the observed delivery with the same id, deliveryStatus (sent, failed or unknown) and evidence. Respect delivery restrictions.',
   'partner.set_membership':'To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence.',
   'partner.read':'Inspect by data.partnerId, inviteId or applicationId. Company access includes acceptance evidence.',
   'partner.record_acceptance':'Retrieve your own native assent receipt by data.inviteId or applicationId and termsId. Only the named recipient can assent in person.',
   'programme.read':'Read published terms by data.id or list versions to find the agreed termsId for a partner.',
   'programme.publish':'Owner sponsor required. Publish only terms already agreed by the owner.',
-  'source.reconcile':'Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind "sale", customer, offering, occurredAt (UTC), mode, cents and evidence. No charge is made.',
+  'source.reconcile':'Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind "sale", customer, offering, occurredAt (UTC), mode, cents and evidence. Its id equals its saleId, and customer and offering match the claim and the terms exactly. No charge is made. Then resolve credit with claim.resolve.',
   'commission.preview':'Preview entries and issues for data.saleId or omit it for the whole programme.',
-  'commission.reconcile':'Post commission entries under existing terms with empty data. Check issues and read back the resulting balances. This makes no payment.',
-  'payout.prepare':'Stage a statement with data.id, partnerId, mode and cutoff (UTC). No transfer is made or authorised.',
+  'commission.reconcile':'Post commission entries under existing terms with empty data. Run claim.resolve for the sale first. Check issues and read back the resulting balances. An entry stays held until maturesAt. This makes no payment.',
+  'payout.prepare':'Stage a statement with data.id, partnerId, mode and cutoff (UTC, not in the future). Entries in withheld carry the hold that stops them, such as immature or below-minimum. No transfer is made or authorised.',
   'payout.export':'Privately inspect one sensitive payout statement with only data.id, the current revision and a fresh idempotency_key. Requires separate company permission to inspect. Check mode, holds and prior receipts. No delivery, payment approval, transfer or change to paid status.',
   'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment.',
   'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId. ' +
@@ -341,10 +346,13 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         }
         if(paged)await paged.check(ctx,revision,outcome.result)
         const {committedRevision,...response}=outcome
+        const inviteId=name==='partner.invite'?data.id:name==='partner.read'?data.inviteId:undefined
+        const signIn=isCompany(context)&&inviteId!==undefined
+          ?await recipientSignIn(ctx.db,(await current(ctx.db)).book,inviteId,ctx.origin,context.now):undefined
         if(committedRevision!==null){
           ctx.emit(tool.name,await changeUri(ctx.operationId,name,committedRevision,subject??null,context,data))
         }
-        return {result:JSON.parse(JSON.stringify(response)),fixedRead}
+        return {result:JSON.parse(JSON.stringify({...response,...(signIn&&{recipientSignIn:signIn})})),fixedRead}
       }
     }
     const units=displayUnits[name]

@@ -22,6 +22,7 @@
  */
 
 import { isCompany } from '../access.ts'
+import { decide } from '../decision/index.ts'
 import type { Book, Commands, Data, Line } from '../model.ts'
 import { plan } from './ledger.ts'
 
@@ -77,6 +78,18 @@ function explainLine(book: Book, line: Line, partnerView: boolean) {
   }
 }
 
+// A claim recorded after the ruling leaves a sale that withheld credit looking
+// settled at zero. Name it, and leave the ruling to claim.resolve.
+function planned(book: Book) {
+  const result = plan(book)
+  for (const { sale, firstSale, decision } of result.sales.values()) {
+    if (sale !== firstSale || decision?.claimId !== null || decide(book, sale.id).claimId === null) continue
+    result.issues.push({ saleId: sale.id,
+      reason: 'The recorded decision withholds credit, but an eligible claim is now on file. Run claim.resolve for this sale, then commission.reconcile' })
+  }
+  return result
+}
+
 export const commands: Commands = {
   'commission.explain'(book, input, ctx) {
     const partnerView = ctx.role === 'finance' && Boolean(ctx.partnerId)
@@ -90,7 +103,7 @@ export const commands: Commands = {
       return explainLine(book, line, partnerView)
     }
 
-    const result = plan(book)
+    const result = planned(book)
     const assessment = result.sales.get(id)
     const issues = result.issues.filter(issue => issue.saleId === id)
     if (!assessment && issues.length === 0) throw new Error('Commission sale not found')
@@ -113,7 +126,7 @@ export const commands: Commands = {
   'commission.preview'(book, input, ctx) {
     if (!isCompany(ctx)) throw new Error('Commission preview requires company access')
     const id = selector(input, ['saleId'])?.[1]
-    const { lines, issues } = plan(book)
+    const { lines, issues } = planned(book)
     return id === undefined ? { lines, issues } : {
       lines: lines.filter(line => line.saleId === id),
       issues: issues.filter(issue => issue.saleId === id),
@@ -123,7 +136,7 @@ export const commands: Commands = {
   'commission.reconcile'(book, input, ctx) {
     if (!isCompany(ctx)) throw new Error('Commission reconciliation requires company access')
     selector(input, [])
-    const { lines, issues, audit } = plan(book)
+    const { lines, issues, audit } = planned(book)
     if (lines.length) {
       const records = book.extra['commission'] ?? []
       for (const record of audit) records.push(record)

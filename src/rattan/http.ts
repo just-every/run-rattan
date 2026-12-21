@@ -2,6 +2,9 @@ import { reportContext } from './report/withheld.ts'
 import { membershipRevision, offerRevision } from './revision.ts'
 import { partners, programme, payouts } from './view/management.ts'
 import { download, reports } from './view/reports.ts'
+import { openInvite, signInStatus } from './membership/sign-in.ts'
+import { records } from './membership/records.ts'
+import { accessGiven, refused } from './view/access.ts'
 import { draftView } from './view/drafts.ts'
 import { guide } from './view/guide.ts'
 import { stripe } from './billing/route.ts'
@@ -53,7 +56,11 @@ export async function rattan(request:Request,env:Bindings) {
     if(['/app/partners','/app/programme','/app/payouts','/app/reports','/app/report.csv'].includes(path)){
       if(!owner)return deny(403)
       const ctx=scope(book,email,true,undefined,url.origin,now)
-      if(path==='/app/partners')return frame(brand,partners(book,ctx),true,200,'Partners')
+      if(path==='/app/partners'){
+        const access=new Map(await Promise.all(records(book).flatMap(o=>o.kind==='invite'&&openInvite(book,o.id,now)
+          ?[signInStatus(env.DB,o.email,now).then(status=>[o.id,status] as const)]:[])))
+        return frame(brand,partners(book,ctx,access),true,200,'Partners')
+      }
       if(path==='/app/programme')return frame(brand,programme(book,url.searchParams),true,200,'Programme')
       if(path==='/app/payouts')return frame(brand,payouts(book,ctx,url.searchParams),true,200,'Payouts')
       try{
@@ -94,6 +101,20 @@ export async function rattan(request:Request,env:Bindings) {
       const {result}=await execute(env.DB,commands,'partner.record_acceptance',{...offerId,termsId:input.termsId,
         evidence:'native-session:'+session.operator.id+':'+now},recipient,true,revision)
       return redirect('/app?'+new URLSearchParams({partner:(result as {partnerId:string}).partnerId}))
+    }
+    if(path==='/app/partners/access'){
+      if(!owner)return deny(403)
+      const offer=openInvite(book,input.inviteId,now)
+      if(!offer)throw new Conflict('This offer is no longer open. Reopen Partners before continuing.')
+      // The native invitation would renew a cancelled account. Access that was turned off stays off here.
+      const status=await signInStatus(env.DB,offer.email,now)
+      if(status==='active'||status==='inactive')throw new Conflict(status==='active'
+        ?'This person can already sign in. Reopen Partners before continuing.'
+        :'Sign-in is turned off for this person. An offer cannot turn it back on.')
+      // The native invitation checks the owner's own session, limits and address rules.
+      const access=await operatorAuth(env).invite(request,{email:offer.email,displayName:offer.name,
+        returnTo:'/partner/invitations?'+new URLSearchParams({inviteId:offer.id})}).catch(error=>{throw refused(error)})
+      return frame(brand,accessGiven(offer,access,url.origin),true,200,'Partners')
     }
     const ctx=scope(book,email,owner,input.partnerId,url.origin,now)
     if(path==='/app/import'&&owner){

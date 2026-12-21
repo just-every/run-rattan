@@ -61,6 +61,7 @@ The primary journey: The company's agent moves in affiliates and existing balanc
 1. An affiliate opens an invitation and accepts the displayed version. The operator can later see the original evidence after new terms are published.
 2. An agency application and an invitation resolving to the same verified identity produce one membership for the track. An invite expiry and resend are visible.
 3. Ending a membership stops new attribution under that membership and shows the terms that govern existing commissions and renewals. Its prior history stays accessible within the relevant role.
+4. Preparing an offer for a person without an account shows the company that they cannot sign in yet and names the owner's step. The owner gives access from that open offer. The link opens the offer, and the person sees partner records only after accepting. An existing account keeps its role, and access that was turned off stays off. An agent cannot give the access.
 
 #### PARTNER-003 — Partner portal and materials
 
@@ -331,7 +332,7 @@ Judged from the code and tests at commit `788776c0987e907f3e5cf5aed70ab3564c3bca
 | --- | --- | --- | --- | --- | --- |
 | `PARTNER-018` | Historical referral statement | published | done | `tests/open.mjs`, `tests/agent.test.mjs` | |
 | `PARTNER-001` | Programme terms | target | partial | `tests/programme.test.mjs`, `tests/drafts.test.mjs`, `tests/draft-policy.test.mjs` | Check amendments across a migrated cohort. |
-| `PARTNER-002` | Partner enrolment | target | partial | `tests/membership.test.mjs`, `tests/recipient.test.mjs` | Validate an authorised delivery and read-back with a named partner. |
+| `PARTNER-002` | Partner enrolment | target | partial | `tests/membership.test.mjs`, `tests/recipient.test.mjs`, `tests/first-referral.test.mjs` | Validate an authorised delivery and read-back with a named partner. |
 | `PARTNER-003` | Partner portal and materials | target | partial | `tests/portal.test.mjs` | Check published materials and revocation across a connected agency. |
 | `PARTNER-004` | Affiliate link and code attribution | target | partial | `tests/tracking.test.mjs` | Verify an authorised checkout across the originating site and provider. |
 | `PARTNER-005` | Named introductions and deal registration | target | partial | `tests/claims.test.mjs` | Verify delivery and read-back with an authorised CRM. |
