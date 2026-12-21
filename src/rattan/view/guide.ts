@@ -41,6 +41,8 @@ export function guide(brand:string){
     <h2>Draft the first terms</h2>
     <p>Call rattan.programme.preview with the available terms under data. This reads without saving. Pass the returned revision and a unique idempotency_key alongside data to rattan.draft.save. Include a stable id, a proposal and any source, assumptions and partial terms in data.</p>
     <p>Check rattan.draft.read with data.id and open <a href="/app/drafts">Programme drafts</a>. Leave unknowns open. Neither a draft nor a preview authorises publication, invitations or payments.</p>
+    <h2>Follow your writes</h2>
+    <p>With events:read and the record’s read grant, call rattan.events.list. Pass cursor as after until an empty page leaves it unchanged. A saved draft or prepared invitation has the writing agent and sponsor on its event. With both grants, pass {eventUri: uri} as data.id to rattan.draft.read or as data.inviteId to rattan.partner.read. Check current status before acting.</p>
     <h2>Start a close</h2><p>Read rattan.workspace.read first. Put the operation fields in data. For writes, include revision and a unique idempotency_key alongside data. Reuse that key only for the same request.</p>
     <p>Use the review_claim, compare_migration and assemble_close prompts. Keep payment credentials and sign-in links out of arguments. Skip prohibited promotion.</p>
     <h2 id="invite">Prepare the first invitation</h2>

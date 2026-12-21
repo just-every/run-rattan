@@ -2,6 +2,7 @@ import { selectDraft } from '../programme/drafts.ts'
 import { exportEvidence } from '../payout/index.ts'
 import { exportStatement, receiptEvidence } from '../settlement.ts'
 import { exportRevision, membershipRevision, offerRevision, payoutRevision } from '../revision.ts'
+import { changeSelector, changeUri } from './changes.ts'
 import { stale } from './answers.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
 import { pipelineRead } from './pipeline.ts'
@@ -106,7 +107,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       return readsOffer&&(data.inviteId!==undefined||data.applicationId!==undefined)
         ? {inviteId:data.inviteId,applicationId:data.applicationId} : null
     }
-    async function guard(args:Data,ctx:ToolContext) {
+    async function authorize(args:Data,ctx:ToolContext) {
       const person=await readPerson(ctx.person.id)
       if (!person?.active||person.id!==ctx.person.id||person.role!==ctx.person.role||person.email!==ctx.person.email) throw new ToolRefusal('forbidden',
         `rattan.${name} did not run: the person this agent acts for is no longer active here, or their role or email changed after this call was admitted.`,
@@ -151,6 +152,13 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             next:`${roleTools} Use only your own records. ${next}`})
       }
     }
+    async function guard(args:Data,ctx:ToolContext) {
+      const access=await authorize(args,ctx)
+      if(isCompany(access.context)&&(name==='draft.read'||name==='partner.read')){
+        access.data=await changeSelector(name,access.data,ctx,businessMember,access.book)
+      }
+      return access
+    }
     const title=exporting?'Inspect a prepared payout statement':name.replace(/[._]/g,' ')
     const tool:ToolDefinition={
       name:'rattan.'+name,title,
@@ -186,7 +194,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           } catch {
             if(ctx.approvers.length)throw new ToolRefusal('approval_evidence_changed','The saved draft is no longer available.')
             throw new ToolRefusal('invalid_arguments','Supply an existing draft ID only.',
-              {next:'Use only the ID returned by rattan.draft.save in data.id.'})
+              {next:'Supply the saved ID or, with events:read, {eventUri} in data.id.'})
           }
         }
         if(!requiresPayoutEvidence)return facts(classes,data,book,context)
@@ -273,7 +281,11 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             {...reason?{reason}:{},next:`Correct data to rattan.${name}'s record format (its description and the operating guide) and send it again with the same idempotency_key.`})
         }
         if(paged)await paged.check(ctx,revision,outcome.result)
-        return {result:JSON.parse(JSON.stringify(outcome))}
+        const {committedRevision,...response}=outcome
+        if(committedRevision!==null){
+          ctx.emit(tool.name,await changeUri(ctx.operationId,name,committedRevision,subject??null,context,data))
+        }
+        return {result:JSON.parse(JSON.stringify(response))}
       }
     }
     const units=displayUnits[name]

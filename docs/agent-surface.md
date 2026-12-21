@@ -28,7 +28,54 @@ The alternatives in `visibleTo` refer to `discovery.roles`. The following additi
 - A named recipient can inspect their own invitation or application. The person assents in their native session. Despite its name, `partner.record_acceptance` only reads their prior receipt with active membership.
 - Sales and finance contacts use their own `partnerId`. Sales intake permits drafting and recording one's own submission with the opaque membership revision from `partner.read`. A `claimId` milestone requires company authority. Finance can read scoped reports and explain an own `lineId`. Neither role gets the company dispute list. Only the partner can file an evidenced dispute about its own outcome.
 
-**Check the record after a write.** The built-in `rattan.events.list` takes `events:read` and accepts `limit` and `after` directly in `arguments`. Read `events` and `cursor` directly from `structuredContent`. Continue with the cursor until an empty page leaves it unchanged. A successful draft save can leave no visible change event. Confirm it with an authorised `rattan.draft.read` before acting again.
+## Follow your writes
+
+Use the same signed agent, client and sponsor throughout. The built-in `rattan.events.list` needs `events:read`. To see a Rattan change, include the relevant native grant on that **same bearer**. A separately signed roster admin also needs the exact company scope for the operation in the right column. Use a separate cursor per grant set.
+
+| Change type | Current access checked for the change |
+| --- | --- |
+| `rattan.draft.save` | `rattan.draft.read` |
+| `rattan.partner.invite`, `rattan.partner.set_membership` | Company `rattan.partner.read` |
+| `rattan.programme.publish` | `rattan.programme.read` |
+| Company `rattan.claim.record`, `rattan.claim.link_crm` | Company `rattan.claim.read_crm` |
+| Other company writes | The original write operation |
+| Partner submissions and disputes | The original operation, active membership and original role |
+
+Each signed write that appends a native revision emits one change with the tool name as its type. The URI identifies that change. Treat it as opaque. Base supplies a stable ID, timestamp and the agent acting for the sponsor. A hold can produce an approval event. The record change appears only on successful execution, including execution by approval before the agent resumes. Reads, statement inspections, refusals, unchanged saves and replays create no record changes.
+
+### Reopen a draft in the local lab
+
+Use the [signed wire format](programme.md#company-delegation) and the following `tools/call` parameters against a disposable store with the owner’s autonomous lab policy. The examples use the same manager throughout. With `events:read rattan:draft:read`, first save the current cursor.
+
+```json
+{"name":"rattan.events.list","arguments":{"limit":1}}
+```
+
+Read `events` and `cursor` directly from `structuredContent`. Pass each non-null cursor as `after` until an empty page leaves it unchanged. An empty page can advance past hidden changes. Keep that final cursor. With `rattan:workspace:read`, call `{"name":"rattan.workspace.revision","arguments":{}}`. On a fresh store the revision is zero. With `rattan:draft:manage`, save the proposal once.
+
+```json
+{"name":"rattan.draft.save","arguments":{"revision":0,"idempotency_key":"first-proposal","data":{"id":"studio-71","proposal":"Private trial rate","assumptions":"Check qualification"}}}
+```
+
+Return to `events:read rattan:draft:read`. Substitute the saved cursor, omitting `after` if it was null. Follow pages and match `type` equal to `rattan.draft.save`. Check `actor.agent.id` and `actor.for.id`. Pass the event’s entire `uri` as the sole selector.
+
+```json
+{"name":"rattan.events.list","arguments":{"limit":1,"after":"<saved cursor>"}}
+```
+
+```json
+{"name":"rattan.draft.read","arguments":{"data":{"id":{"eventUri":"<save event uri>"}}}}
+```
+
+Confirm `structuredContent.result.id` is `studio-71`, compare the proposal and assumptions with the owner’s `/app/drafts` page and leave unresolved terms for the owner. Each fresh read costs one sensitive record. The ordinary ID lookup still works with just `rattan:draft:read`.
+
+In the separate invitation lab, use `events:read rattan:partner:read` and the same paging calls. Use the `uri` of a `rattan.partner.invite` event.
+
+```json
+{"name":"rattan.partner.read","arguments":{"data":{"inviteId":{"eventUri":"<invitation event uri>"}}}}
+```
+
+Check `result.source.id`, `result.source.status` and `result.acceptance`. A prepared offer is open with no assent. Only the named recipient may accept in their native session. Read again after their decision. The URI alone grants no access. Neither read exposes an MCP resource template.
 
 ## Follow one introduction
 
@@ -76,6 +123,7 @@ npm_config_ignore_scripts=false corepack pnpm@10.12.4 install --frozen-lockfile
 node scripts/agent-surface.mjs check
 corepack pnpm@10.12.4 run build:app
 corepack pnpm@10.12.4 run typecheck
+RATTAN_BUILT_WORKER=1 node --test --test-concurrency=1 tests/agent-events.test.mjs tests/change-access.test.mjs
 RATTAN_BUILT_WORKER=1 node --test --test-concurrency=1 tests/agent-surface.test.mjs tests/agent-journey.test.mjs
 node node_modules/@runeditrun/rer/edition-authoring/cli.mjs check
 git diff --check
@@ -83,6 +131,6 @@ git diff --check
 
 The lab creates disposable signed identities and local D1, disables mail, denies outbound requests and supplies a synthetic case service at the network boundary. The journey is test input only. The test resolves Base’s `$from` pointers against prior structured results, supplies a fresh key for each keyed call and uses the named recipient’s native form before reading the receipt. It compares the owner’s native CSV with the signed export. Never run these fixtures against an installation.
 
-For a retained-store comparison, set `RATTAN_BASE_WORKER` to the absolute path of the saved pre-change `dist/server` directory for the journey test. It reopens the same synthetic store with that Worker and then the new Worker. Both must preserve the revision, role filters, historical replay and fresh unknown payout. Undo a catalogue update by reverting the source change and its lock together. Keep the current store, configuration, audit, approvals, replay records and revocations. No migration, rewind or resubmission is needed.
+For a retained-store comparison, set `RATTAN_BASE_WORKER` to the absolute path of the saved pre-change `dist/server` directory for the event and journey tests. Each reopens the same synthetic store with that Worker and then the new Worker. Both must preserve the revision, role filters, historical replay and fresh unknown payout. Undo this change by restoring the previous Worker and its matching source lock. Use the original ID selectors on that build. It can read the saved draft and replay its receipt, but cannot interpret the new event URIs. Returning to the new Worker makes the same retained event IDs visible again. Earlier writes have no backfill. Keep the current store, configuration, audit, approvals, replay records and revocations. No migration, rewind or resubmission is needed.
 
 After changing tool metadata or contract prose, run `node scripts/agent-surface.mjs write`, then `node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock`. The writer runs contract-docs, reads product and Base tool definitions and validates the declaration against the contract. The source tests check byte-for-byte regeneration. The pinned Base runtime conformance runner assumes one sponsor can list the entire declaration. That assumption cannot hold for owner and partner-only tools together. It also runs the journey as a single caller and checks for record-change events. The role-specific tests above verify the union and the saved outcomes. Keep the official checks enabled. These checks do not establish live issuance, delivery, external settlement or full Base runtime conformance.

@@ -137,12 +137,13 @@ export async function installation(t, filename, createStore = database, rosterIn
   const call = async (method,params,overrides) => (await authorize(overrides))(method,params)
   const rpc = async (method,params,bearer) => {
     const version='2026-07-28'
+    const name=method==='resources/read'?params.uri:params.name
     const _meta={'io.modelcontextprotocol/protocolVersion':version,
       'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}},
       'io.modelcontextprotocol/clientInfo':{name:'rattan-test',version:'1'},...params._meta}
     const response = await send('/mcp', { jsonrpc: '2.0', id: 1, method, params:{...params,_meta} }, {
       authorization: 'Bearer ' + bearer,'MCP-Protocol-Version':version,'Mcp-Method':method,
-      ...(params.name?{'Mcp-Name':params.name}:{}),
+      ...(name?{'Mcp-Name':name}:{}),
     })
     const payload = await response.json()
     return payload.result ?? { status: response.status, error: payload.error }

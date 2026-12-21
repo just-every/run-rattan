@@ -45,7 +45,8 @@ alone cannot establish company authority.
    and current authority on each call. Use `subscriptions/listen` with
    `notifications.toolsListChanged=true` and refresh the list on change.
    The separate Base tool `rattan.events.list` requires `events:read` and
-   returns only events visible to the sponsor.
+   returns only events visible to the sponsor. For a Rattan change, include the
+   [native grants for that record](agent-surface.md#follow-your-writes) on the same bearer.
 5. Call `tools/call` with the full `name` and `arguments`. For a CRM read use
    `{"data":{"claimId":"CRM-672"}}`. Inspect `structuredContent.result` and
    `structuredContent.revision`. Check the fresh result after writes.
@@ -189,8 +190,10 @@ Use the [company delegation](#company-delegation) rules above. Request only the 
    required. A changed proposal needs a fresh ID. An identical submission at
    the current revision returns the existing ID.
 3. Call `rattan.draft.read` with `rattan:draft:read` and only the saved `id` under
-   `data`. Extra fields such as `partnerId` or `measure` were already invalid.
-   They now return `invalid_arguments` before a policy decision. Each fresh read of one proposal counts as one sensitive record, even
+   `data`. With `events:read` as well, you can instead set `data.id` to `{"eventUri":"<uri>"}`
+   from your [visible save event](agent-surface.md#follow-your-writes).
+   Extra fields such as `partnerId` or `measure` return `invalid_arguments`
+   before a policy decision. Each fresh read of one proposal counts as one sensitive record, even
    with many partners. The per-call and daily limits both apply. Resuming an
    approved read checks current access and policy again without adding another
    charge. Compare the returned proposal and assumptions. Give the owner the ID

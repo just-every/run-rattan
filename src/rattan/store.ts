@@ -46,7 +46,7 @@ export async function execute(db:D1Database, commands:Commands, name:string, inp
   const result=await commands[name](book,input,context)
   const body=JSON.stringify(book)
   const responseRevision=visibleRevision?await visibleRevision(book):before===body?revision:revision+1
-  if (before===body) return {revision:responseRevision,result}
+  if (before===body) return {revision:responseRevision,result,committedRevision:null}
   if (!write) throw Error('Read attempted to change the programme')
   const saved=await db.prepare(`INSERT INTO rattan_revisions (revision,actor,operation,occurred_at,body)
     SELECT ?,?,?,?,? WHERE ${admission?.sql??'1'} ON CONFLICT(revision) DO NOTHING`)
@@ -56,5 +56,5 @@ export async function execute(db:D1Database, commands:Commands, name:string, inp
       throw new AuthorityChanged()
     throw new Conflict('A newer revision exists. Read it before continuing.')
   }
-  return {revision:responseRevision,result}
+  return {revision:responseRevision,result,committedRevision:revision+1}
 }

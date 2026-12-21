@@ -8,6 +8,10 @@ async function token(value:unknown):Promise<string> {
   return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')
 }
 
+export function changeReference(fields: unknown[]) {
+  return token(['rattan.change', ...fields])
+}
+
 // Historical IDs are free text. Keep ordinary references readable, but
 // never echo an address, phone number or invitation link used as an ID.
 export async function recruitmentReference(id:string) {
