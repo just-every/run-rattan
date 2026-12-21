@@ -83,9 +83,9 @@ test('The same signed pair follows the computer sponsor’s live roster while th
 
 test('Delegation requires the roster and policy to identify the same installation',async t=>{
   const {adopt,call}=await setup(t,'another-installation')
-  await adopt(autonomousPolicy())
-  assert.equal(code(await call('workspace.revision',{})),'forbidden')
-  assert.equal(code(await call('draft.save',draft('elsewhere'))),'forbidden')
+  await assert.rejects(adopt(autonomousPolicy()),/policy_stale/)
+  assert.equal(code(await call('workspace.revision',{})),401)
+  assert.equal(code(await call('draft.save',draft('elsewhere'))),401)
 })
 
 async function held(s,args,submit){

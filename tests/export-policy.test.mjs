@@ -272,10 +272,10 @@ test('only recording verified events uses the full batch money limit, even after
   await s.adopt(recording)
   const rest=args(event('remainder',1100,{evidence,feeCents:0}))
   const settled=await record(rest)
-  // Replays still need headroom under current policy, but reserve nothing.
-  assert.equal(code(await record(rest)),'policy_blocked')
-  await s.adopt(policy('autonomous',{max:usd(1500),max_per_day:usd(6000)}))
+  // A completed receipt is collected at the spent daily limit, and reserves nothing.
+  const spent=await reservations(s)
   assert.deepEqual((await record(rest)).structuredContent,settled.structuredContent)
+  assert.deepEqual(await reservations(s),spent)
   const last=await inspect(s,args(batch))
   assert.deepEqual(classes(last),sensitive)
   assert.equal(last.structuredContent.result.outstandingCents,0)
