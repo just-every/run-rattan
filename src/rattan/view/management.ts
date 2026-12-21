@@ -1,4 +1,6 @@
 import type { Book, Context } from '../model.ts'
+import type { SignIn } from '../membership/sign-in.ts'
+import { signIn } from './access.ts'
 import { records, acceptanceFor } from '../membership/records.ts'
 import { programmeDrafts } from '../programme/drafts.ts'
 import { commands } from '../commands.ts'
@@ -6,7 +8,7 @@ import { date, esc, money, query, row, split, toolLink } from './frame.ts'
 import { link, names } from './ledger.ts'
 import { rate, termLink } from './timeline.ts'
 
-export function partners(book:Book,ctx:Context){
+export function partners(book:Book,ctx:Context,access:ReadonlyMap<string,SignIn>=new Map()){
   const labels=names(book)
   const list=book.partners.map(p=>{
     const t=book.terms.find(t=>t.id===p.termsId)
@@ -23,7 +25,8 @@ export function partners(book:Book,ctx:Context){
     const state=acceptanceFor(book,'invite',o.id)?'Accepted':Date.parse(o.expiresAt)<=Date.parse(ctx.now)?'Expired':'Open'
     return `<details><summary>${esc(o.name)} · ${state}</summary><div class="detail">${row('Expires',date(o.expiresAt))}
       ${row(o.email,o.role)}${o.resendOf?row('Resent from',o.resendOf):''}
-      ${entries.map(d=>d.kind==='delivery'&&d.inviteId===o.id?row(date(d.at),d.status):'').join('')}</div></details>`
+      ${entries.map(d=>d.kind==='delivery'&&d.inviteId===o.id?row(date(d.at),d.status):'').join('')}
+      ${signIn(o.id,access.get(o.id))}</div></details>`
   })
   return split('<h1>Partners</h1><p class="lead">Memberships and accepted terms</p><div class="member-cols"><span>Partner</span><span>Track and terms</span><span>Access</span></div>'+(list.join('')||'<p>No memberships yet.</p>'),
     `<section class="panel"><h2>Invitations</h2>${offers.join('')||'<p>No invitations recorded.</p>'}

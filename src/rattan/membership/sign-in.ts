@@ -1,0 +1,38 @@
+import type { Book } from '../model.ts'
+import { inviteStatus } from './index.ts'
+import { records } from './records.ts'
+
+// An offer names its recipient. Only native accounts establish whether that
+// person can sign in to read it. Reading this grants nothing.
+export type SignIn = 'active' | 'invited' | 'inactive' | 'none'
+
+export async function signInStatus(db: D1Database, email: string, now: string): Promise<SignIn> {
+  const row = await db.prepare(`SELECT status, EXISTS(SELECT 1 FROM oa_tokens t WHERE t.operator_id=o.id AND t.kind='invite'
+    AND t.operator_version=o.version AND t.consumed_at IS NULL AND t.revoked_at IS NULL AND t.expires_at>?) AS live
+    FROM oa_operators o WHERE email=?`).bind(Date.parse(now), email).first<{ status: SignIn; live: number }>()
+  if (!row) return 'none'
+  // An unused link that lapsed or was withdrawn leaves the person where they began.
+  return row.status === 'invited' && !row.live ? 'none' : row.status
+}
+
+export function openInvite(book: Book, id: unknown, now: string) {
+  for (const entry of records(book)) {
+    if (entry.kind === 'invite' && entry.id === id && inviteStatus(book, entry, now) === 'open') return entry
+  }
+}
+
+/** What the company's agent needs before it delivers an open offer. */
+export async function recipientSignIn(db: D1Database, book: Book, id: unknown, origin: string, now: string) {
+  const invite = openInvite(book, id, now)
+  if (!invite) return undefined
+  const status = await signInStatus(db, invite.email, now)
+  const page = origin + '/app/partners'
+  const check = 'Check again with rattan.partner.read and data.inviteId.'
+  const next = {
+    active: 'The recipient can sign in. Deliver the offer link through the permitted channel. They sign in and accept in person.',
+    invited: `The recipient has an unused sign-in link that opens this offer. They use it and accept in person. If it was lost, the owner can make another at ${page}. ${check}`,
+    none: `The recipient cannot sign in yet, so the offer link stops at the sign-in page. Ask the owner to open ${page} and choose Give sign-in access on this offer. This mails the recipient a link to the offer, or shows the owner one link to pass on when mail is off. ${check}`,
+    inactive: `Sign-in is turned off for this recipient. Ask the owner whether to restore it before delivering the offer. ${check}`,
+  }[status]
+  return { inviteId: invite.id, status, next }
+}

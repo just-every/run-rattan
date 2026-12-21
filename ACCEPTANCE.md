@@ -63,8 +63,9 @@ Core · target · **partial**
 1. An affiliate opens an invitation and accepts the displayed version. The operator can later see the original evidence after new terms are published.
 2. An agency application and an invitation resolving to the same verified identity produce one membership for the track. An invite expiry and resend are visible.
 3. Ending a membership stops new attribution under that membership and shows the terms that govern existing commissions and renewals. Its prior history stays accessible within the relevant role.
+4. Preparing an offer for a person without an account shows the company that they cannot sign in yet and names the owner's step. The owner gives access from that open offer. The link opens the offer, and the person sees partner records only after accepting. An agent cannot give the access.
 
-**Evidence.** `tests/membership.test.mjs`, `tests/recipient.test.mjs`
+**Evidence.** `tests/membership.test.mjs`, `tests/recipient.test.mjs`, `tests/first-referral.test.mjs`
 **Gap.** Validate an authorised delivery and read-back with a named partner.
 
 #### PARTNER-003 — Partner portal and materials

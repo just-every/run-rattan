@@ -214,7 +214,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Apply the rule to data.saleId. To correct the first sale include claimId and evidenceId. Reconcile commissions after a change. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.resolve on one bearer. The extra alone fails."
+      "description": "Apply the rule to data.saleId and record who earns credit. Record an introduction (claim.record) or inspect the checkout (tracking.inspect) first. Without a claim the decision withholds credit. To correct the first sale include claimId and evidenceId. Reconcile commissions after a change. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.resolve on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.commission.explain",
@@ -271,7 +271,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Post commission entries under existing terms with empty data. Check issues and read back the resulting balances. This makes no payment. Only a separately signed, eligible roster admin needs both rattan:commission:manage and rattan:company:commission.reconcile on one bearer. The extra alone fails."
+      "description": "Post commission entries under existing terms with empty data. Run claim.resolve for the sale first. Check issues and read back the resulting balances. An entry stays held until maturesAt. This makes no payment. Only a separately signed, eligible roster admin needs both rattan:commission:manage and rattan:company:commission.reconcile on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.draft.read",
@@ -524,7 +524,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Preparation sends nothing. Respect delivery restrictions. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.invite on one bearer. The extra alone fails."
+      "description": "Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Finance sees earnings and statements. Sales submits referrals. Preparation sends nothing. Read recipientSignIn beside the result before delivering, because the offer opens only for a recipient who can sign in. Record the observed delivery with the same id, deliveryStatus (sent, failed or unknown) and evidence. Respect delivery restrictions. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.invite on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.partner.read",
@@ -614,7 +614,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Stage a statement with data.id, partnerId, mode and cutoff (UTC). No transfer is made or authorised. Only a separately signed, eligible roster admin needs both rattan:payout:manage and rattan:company:payout.prepare on one bearer. The extra alone fails."
+      "description": "Stage a statement with data.id, partnerId, mode and cutoff (UTC, not in the future). Entries in withheld carry the hold that stops them, such as immature or below-minimum. No transfer is made or authorised. Only a separately signed, eligible roster admin needs both rattan:payout:manage and rattan:company:payout.prepare on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.payout.record_receipts",
@@ -690,7 +690,7 @@
         "sales",
         "finance"
       ],
-      "description": "portal read partner view. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:portal:read and rattan:company:portal.read_partner_view on one bearer. The extra alone fails."
+      "description": "See what a partner contact sees. The company supplies data.partnerId and role (sales or finance). In links, url is only the destination. To recover the address the partner shares, repeat tracking.issue with its original fields and read href. Only a separately signed, eligible roster admin needs both rattan:portal:read and rattan:company:portal.read_partner_view on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.programme.preview",
@@ -873,7 +873,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind \"sale\", customer, offering, occurredAt (UTC), mode, cents and evidence. No charge is made. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.reconcile on one bearer. The extra alone fails."
+      "description": "Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind \"sale\", customer, offering, occurredAt (UTC), mode, cents and evidence. Its id equals its saleId, and customer and offering match the claim and the terms exactly. No charge is made. Then resolve credit with claim.resolve. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.reconcile on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.tracking.inspect",
@@ -892,7 +892,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "tracking inspect. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.inspect on one bearer. The extra alone fails."
+      "description": "Match data.saleId to its recorded checkout. Record the collection with source.reconcile, then the checkout with tracking.observe, before this. On status \"attributed\" run claim.resolve and commission.reconcile, in that order. No credit or reward is posted here. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.inspect on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.tracking.issue",
@@ -910,7 +910,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "tracking issue. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.issue on one bearer. The extra alone fails."
+      "description": "Issue a partner’s referral link with data.partnerId, url, future expiresAt (UTC) and your own requestId. First record that exact HTTPS url with tracking.observe kind \"destination\". Give the partner result.href, never result.url. The redirect adds nothing to the destination, so use a url your site can recognise for each partner (such as your own query value) or map a checkout code. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.issue on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.tracking.map_code",
@@ -928,7 +928,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "tracking map code. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.map_code on one bearer. The extra alone fails."
+      "description": "Map a checkout code to an issued link with data.id (the link ID) and code. First record the code with tracking.observe kind \"code\". The code shares the link’s expiry. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.map_code on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.tracking.observe",
@@ -946,7 +946,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Record verified destination, code, click or checkout evidence in data. For a consented click use kind \"click\", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind \"checkout\", id, saleId, linkId, linkSource \"click\", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.observe on one bearer. The extra alone fails."
+      "description": "Record verified destination, code, click or checkout evidence in data. For a product page use kind \"destination\", url (HTTPS) and evidence. For a checkout code use kind \"code\", code and evidence. For a consented click use kind \"click\", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind \"checkout\", id, saleId, linkId, linkSource \"click\", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect. For a code used at checkout supply code in place of the link fields. For a link reference your checkout itself verified use linkSource \"checkout\" without clickedAt. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.observe on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.workspace.read",

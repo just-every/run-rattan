@@ -81,7 +81,7 @@ function httpsUrl(value: unknown): URL {
 function allowedUrl(book: Book, value: unknown): string {
   const url = httpsUrl(value).href
   if (!records(book, 'tracking.targets').some(target => target.url === url)) {
-    throw new Error('Redirect target is not configured')
+    throw new Error('Redirect target is not configured. Record this exact URL first with tracking.observe kind "destination"')
   }
   return url
 }
@@ -170,7 +170,7 @@ const mapCode: Commands[string] = (book, input, ctx) => {
   resolve(book, id, ctx.now)
   const observed = records(book, 'tracking.codes').find(entry => entry.code === code && nonempty(entry.evidence))
   const codeEvidence = observed?.evidence
-  if (!nonempty(codeEvidence)) throw new Error('Promotion code has no eligible provider evidence')
+  if (!nonempty(codeEvidence)) throw new Error('Promotion code has no eligible provider evidence. Record it first with tracking.observe kind "code"')
   const mapping = { code, codeEvidence, codeMappedAt: ctx.now, codeMappedBy: ctx.actor }
   Object.assign(link, mapping)
   return { ...link, href: linkHref }

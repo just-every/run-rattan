@@ -252,6 +252,42 @@ Settlement receipts require a prepared batch. Neither is an archive restore.
 Restoring an installation archive into empty resources and receiving signed
 Stripe deliveries are outside MCP.
 
+## First referral on a new installation
+
+This takes a new programme to its first reward. The agent needs the company's
+signed connection and policy answers. The `first_referral` prompt gives the same order.
+[tests/first-referral.test.mjs](../tests/first-referral.test.mjs) runs it on synthetic data.
+Each write takes the latest `revision` and a fresh `idempotency_key` beside `data`.
+
+1. **Terms.** Complete `rattan.programme.preview` until `status` is `ready`.
+   Call `rattan.programme.publish` with the same fields once the owner agrees them.
+2. **Partner.** [Invite the partner](#prepare-the-first-invitation) and follow
+   `recipientSignIn`. Offer `finance` to a contact who should see earnings and
+   `sales` to one who submits introductions. Continue when
+   `rattan.partner.read` with `data.inviteId` shows `acceptance`.
+3. **Link.** Record the product page with
+   `rattan.tracking.observe({kind:"destination", url, evidence})`. Then call
+   `rattan.tracking.issue({partnerId, url, expiresAt, requestId})` and give the
+   partner `result.href`. The redirect adds nothing to `url`. Give each partner a
+   destination your site can recognise, such as your own query value, or
+   [map a checkout code](#terms-membership-and-referrals). Otherwise the
+   checkout cannot show which link was used. For a personal introduction use
+   `rattan.claim.record` in place of steps 3 and 5.
+4. **Payment.** Record the verified collection with
+   `rattan.source.reconcile({facts:[{id, saleId, kind:"sale", customer, offering, occurredAt, mode:"live", cents, evidence}]})`.
+   `id` and `saleId` are the same. `offering` matches the terms exactly.
+5. **Checkout.** Record it with `rattan.tracking.observe`, kind `checkout`, using the
+   link or code your site verified. Its time is at or before the payment. Then
+   call `rattan.tracking.inspect({saleId})` and expect `attributed`. If not, read `reason`.
+6. **Reward.** Call `rattan.claim.resolve({saleId})`, then
+   `rattan.commission.reconcile({})`. Read `issues`. If the claim arrived after
+   the decision, an issue asks you to resolve the sale again.
+7. **Read back.** Call `rattan.report.run({mode:"live"})`. `balances.heldCents`
+   waits for the hold period and `balances.maturedOutstandingCents` is ready to
+   stage. `rattan.payout.prepare` lists anything it cannot stage under
+   `withheld`, with the reason in `hold` and the date in `maturesAt`. Preparing
+   pays nothing. The owner approves and initiates payment in finance.
+
 ## Prepare the first invitation
 
 Open **Agent tools** from the owner’s workspace. Use the installation's existing
@@ -262,10 +298,9 @@ does not supply an MCP credential. For a fresh unpaired checkout you can run
 `node --experimental-strip-types --test tests/recipient.test.mjs` to exercise
 this sequence with disposable Business authority and synthetic identities.
 
-1. Confirm the intended recipient is an active member of this installation
-   with their own verified address. Use the existing native membership and
-   sign-in process. Business currently supplies no team roster. A programme offer grants neither a
-   Business seat nor a sign-in identity.
+1. Get the intended recipient's own verified address. They need to sign in
+   to this installation to accept. Business currently supplies no team roster. A programme offer grants neither a
+   Business seat nor a sign-in identity. Step 4 shows how the owner gives access.
 2. Read `rattan.workspace.revision` with `{}`. If the programme needs its first
    terms, the owner decides them. Publication of agreed terms through
    `rattan.programme.publish` requires an owner sponsor and `rattan:programme:manage`. The
@@ -276,7 +311,13 @@ this sequence with disposable Business authority and synthetic identities.
    `email`, `role` (`sales` or `finance`), `termsId` and a future UTC
    `expiresAt`. Set the top-level `revision` and a unique
    `idempotency_key`. Use your own stable offer and partner IDs.
-4. The result's `delivery.url` opens the named offer. For a permitted delivery,
+4. Read `recipientSignIn` beside the result. `active` means the recipient can
+   open the offer. On `none` the owner opens **Partners** (`/app/partners`),
+   opens the offer and chooses **Give sign-in access**. Rattan mails the recipient a
+   single-use link to the offer. If mail is off, the owner sees that link once and passes it on.
+   Call `rattan.partner.read` with `data.inviteId` to check again. An agent
+   cannot give this access.
+   The result's `delivery.url` opens the named offer. For a permitted delivery,
    use the authorised channel and record the observed result by calling
    `rattan.partner.invite` with the original `id`, `deliveryStatus` and
    `evidence`. In an isolated trial open the URL in the recipient's own session
@@ -491,7 +532,7 @@ reposting is needed.
 2. Use `partner.set_membership` for historical membership with acceptance evidence or to reconcile an authorised application with its verified identity evidence. A named applicant uses an active installation session to read an approved application. An agent would need separate applicant sponsorship for `partner.read` with `data.applicationId`. The application URL uses `/partner/invitations?applicationId=…`. It follows the same native assent and receipt path as an invitation. Never infer contact permission from a registration.
 3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. With separate signed sponsorship a named sales contact could submit through its own `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. A company agent can record prior evidence with the original submitter and add evidenced milestones. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
 4. After qualification, deliver to the authorised CRM. Use `claim.link_crm` with the matching external and read-back references and distinct delivery and read-back evidence. A win is a milestone. A collected payment is separate.
-5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
+5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue` and share its `href`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
 
 ### Withdraw a wrong CRM link and record a verified replacement
 
