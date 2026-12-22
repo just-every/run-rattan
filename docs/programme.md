@@ -1193,3 +1193,35 @@ For action cases, bind the company’s authorised case service as `RATTAN_ACTION
 ## Billing intake
 
 For a historical comparison, use the shadow form or configure a mapped source. Direct Stripe intake is optional and disabled by default. For an already authorised endpoint use `source.configure` with its source ID, provider `stripe`, account, endpoint kind (`direct` or `connect`), mode (`test` or `live`) and price mappings. Add mappings in batches of up to 1,000. Existing mappings are immutable across batches. The private Worker binding `RATTAN_STRIPE_WEBHOOK` holds a JSON object containing `sourceId`, `account`, `mode` and the endpoint signing value in `secret`. Keep that value out of agent calls and source control. POST deliveries to `/api/rattan/stripe` must carry a valid timestamped signature for the raw body. Inspect outstanding discrepancies with `source.inspect` before closing the period. A billing delivery cannot initiate a payout.
+
+### Carry payments from a billing tool
+
+An agent with read access to the company's billing tool can carry each payment
+itself. Neither tool needs a connection to the other.
+[tests/carried-billing.test.mjs](../tests/carried-billing.test.mjs) runs these steps on synthetic data.
+
+| In the billing tool | In `source.reconcile` |
+| --- | --- |
+| A payment was collected | A `sale`. Use the payment's own id for `id` and `saleId`, every time. Never record its invoice id as well. |
+| Amount | `cents` for the programme's offering, after discounts and without tax. On a taxed invoice, leave out the tax. |
+| Plan or price name | The programme's `offering`. Map every plan the terms cover to that one name. The owner decides which plans those are. |
+| An upgrade or renewal was paid | Another `sale` with its own payment id. It earns under the first sale's terms while the renewal term lasts. |
+| Money was returned | A `refund` with its own id, the `saleId` of that payment and `cents` without tax. |
+| A charge failed or an invoice is unpaid | Nothing. Record the sale once a payment exists. |
+
+1. Read `notices` after each `source.reconcile`. `possible_duplicate` names other
+   sales to the same customer within a day. `offering_without_terms` means the
+   sale can earn nothing. Neither blocks the record.
+2. Run `claim.resolve` for every sale, renewals included, so that `report.run`
+   counts its collection as well as its commission. Then run `commission.reconcile`.
+3. To fix an amount recorded in error, send
+   `source.reconcile({corrections:[{id, cents, reason, evidence}]})`. Zero cents
+   withdraws a record that should not exist. The old amount, reason and author
+   stay on the receipt. `commission.reconcile` then posts the difference as a new
+   entry. An amount already settled stays settled, and the difference is carried
+   as an adjustment. Correct a refund together with its sale if it would
+   exceed the new amount. To undo a correction, send the earlier amount.
+4. At the end of the period call `source.inspect({from, to})`. `totals` counts
+   sales and refunds without tax, whether or not a partner earned credit. Compare
+   both the totals and the payment ids in `mappedReceipts` with the billing tool.
+   Add tax to one side or remove it from the other. A total cannot name a missing payment.

@@ -174,7 +174,7 @@ export function assess(book: Book) {
       continue
     }
     if (sale.cents === 0) {
-      issues.push({ saleId: sale.id, factId: fact.id, reason: 'Adjustment refers to a zero collection' })
+      if (fact.cents > 0) issues.push({ saleId: sale.id, factId: fact.id, reason: 'Adjustment refers to a zero collection' })
       continue
     }
     append(adjustments, sale.id, fact)

@@ -71,7 +71,13 @@ const descriptions:Record<string,string>={
   'partner.record_acceptance':'Retrieve your own native assent receipt by data.inviteId or applicationId and termsId. Only the named recipient can assent in person.',
   'programme.read':'Read published terms by data.id or list versions to find the agreed termsId for a partner.',
   'programme.publish':'Owner sponsor required. Publish only terms already agreed by the owner.',
-  'source.reconcile':'Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind "sale", customer, offering, occurredAt (UTC), mode, cents and evidence. Its id equals its saleId, and customer and offering match the claim and the terms exactly. No charge is made. Then resolve credit with claim.resolve.',
+  'source.reconcile':'Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind "sale", customer, offering, occurredAt (UTC), mode, cents and evidence. Its id equals its saleId, and customer and offering match the claim and the terms exactly. ' +
+    'Use the billing tool’s payment id as id, the same one every time, never its invoice id as well. cents is the money collected for that offering without tax. A failed or unpaid charge is not a sale. ' +
+    'Use the programme’s offering, not the billing plan name. An upgrade or renewal payment is a new sale with its own id. A refund has its own id, the saleId of the payment it returns, that sale’s customer, offering and mode, kind "refund" and cents without tax. ' +
+    'Read notices in the result. To fix an amount recorded in error send data.corrections with id, cents, reason and evidence. 0 cents withdraws the record. Never use a correction for a real refund. ' +
+    'No charge is made. Then resolve credit with claim.resolve for every sale, renewals included, and run commission.reconcile.',
+  'source.inspect':'Match recorded billing evidence to the billing tool. Optional from (inclusive) and to (exclusive) in UTC, sourceId, offset and limit. totals counts and adds the accepted sales, refunds and disputes in the period by mode, in USD cents without tax, credited to a partner or not. mappedReceipts lists each record with any corrections. Compare each payment id with the billing tool, because a total cannot name a missing one. Check discrepancies.',
+  'source.configure':'Name a billing source. For payments you carry yourself use provider "mapped", sourceId and mode, or omit this step and call source.reconcile without sourceId. For direct Stripe intake use provider "stripe", sourceId, account, endpoint, mode and prices.',
   'commission.preview':'Preview entries and issues for data.saleId or omit it for the whole programme.',
   'commission.reconcile':'Post commission entries under existing terms with empty data. Run claim.resolve for the sale first. Check issues and read back the resulting balances. An entry stays held until maturesAt. This makes no payment.',
   'payout.prepare':'Stage a statement with data.id, partnerId, mode and cutoff (UTC, not in the future). Entries in withheld carry the hold that stops them, such as immature or below-minimum. No transfer is made or authorised.',
@@ -373,7 +379,8 @@ function operationSummary(name:string,title:string,data:Data,payout?:PayoutSumma
   if(name==='claim.record')return {target:{id:String(data.claimId??data.id)},items:[
     'Record referral evidence under existing terms. No new commitment or contact.',
     String(data.status??data.kind),String(data.id)]}
-  if(name==='source.reconcile')return {target,items:['Reconcile billing evidence. No charge or refund is issued.']}
+  if(name==='source.reconcile')return {target,items:['Reconcile billing evidence. No charge or refund is issued.',
+    ...Array.isArray(data.corrections)&&data.corrections.length?['Correct or withdraw recorded amounts: '+data.corrections.length]:[]]}
   if(name==='claim.resolve')return {target:{id:String(data.saleId)},items:[
     'Resolve referral credit under existing terms.',data.claimId===null?'Withhold credit':String(data.claimId??'Apply the programme rule')]}
   if(name==='commission.reconcile')return {target,items:['Post earned commissions and adjustments. No funds move.']}

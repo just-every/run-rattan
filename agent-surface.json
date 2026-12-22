@@ -836,7 +836,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "source configure. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.configure on one bearer. The extra alone fails.",
+      "description": "Name a billing source. For payments you carry yourself use provider \"mapped\", sourceId and mode, or omit this step and call source.reconcile without sourceId. For direct Stripe intake use provider \"stripe\", sourceId, account, endpoint, mode and prices. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.configure on one bearer. The extra alone fails.",
       "sponsorEscalation": false
     },
     {
@@ -854,7 +854,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "source inspect. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:source:read and rattan:company:source.inspect on one bearer. The extra alone fails."
+      "description": "Match recorded billing evidence to the billing tool. Optional from (inclusive) and to (exclusive) in UTC, sourceId, offset and limit. totals counts and adds the accepted sales, refunds and disputes in the period by mode, in USD cents without tax, credited to a partner or not. mappedReceipts lists each record with any corrections. Compare each payment id with the billing tool, because a total cannot name a missing one. Check discrepancies. Only a separately signed, eligible roster admin needs both rattan:source:read and rattan:company:source.inspect on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.source.reconcile",
@@ -873,7 +873,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind \"sale\", customer, offering, occurredAt (UTC), mode, cents and evidence. Its id equals its saleId, and customer and offering match the claim and the terms exactly. No charge is made. Then resolve credit with claim.resolve. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.reconcile on one bearer. The extra alone fails."
+      "description": "Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind \"sale\", customer, offering, occurredAt (UTC), mode, cents and evidence. Its id equals its saleId, and customer and offering match the claim and the terms exactly. Use the billing tool’s payment id as id, the same one every time, never its invoice id as well. cents is the money collected for that offering without tax. A failed or unpaid charge is not a sale. Use the programme’s offering, not the billing plan name. An upgrade or renewal payment is a new sale with its own id. A refund has its own id, the saleId of the payment it returns, that sale’s customer, offering and mode, kind \"refund\" and cents without tax. Read notices in the result. To fix an amount recorded in error send data.corrections with id, cents, reason and evidence. 0 cents withdraws the record. Never use a correction for a real refund. No charge is made. Then resolve credit with claim.resolve for every sale, renewals included, and run commission.reconcile. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.reconcile on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.tracking.inspect",

@@ -74,7 +74,7 @@ function visibleClaims(book: Book, partnerId: string, now: number, shareSales: b
     claim, status: 'recorded' as ClaimStatus, saleIds: [] as string[],
   }]))
   const liveSales = new Map(book.facts.filter(fact =>
-    fact.kind === 'sale' && fact.mode === 'live' && fact.id === fact.saleId &&
+    fact.kind === 'sale' && fact.cents > 0 && fact.mode === 'live' && fact.id === fact.saleId &&
     millis(fact.occurredAt) <= now).map(fact => [fact.id, fact]))
 
   const decisions = new Map<string, { claimId: string | null; considered: Set<string> }>()

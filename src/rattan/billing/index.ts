@@ -7,6 +7,10 @@
  * source.reconcile {facts: [{id: "wire-42", saleId: "wire-42", customer: "customer-7",
  *   offering: "basic", occurredAt: "2026-01-02T12:00:00Z", kind: "sale", cents: 2500,
  *   evidence: "bank receipt 42", mode: "live"}]}
+ * An amount recorded in error takes corrections: [{id: "wire-42", cents: 2000,
+ *   reason: "Tax was included", evidence: "invoice 42"}]. Zero cents withdraws a record
+ *   that should not exist. The replaced amount, reason and actor stay with the receipt.
+ *   A real refund is a refund fact, never a correction.
  *
  * The host authorizes mappings and binds each Stripe signing secret to one source and
  * book. For direct Stripe endpoints that omit account, that binding establishes the
@@ -24,6 +28,7 @@
  */
 import { isCompany } from '../access.ts'
 import type { Book, Commands, Context, Data, Fact } from '../model.ts'
+import type { Correction } from './corrections.ts'
 import { fields, key, money, required, utc } from './input.ts'
 import { projectStripe } from './project.ts'
 import type { Discrepancy } from './project.ts'
@@ -42,7 +47,7 @@ type Source = Scope & {
   updatedBy: string
 }
 type Authority = { sourceId: string | null; actor: string; receivedAt: string }
-type Mapped = Authority & { fact: Fact }
+type Mapped = Authority & { fact: Fact; corrections?: Correction[] }
 type Reference = {
   id: string
   kind: 'crm' | 'settlement'
@@ -174,7 +179,8 @@ function project(book: Book, data: State) {
 
   generated.sort((a, b) => Number(b.kind === 'sale') - Number(a.kind === 'sale') ||
     order(a.occurredAt, b.occurredAt) || order(a.id, b.id))
-  return { facts: [...base, ...generated], owned: generated.map(fact => fact.id), discrepancies, links }
+  const origins = new Map([...candidates].map(([id, rows]) => [id, rows.map(row => row.sourceId)]))
+  return { facts: [...base, ...generated], owned: generated.map(fact => fact.id), discrepancies, links, origins }
 }
 
 function save(book: Book, next: State) {
@@ -274,19 +280,76 @@ function mappedReference(value: unknown, receivedAt: string, source?: Source): R
   }
 }
 
+// Restate mapped amounts recorded in error. Commission follows by difference on
+// the next commission.reconcile, so posted entries stay and settled money is seen.
+function correct(book: Book, current: State, rows: unknown[], ctx: Context) {
+  const visible = new Set(book.facts.map(fact => fact.id))
+  const correctedAt = date(ctx.now)
+  const actor = required(ctx.actor, 'operator email', 320)
+  let mapped = current.mapped
+  const ids = new Set<string>()
+  for (const value of rows) {
+    const input = fields(value, 'id cents reason evidence')
+    const id = required(input.id, 'Fact id', 1024)
+    const cents = money(input.cents)
+    if (cents === undefined) throw new Error('Invalid corrected amount')
+    const reason = required(input.reason, 'correction reason', 512)
+    const evidence = required(input.evidence, 'evidence reference', 2048)
+    if (ids.has(id)) throw new Error('Correct each fact once per call')
+    if (!mapped.some(row => row.fact.id === id)) {
+      throw new Error('Only a fact recorded with source.reconcile can be corrected')
+    }
+    ids.add(id)
+    mapped = mapped.map(row => row.fact.id !== id || row.fact.cents === cents ? row : {
+      ...row, fact: { ...row.fact, cents },
+      corrections: [...row.corrections ?? [], { fromCents: row.fact.cents, cents, reason, evidence, actor, correctedAt }],
+    })
+  }
+  const next = { ...current, mapped }
+  const result = project(book, next)
+  if (result.discrepancies.some(row => ids.has(row.id) && row.reason === 'fact_identity_conflict')) {
+    throw new Error('Another billing record holds this fact. Correct it at that source')
+  }
+  const kept = new Set(result.facts.map(fact => fact.id))
+  if ([...visible].some(id => !kept.has(id))) {
+    throw new Error('An adjustment would exceed its sale. Correct the refund or dispute in the same call')
+  }
+  const changed = mapped.filter((row, i) => row !== current.mapped[i])
+  return { next, facts: result.facts, corrected: new Set(changed.map(row => row.fact.id)).size }
+}
+
+// Things a valid record can still get wrong. They inform the agent and block nothing.
+function notices(book: Book, added: Fact[]) {
+  const day = 86_400_000
+  const offerings = [...new Set(book.terms.map(terms => terms.offering))]
+  const sales = book.facts.filter(fact => fact.kind === 'sale' && fact.cents > 0)
+  return added.filter(fact => fact.kind === 'sale').flatMap(sale => {
+    const near = sales.filter(other => other.id !== sale.id && other.customer === sale.customer && other.mode === sale.mode &&
+      Math.abs(Date.parse(other.occurredAt) - Date.parse(sale.occurredAt)) < day)
+    return [
+      ...(near.length ? [{ factId: sale.id, code: 'possible_duplicate', saleIds: near.map(other => other.id),
+        next: 'This customer has another sale within a day. If both are one payment, withdraw one with data.corrections at 0 cents before commission.reconcile. Separate payments need no action.' }] : []),
+      ...(offerings.length && !offerings.includes(sale.offering) ? [{ factId: sale.id, code: 'offering_without_terms', offerings,
+        next: 'No published terms name this offering, so it earns nothing. If the payment belongs to a listed offering, withdraw this sale and record it under a new id with that offering. Otherwise no action is needed.' }] : []),
+    ]
+  })
+}
+
 function reconcile(book: Book, input: Data, ctx: Context) {
   requireOperator(ctx)
-  const data = fields(input, 'sourceId facts references')
-  const current = state(book)
+  const data = fields(input, 'sourceId facts references corrections')
+  const correcting = data.corrections === undefined ? undefined
+    : correct(book, state(book), batch(data.corrections), ctx)
+  const current = correcting?.next ?? state(book)
   const sourceId = data.sourceId === undefined ? null : required(data.sourceId, 'sourceId')
   const source = current.sources.find(row => row.sourceId === sourceId)
   if (sourceId !== null && source?.provider !== 'mapped') throw new Error('Configured mapped source required')
   const receivedAt = date(ctx.now)
   const authority = { sourceId, receivedAt, actor: required(ctx.actor, 'operator email', 320) }
-  const facts = batch(data.facts).map(value => mappedFact(value, receivedAt, source))
+  const facts = batch(data.facts === undefined && correcting ? [] : data.facts).map(value => mappedFact(value, receivedAt, source))
   const references = batch(data.references === undefined ? [] : data.references).map(value => mappedReference(value, receivedAt, source))
   const known = new Map(current.mapped.map(row => [row.fact.id, row.fact]))
-  for (const fact of book.facts) known.set(fact.id, fact)
+  for (const fact of correcting?.facts ?? book.facts) known.set(fact.id, fact)
   const imports = new Map(current.mapped.filter(row => row.sourceId === sourceId).map(row => [row.fact.id, row.fact]))
   const additions: Mapped[] = []
   for (const fact of facts) {
@@ -294,7 +357,8 @@ function reconcile(book: Book, input: Data, ctx: Context) {
     const imported = imports.get(fact.id)
     if ((previous && !sameFact(previous, fact)) ||
         (imported && (!sameFact(imported, fact) || imported.evidence !== fact.evidence))) {
-      throw new Error('Conflicting billing fact id')
+      throw new Error('Conflicting billing fact id. It is already recorded with other values. ' +
+        'Send only its id, right cents, reason and evidence in data.corrections, or 0 cents to withdraw it')
     }
     known.set(fact.id, fact)
     if (!imported) {
@@ -317,12 +381,15 @@ function reconcile(book: Book, input: Data, ctx: Context) {
     }
   }
 
-  if (additions.length || newReferences.length) {
+  if (additions.length || newReferences.length || correcting?.corrected) {
     save(book, { ...current, mapped: [...current.mapped, ...additions], references: [...current.references, ...newReferences] })
   }
   const visible = new Set(book.facts.map(fact => fact.id))
+  const checks = notices(book, additions.map(row => row.fact))
   return {
     added: additions.length, referencesAdded: newReferences.length,
+    ...(correcting && { corrected: correcting.corrected }),
+    ...(checks.length && { notices: checks }),
     pendingFactIds: [...new Set(facts.map(fact => fact.id).filter(id => !visible.has(id)))],
   }
 }
@@ -357,7 +424,17 @@ function inspect(book: Book, input: Data, ctx: Context) {
   for (const row of [...stripe, ...mapped, ...references]) {
     if (row.receivedAt > (lastAt.get(row.sourceId) ?? '')) lastAt.set(row.sourceId, row.receivedAt)
   }
+  // The accepted amounts behind commission, credited or not, to match against billing.
+  const totals = new Map<string, { mode: Fact['mode']; kind: Fact['kind']; count: number; cents: number }>()
+  for (const fact of result.facts) {
+    if (!fact.cents || !inPeriod(date(fact.occurredAt)) ||
+        (sourceId !== undefined && !result.origins.get(fact.id)?.includes(sourceId))) continue
+    const id = key(fact.mode, fact.kind)
+    const total = totals.get(id) ?? { mode: fact.mode, kind: fact.kind, count: 0, cents: 0 }
+    totals.set(id, { ...total, count: total.count + 1, cents: total.cents + fact.cents })
+  }
   return {
+    totals: [...totals.values()],
     sources: page(current.sources.filter(inScope).map(row => ({ ...row, lastReceivedAt: lastAt.get(row.sourceId) ?? null }))),
     mappedLastReceivedAt: lastAt.get(null) ?? null,
     stripeReceipts: page(stripe.filter(row => inPeriod(row.occurredAt)).sort(sort).map(row => ({

@@ -62,7 +62,7 @@ function companyExposure(data:Data,book:Book) {
   const batch=book.batches.find(b=>b.id===data.batchId)
   const totals=[...book.lines,...book.facts].filter(l=>!data.mode||l.mode===data.mode)
   const amount=Number(batch?.cents??0)
-  const exposure=Array.isArray(data.facts)?[...totals,...data.facts]:totals
+  const exposure=[...totals,...[data.facts,data.corrections].flatMap(rows=>Array.isArray(rows)?rows:[])]
   const exposureCents=exposure.reduce((sum:number,f)=>sum+Math.abs(Number(f?.cents??0)),0)
   return Math.max(Math.abs(amount),Math.abs(Number(data.cents??0)),Math.abs(Number(data.bounty??0)),exposureCents)
 }
