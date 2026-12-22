@@ -126,3 +126,23 @@ test('A changed promotion rule at the company service stops a prepared dispatch'
   assert.equal((await write('handoff.prepare',subject)).state,'skipped')
   assert.equal((await write('handoff.assign',{...subject,revision:'r2',attemptId:'try-2'})).dispatch,null)
 })
+
+test('A write with details outside data is refused before the owner is asked and the corrected call keeps its key',async t=>{
+  const {adopt,tool}=await installation(t)
+  const {heldPolicy}=await import('./agent-signing.mjs')
+  await adopt(heldPolicy())
+  const draft={id:'studio',proposal:'Trial rate for studios'}
+  const args={data:draft,revision:0,idempotency_key:'proposal'}
+  const misplaced=await tool('draft.save',{...args,assumptions:'Rate undecided'})
+  assert.equal(code(misplaced),'undeclared_arguments')
+  const {arguments:unused,accepts}=misplaced._meta['com.runeditrun/error']
+  assert.deepEqual([unused,accepts],[['assumptions'],['data','revision','idempotency_key']])
+  assert.equal(misplaced._meta['com.runeditrun/approval'],undefined)
+  await adopt(autonomousPolicy())
+  assert.equal(done(await tool('workspace.revision')).revision,0)
+  const saved=done(await tool('draft.save',{...args,data:{...draft,assumptions:'Rate undecided'}}))
+  assert.equal(saved.revision,1)
+  const page=await tool('report.pipeline',{data:{end:'2026-03-31',limit:500}})
+  assert.deepEqual(page._meta['com.runeditrun/error'].problems.map(({field,reason})=>[field,reason]),
+    [['data.start','missing'],['data.limit','invalid']])
+})
