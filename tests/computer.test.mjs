@@ -110,7 +110,7 @@ function draftPolicy(){
   return policy
 }
 
-test('A replacement bearer cannot revive an expired draft hold after restart',async t=>{
+test('A draft hold outlives the bearer that asked and saves once after restart',async t=>{
   const s=await setup(t)
   await s.adopt(draftPolicy())
   const original=draft('retained')
@@ -118,23 +118,22 @@ test('A replacement bearer cannot revive an expired draft hold after restart',as
   assert.equal(code(await s.tool('draft.save',original,{...s.ops.token,scope:primary})),'forbidden')
   const exp=seconds()+3
   const submit=await s.authorize('draft.save',exp)
-  const expired=await held(s,original,submit)
+  const retained=await held(s,original,submit)
   await s.reopen()
   await delay(Math.max(0,exp*1000-Date.now()+50))
   assert.equal(code(await submit(original)),401)
-  const refusal=await expired.approve()
-  assert.equal(refusal.status,409)
-  assert.equal((await refusal.json()).code,'approval_expired')
-  assert.equal(code(await expired.resume()),'approval_expired')
-  assert.equal((await s.tool('programme.preview',{},{scope:'rattan:programme:read'})).structuredContent.revision,0)
-  // An independently authorized draft still needs the full pair and its own decision.
-  const args=draft('new-draft')
+  // The request waits for its person, not for the key that asked.
+  assert.equal((await (await retained.approve()).json()).approval.state,'executed')
+  assert.deepEqual((await retained.resume()).structuredContent,{revision:1,result:{id:original.data.id}})
+  assert.deepEqual((await retained.resume()).structuredContent,{revision:1,result:{id:original.data.id}})
+  // Another draft still needs the full pair and its own decision.
+  const args={...draft('new-draft'),revision:1}
   const pending=await held(s,args,await s.authorize('draft.save'))
   assert.equal(code(await s.tool('draft.save',args,{...s.ops.token,scope:primary})),'forbidden')
   const {approval}=await (await pending.approve()).json()
   assert.equal(approval.state,'executed')
   const result=await pending.resume()
-  assert.deepEqual(result.structuredContent,{revision:1,result:{id:args.data.id}})
+  assert.deepEqual(result.structuredContent,{revision:2,result:{id:args.data.id}})
   assert.deepEqual(result._meta['com.runeditrun/receipt'].prepared_by,approval.prepared_by)
   const read=await s.call('draft.read',{data:{id:args.data.id}})
   assert.equal(read.structuredContent.result.savedBy,s.ops.operator.email)

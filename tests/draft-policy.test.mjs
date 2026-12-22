@@ -192,8 +192,11 @@ test('An approval charges once and each resume checks current visibility and pol
   refused(await held.resume({data:{id:'other'}}),'invalid_arguments')
   await add('fourth')
   assert.deepEqual((await held.resume()).structuredContent,{revision:result.revision+1,result:result.result})
+  // A newer policy that still allows the read serves its receipt; one that no longer does refuses it.
+  await s.adopt(allowance({max:1,max_per_day:5}))
+  assert.deepEqual((await held.resume()).structuredContent.result,result.result)
   await s.adopt(allowance({max:1,max_per_day:1}))
-  refused(await held.resume(),'approval_authority_lost')
+  refused(await held.resume(),'policy_blocked')
   await s.adopt(policy,{paused:true})
   refused(await held.resume(),'agents_paused')
   if (ending !== 'stop') {

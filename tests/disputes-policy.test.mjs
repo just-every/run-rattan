@@ -108,7 +108,8 @@ test('Owner decisions bind the first and continued pages across restart and a sa
   assert.equal(first.result.disputes[0].laterDecisionAt, null)
   assert.deepEqual((await approved.resume()).structuredContent.result.disputes, first.result.disputes)
   refused(await approved.resume(reader, { limit: 2 }), 'invalid_arguments')
-  refused(await approved.resume({ ...reader, consent: 'different' }), 'approval_authority_lost')
+  // The key that asked is short-lived: a later one collects the same receipt under its own consent.
+  assert.deepEqual((await approved.resume({ ...reader, consent: 'different' })).structuredContent.result.disputes, first.result.disputes)
   const held = await hold()
   const next = await hold(reader, { limit: 1, offset: first.result.nextOffset }, first.revision)
   await write('claim.resolve', { saleId, claimId, evidenceId: claimId })

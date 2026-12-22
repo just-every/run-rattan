@@ -20,8 +20,8 @@ function policy(action,limits={max:usd(5000)}) {
   return document
 }
 
-async function close(t) {
-  const s=await companyStore(t)
+async function close(t,builtStore) {
+  const s=await companyStore(t,undefined,undefined,builtStore)
   await s.adopt(autonomousPolicy())
   let revision=0
   const write=async(name,data)=>{

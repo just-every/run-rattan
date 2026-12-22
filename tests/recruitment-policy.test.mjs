@@ -165,8 +165,9 @@ test('The owner decides each held read. Resume refreshes its records without cha
   await pending()
   assert.equal((await changed.decide('approve')).code, 'approval_evidence_changed')
   refused(await held.resume(), 'approval_evidence_changed')
-  await state.adopt(allowance(1, 10))
-  refused(await held.resume(), 'approval_authority_lost')
+  // A newer policy is applied as it stands now: this allowance is already spent.
+  await state.adopt(allowance(1, 1))
+  refused(await held.resume(), 'policy_blocked')
   await state.adopt(policy, { paused: true })
   refused(await held.resume(), 'agents_paused')
   if (ending !== 'stop') {

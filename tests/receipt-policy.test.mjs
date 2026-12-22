@@ -3,6 +3,8 @@ import { withheldClasses } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {operation,recorder,code,decision,money,usd,event,policy,close,usage,ownerPage,queueRow,approvalViews} from './payout-policy.mjs'
+import {autonomousPolicy} from './agent-signing.mjs'
+import {datedStore,setClock} from './clock.mjs'
 
 test('USD 50 policy sees the same USD 15 close before and after a USD 120 shadow sale',async t=>{
   const {s,shadow,args,record,write}=await close(t)
@@ -277,4 +279,32 @@ test('receipt review and pending approval show the batch separately from each ev
   assert.deepEqual((await record(call,held.requestState)).structuredContent,result.structuredContent)
   assert.deepEqual(await usage(s),[1500,1500])
   if(process.env.RATTAN_BUILT_WORKER==='1')assert.equal(s.outboundRequests,0)
+})
+
+test('A payment record approved twice, or 29 days after it was asked, is recorded once',async t=>{
+  setClock(t,'2031-03-03T09:00:00Z')
+  const {s,args,record,write}=await close(t,datedStore)
+  const waiting=policy('approval')
+  waiting.rules.at(-1).wait='P30D'
+  await s.adopt(waiting)
+  await s.env.DB.prepare('UPDATE oa_sessions SET expires_at=?').bind(Number.MAX_SAFE_INTEGER).run()
+  const call=args(event('paid',1500))
+  const held=await record(call)
+  assert.equal(held.resultType,'input_required')
+  const owner={cookie:s.cookie},path='/agents/api/approvals/'+held._meta['com.runeditrun/approval'].id
+  const {approval}=await (await s.send(path,undefined,owner)).json()
+  const yes=async()=>(await (await s.send(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256},owner)).json()).approval.state
+  setClock(t,'2031-04-01T09:00:00Z')
+  // The company renews its signed policy; the bearer that asked ended weeks ago.
+  await s.adopt(waiting,{revision:2,seq:2})
+  const together=await Promise.all([yes(),yes()])
+  assert.ok(together.includes('executed'),together.join(' '))
+  assert.equal(await yes(),'executed')
+  const first=await record(call)
+  assert.equal(first.structuredContent.result.settledCents,1500)
+  assert.deepEqual((await record(call)).structuredContent,first.structuredContent)
+  assert.deepEqual(await usage(s),[1500])
+  await s.adopt(autonomousPolicy())
+  const {receipts}=await write('report.run',{mode:'live'})
+  assert.deepEqual(receipts.map(row=>row.id),['paid'])
 })

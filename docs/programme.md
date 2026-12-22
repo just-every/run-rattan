@@ -146,8 +146,10 @@ Business person and native operator have distinct IDs.
 - The [test issuer](../tests/agent-signing.mjs) signs an ES256 `at+jwt` with a
   trusted `kid`, `iss`, resource URL `aud`, `business`, person and computer,
   `client_id`, `consent`, unique `jti`, `iat`, `exp` and space-separated `scope`.
-  The usual lifetime here is 300 seconds, with a maximum of 900. Use
-  `act.specialist` of `partnerships` for specialist policy.
+  The usual lifetime here is 300 seconds. The resource metadata advertises a
+  `bearer_max_lifetime_seconds` of 86400, and a key that lasts more than 900
+  seconds ends when a newer policy is adopted. Use `act.specialist` of
+  `partnerships` for specialist policy.
 - Settings and policy identify the same issuer, installation (`sub`) and
   Business. Base maps the bearer’s person through `owner_id` or a durable
   team ID and checks the active native operator and email. Both team roles
@@ -157,10 +159,16 @@ Business person and native operator have distinct IDs.
   A local role, an invitation or a computer ID alone is insufficient.
 - Only for a separately signed admin request the explicit pair for the operation. Check [import scopes](#historical-inputs-and-shared-scopes) and any
   required `/2` receiver qualification for the exact combined grant before
-  requesting management access. Keep the pair together on renewal. A new
-  token cannot extend an earlier hold. The original Business authorization
-  must still be valid at execution and on a fresh approved read. Withdraw the
-  original token or propagate revoked consent or agent identity in signed
+  requesting management access. Keep the pair together on renewal. A held
+  request waits for its person for 30 days, or the wait company policy sets,
+  and does not end with the key that asked. The yes is decided again under the
+  policy then in force and acts once. A held page of the cohort report is the
+  exception: any newer company policy before the yes refuses it, and a further
+  page of an opened report also needs its yes before UTC midnight of the day it
+  was opened. The agent then asks again. Call the same tool with the same
+  arguments and `idempotency_key` under a later key for the same request, then
+  its receipt. To end a request, say No, revoke the original token (accepted
+  for 31 days after it ended) or propagate a revoked consent or agent in signed
   policy and cease issuance. Pause and Stop withdraw outstanding Business
   holds even across Resume. Reconcile native work separately before revoking.
   Check the original record and decision before considering new work.

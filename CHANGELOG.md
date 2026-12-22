@@ -1,5 +1,17 @@
 # Rattan changes
 
+## 0.1.30 · 2026-12-22
+
+When an agent asks for your yes, you now have 30 days to answer, or as long as your company's policy says. Before, the request ended with the agent's key after about five minutes. Your yes is checked against the policy and records in force when you give it, and it acts once. No, Pause, unpairing and a revoked key, agent or consent still end a request at once.
+
+To collect a held request, call the same tool with the same arguments and idempotency_key, under a new key if the first has ended. You get the same request, then its one receipt. A wait your company chose still wins. If the programme changes before the yes, the act does not run and the agent asks again. A held page of the cohort report is also refused after any newer company policy, and a held further page after UTC midnight. Reading an approved page again is decided under the current policy, so a daily limit that is used up can refuse it. Company keys of up to 86,400 seconds are now accepted, and one longer than 900 seconds ends when a newer policy is adopted. Requests already waiting at the update keep their short deadline. Answered in time they run, and expired ones stay expired. See [company delegation](https://github.com/just-every/run-rattan/blob/v0.1.30/docs/programme.md#company-delegation).
+
+No known money fault is recorded in Rattan's changelog or docs. Rattan records payments and moves no funds. It still does not pay the old balances of disabled partners, and only the amount of a source.reconcile record can be corrected.
+
+No new migrations. Before upgrading, pause imports, isolate traffic, drain writers and reconcile each native hold.
+
+To undo, restore signed v0.1.29 with matching source and keys on the same store. After that, do not answer requests made on v0.1.30. v0.1.29 still lists them, but a yes after the asking key has ended closes the request: nothing runs, and it stays closed when you return to v0.1.30. A request left unanswered there can still be approved after you return, until its own deadline. v0.1.29 refuses keys longer than 900 seconds, so the company must read the resource metadata again and issue short ones. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+
 ## 0.1.29 · 2026-12-22
 
 A partner programme is no longer limited to 2 MB. Each change is now saved as what changed instead of a new copy of the whole programme, so payments, refunds and payouts go on past the old limit. Nothing is converted. It was tested up to 20 MB, five years of an invented company, where calls took one to three seconds on a local machine. It has not been measured on a deployed database.

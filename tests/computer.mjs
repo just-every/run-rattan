@@ -4,10 +4,10 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {installation} from './installation.mjs'
 
-export async function companyStore(t,rosterInstallation,actions){
+export async function companyStore(t,rosterInstallation,actions,builtStore){
   const dir=mkdtempSync(join(tmpdir(),'rattan-policy-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const worker=process.env.RATTAN_BUILT_WORKER==='1'?(await import('./worker.mjs')).workerStore:undefined
+  const worker=process.env.RATTAN_BUILT_WORKER==='1'?builtStore??(await import('./worker.mjs')).workerStore:undefined
   const state=await installation(t,join(dir,'store'),worker && ((...args)=>worker(...args,actions)),rosterInstallation)
   if(!worker && actions)state.env.RATTAN_ACTIONS={fetch:actions}
   return state

@@ -45,8 +45,11 @@ export function currentMember(db:D1Database,lookup:MemberLookup):MemberLookup {
 
 // Recheck the door's admission in the same statement that appends the revision.
 // A held call keeps its original decision and pending key until approval completes.
+// Its yes can come under a newer policy than the one it was asked under: the door
+// decides it again and its approval batch binds the write to the policy in force.
 export function writeAuthority(ctx:ToolContext,subject:string|null,delegated:boolean) {
   const {person,agent,consent,operationId,idempotencyKey}=ctx
+  const approved=Number(Boolean(ctx.approvalBatch))
   return {
     async append(sql:string,bindings:unknown[],rest:D1PreparedStatement[]) {
       const effect=prepareBearerWrite(ctx,sql,...bindings)
@@ -62,8 +65,8 @@ export function writeAuthority(ctx:ToolContext,subject:string|null,delegated:boo
         AND a.id=? AND a.revoked=0 AND a.tombstone IS NULL AND s.local_paused=0
         AND c.state IN ('running','pending') AND json_extract(d.row,'$.tombstone') IS NULL
         AND json_extract(d.row,'$.sponsor.id')=o.id AND json_extract(d.row,'$.role')=o.role
-        AND json_extract(d.row,'$.revision')=CASE WHEN s.envelope IS NULL THEN s.local_revision
-          ELSE json_extract(s.envelope,'$.revision') END
+        AND (?=1 OR json_extract(d.row,'$.revision')=CASE WHEN s.envelope IS NULL THEN s.local_revision
+          ELSE json_extract(s.envelope,'$.revision') END)
         AND (s.envelope IS NULL OR (
           json_extract(s.envelope,'$.paused')=0 AND json_extract(s.envelope,'$.exp')>unixepoch()
           AND NOT EXISTS (SELECT 1 FROM json_each(s.envelope,'$.revoked.agents') WHERE value=a.id)
@@ -77,7 +80,7 @@ export function writeAuthority(ctx:ToolContext,subject:string|null,delegated:boo
               AND t.state='active' AND t.business_id=? AND t.business_id IS NOT b.owner_id
               AND (?=0 OR (${adminSql})))))))
     )`,
-    bindings:[operationId,idempotencyKey,person.id,person.email,person.role,agent.id,
+    bindings:[operationId,idempotencyKey,person.id,person.email,person.role,agent.id,approved,
       consent??null,consent??null,Number(delegated),subject,subject,Number(delegated)],
   }
 }

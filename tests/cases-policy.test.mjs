@@ -182,7 +182,8 @@ test('Owner approval binds even the first page across restart, equal-count chang
     assert.equal(result.cases[0].state, 'prepared')
   }
   refused(await approved.resume({ limit: 2 }), 'invalid_arguments')
-  refused(await approved.resume(data, { ...reader, consent: 'different' }), 'approval_authority_lost')
+  // The key that asked is short-lived: a later one collects the same receipt under its own consent.
+  assert.equal((await approved.resume(data, { ...reader, consent: 'different' })).structuredContent.result.cases[0].caseId, 'intro-8')
   const pending = await hold()
   await subject.assign('try-8')
   assert.equal((await pending.decide('approve')).code, 'approval_evidence_changed')

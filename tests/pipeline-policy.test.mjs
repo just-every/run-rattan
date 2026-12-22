@@ -150,7 +150,8 @@ test('An owner decides a specific page. A late submission cannot replace a row o
     assert.equal((await approved.resume()).structuredContent.result.introductions[0].claimId, 'studio-2')
   }
   refused(await approved.resume({ ...data, offset: 1 }), 'invalid_arguments')
-  refused(await approved.resume(data, { ...reader, consent: 'unrelated' }), 'approval_authority_lost')
+  // The key that asked is short-lived: a later one collects the same receipt under its own consent.
+  assert.equal((await approved.resume(data, { ...reader, consent: 'unrelated' })).structuredContent.result.introductions[0].claimId, 'studio-2')
   const pending = await hold()
   await submit('desk-1', '01')
   assert.equal((await pending.decide('approve')).code, 'approval_evidence_changed')
@@ -161,8 +162,9 @@ test('An owner decides a specific page. A late submission cannot replace a row o
   assert.equal((await fresh.resume()).structuredContent.result.introductions[0].claimId, 'desk-1')
   await milestone('desk-1', 'ack', 'acknowledged', '02')
   refused(await fresh.resume(), 'approval_evidence_changed')
+  // A newer policy is applied as it stands now: this allowance is already spent.
   await state.adopt(policy(1, 1))
-  refused(await fresh.resume(), 'approval_authority_lost')
+  refused(await fresh.resume(), 'policy_blocked')
   await state.adopt(heldPolicy, { paused: true })
   refused(await fresh.resume(), 'agents_paused')
   if (ending !== 'stop') {

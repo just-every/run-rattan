@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {test} from 'node:test'
 import {installation} from './installation.mjs'
-import {autonomousPolicy} from './agent-signing.mjs'
+import {autonomousPolicy,seconds} from './agent-signing.mjs'
+import {datedStore,setClock} from './clock.mjs'
 import {example,origin,post} from './close.mjs'
 
 const code=result=>result._meta?.['com.runeditrun/error']?.code??result.error?.data?.code
@@ -145,4 +149,133 @@ test('A write with details outside data is refused before the owner is asked and
   const page=await tool('report.pipeline',{data:{end:'2026-03-31',limit:500}})
   assert.deepEqual(page._meta['com.runeditrun/error'].problems.map(({field,reason})=>[field,reason]),
     [['data.start','missing'],['data.limit','invalid']])
+})
+
+// A held request belongs to the person who decides it, not to the key that asked.
+async function asking(t){
+  setClock(t,'2031-03-03T09:00:00Z')
+  const dir=mkdtempSync(join(tmpdir(),'rattan-wait-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const s=await installation(t,join(dir,'store'),process.env.RATTAN_BUILT_WORKER==='1'?datedStore:undefined)
+  const policy=autonomousPolicy()
+  policy.rules.push({id:'ask',class:'sensitive',do:'approval',approver:['role:owner'],wait:'P30D'})
+  let number=0,current
+  // Withdrawals accumulate: a later signed policy may not drop one.
+  const revoked={agents:[],consents:[]}
+  const adopt=async next=>{await s.adopt(next,{revoked});current=next;number++}
+  // The company renews its signed policy while nothing in it changes.
+  const renew=()=>s.adopt(current,{revoked,revision:number,seq:number})
+  await adopt(policy)
+  const db=s.env.DB, owner={cookie:s.cookie}
+  await db.prepare('UPDATE oa_sessions SET expires_at=?').bind(Number.MAX_SAFE_INTEGER).run()
+  const later=ms=>setClock(t,new Date(Date.now()+ms).toISOString())
+  const revision=async()=>(await db.prepare('SELECT COUNT(*) AS n FROM rattan_revisions').first()).n
+  const hold=async(id,claims)=>{
+    const args={data:{id,proposal:'Check referral terms'},revision:await revision(),idempotency_key:id}
+    const pending=await s.tool('draft.save',args,claims)
+    const held=pending._meta?.['com.runeditrun/approval']
+    assert.ok(held,code(pending))
+    assert.ok(Date.parse(held.expires_at)-Date.now()>29.9*DAY)
+    const path='/agents/api/approvals/'+held.id
+    const {approval}=await (await s.send(path,undefined,owner)).json()
+    const decide=async(action='approve')=>(await s.send(path+'/'+action,{revision:approval.revision,summary_sha256:approval.summary_sha256},owner)).json()
+    // A later key, with its own consent, repeats the same idempotency key.
+    const collect=()=>s.tool('draft.save',args,{consent:'later'})
+    const state=async()=>(await db.prepare('SELECT state FROM agent_door_approvals WHERE id=?').bind(held.id).first()).state
+    return {id:held.id,decide,collect,state}
+  }
+  return {s,policy,owner,adopt,renew,revoked,later,revision,hold}
+}
+const DAY=86400000
+
+test('A late or repeated yes within 30 days saves once; after 31 days the request has expired',async t=>{
+  const {policy,adopt,renew,later,revision,hold}=await asking(t)
+  const unrelated={...policy,rules:[...policy.rules,{id:'money',class:'money',do:'blocked'}]}
+  const waits=[['minutes',DAY/240,renew],['a-day',DAY*25/24,()=>adopt(unrelated)],['29-days',DAY*29,renew]]
+  for(const [index,[id,wait,refresh]] of waits.entries()){
+    const request=await hold(id)
+    later(wait)
+    // Without a current company policy a yes is not taken and the request keeps waiting.
+    assert.equal((await request.decide()).code,'policy_unavailable')
+    assert.equal(await request.state(),'pending')
+    await refresh()
+    assert.equal((await request.collect())._meta['com.runeditrun/approval'].id,request.id)
+    assert.equal((await request.decide()).approval.state,'executed')
+    assert.equal((await request.decide()).approval.state,'executed')
+    const receipt=done(await request.collect())
+    assert.equal(receipt.revision,index+1)
+    assert.deepEqual(done(await request.collect()),receipt)
+    assert.equal(await revision(),index+1)
+  }
+  const expired=await hold('31-days')
+  later(DAY*31)
+  await renew()
+  assert.equal((await expired.decide()).code,'approval_expired')
+  assert.equal(code(await expired.collect()),'approval_expired')
+  assert.equal(await revision(),3)
+})
+
+test('A day-long company key is advertised and ends when a newer policy is adopted',async t=>{
+  const {s,policy,adopt,later}=await asking(t)
+  const metadata=await (await s.send('/.well-known/oauth-protected-resource/mcp')).json()
+  assert.equal(metadata.bearer_max_lifetime_seconds,86400)
+  later(DAY)
+  await adopt(policy)
+  later(DAY/24)
+  await adopt(policy)
+  later(60000)
+  const exp=seconds()+86400
+  assert.equal((await s.tool('workspace.revision',{},{exp:exp+1})).status,401)
+  const long=await s.authorize({exp})
+  const read=()=>long('tools/call',{name:'rattan.workspace.revision',arguments:{}})
+  assert.equal(done(await read()).revision,0)
+  later(60000)
+  await adopt(policy)
+  assert.equal((await read()).status,401)
+})
+
+test('No, a revoked key, consent or agent, a forbidding policy, Pause and unpairing each end a waiting request',async t=>{
+  const {s,policy,owner,adopt,renew,revoked,later,revision,hold}=await asking(t)
+  const next=async(id,claims)=>{
+    const request=await hold(id,claims)
+    later(DAY)
+    await renew()
+    return request
+  }
+  const refused=async request=>{
+    assert.notEqual(await request.state(),'pending')
+    const answer=await request.decide()
+    assert.notEqual(answer.approval?.state,'executed')
+    assert.equal(await revision(),0)
+  }
+  const no=await next('no')
+  assert.equal((await no.decide('reject')).approval.state,'rejected')
+  await refused(no)
+  assert.equal(code(await no.collect()),'approval_rejected')
+  // The key is revoked a day after it ended on its own.
+  const jti=crypto.randomUUID(),exp=seconds()+300
+  const key=await next('key',{jti,exp})
+  assert.equal((await s.revokeAccess({jti,exp})).status,200)
+  await refused(key)
+  const consent=await next('consent',{consent:'withdrawn'})
+  revoked.consents.push('withdrawn')
+  await adopt(policy)
+  await refused(consent)
+  const agent=await next('agent',{act:{sub:'retired-agent',name:'Retired',specialist:'partnerships'}})
+  revoked.agents.push('retired-agent')
+  await adopt(policy)
+  await refused(agent)
+  const forbidden=await next('forbidden')
+  await adopt({...policy,rules:[...policy.rules,{id:'no',class:'sensitive',do:'blocked'}]})
+  assert.equal((await forbidden.decide()).approval.code,'policy_blocked')
+  await refused(forbidden)
+  await adopt(policy)
+  const paused=await next('pause')
+  await s.send('/agents/api/pause',{paused:true},owner)
+  await s.send('/agents/api/pause',{paused:false},owner)
+  await refused(paused)
+  const unpaired=await next('unpair')
+  await s.roster(null,true)
+  assert.equal(await unpaired.state(),'refused')
+  await refused(unpaired)
 })
