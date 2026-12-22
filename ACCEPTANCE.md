@@ -224,7 +224,7 @@ Core · target · **partial**
 3. The agent completes a shadow close comparing counts and amounts by partner and period, including one imported renewal, partial refund and prior payout. It verifies the cutoff and funding-source assignment before activating any permitted routing change, preventing both systems from paying the same item. The buyer can see the last source snapshot, later changes, what remains with the incumbent and the rollback path.
 4. A new portal claim binds the correct membership after real identity proof, without implying fresh acceptance of previously agreed terms or changing the opening balance. The export and restore preserve provenance and calculations without carrying access tokens or creating payout instructions.
 
-**Evidence.** `tests/migration.test.mjs`, `tests/move-in.test.mjs`
+**Evidence.** `tests/migration.test.mjs`, `tests/move-in.test.mjs`, `tests/move-in-money.test.mjs`
 **Gap.** Move a complete FirstPromoter and PartnerStack export.
 
 #### PARTNER-013 — Complete and verify partner actions

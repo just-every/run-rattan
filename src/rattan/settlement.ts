@@ -17,6 +17,8 @@ function available(book:Book,partnerId:unknown,mode:unknown) {
     if(record.carried&&!record.rollback)continue
     const assignment=activation.plan.funding.find(f=>f.partnerId===partnerId)
     if(!assignment)continue
+    // The old tool enters what it missed and pays it, so nothing earned here in between is payable twice.
+    if(record.carried)throw Error('This programme went back to its old tool, which pays this partner after the funding cutoff. Nothing more is payable here.')
     const cutoff=activation.plan.cutoff
     const rollback=record.rollback as Data|undefined
     if(book.lines.some(l=>l.partnerId===partnerId&&l.mode==='live'&&

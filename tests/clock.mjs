@@ -24,15 +24,22 @@ const clock=`const real=Date;let offset=0;globalThis.Date=class extends real{
 constructor(...args){if(args.length)super(...args);else super(real.now()+offset)}static now(){return real.now()+offset}};
 `
 export async function datedStore(t,filename,bindings){
-  const store=await workerStore(t,filename,bindings), root=filename+'-worker'
-  cpSync(resolve('dist/server'),root,{recursive:true})
-  const main=join(root,JSON.parse(readFileSync(join(root,'wrangler.json'),'utf8')).main)
-  const source=readFileSync(main,'utf8'), exported=/export \{ (\w+) as default \};?\s*$/
-  if(!exported.test(source))throw Error('The built Worker has no default export to date')
-  writeFileSync(main,clock+source.replace(exported,(_,name)=>`export default {fetch(request,env,context){
+  const store=await workerStore(t,filename,bindings)
+  let copies=0
+  // Another build can take over the same store, as an upgrade or its undo does.
+  const open=async(build=resolve('dist/server'))=>{
+    const root=filename+'-worker'+copies++
+    cpSync(build,root,{recursive:true})
+    const main=join(root,JSON.parse(readFileSync(join(root,'wrangler.json'),'utf8')).main)
+    const source=readFileSync(main,'utf8'), exported=/export \{ (\w+) as default \};?\s*$/
+    if(!exported.test(source))throw Error('The built Worker has no default export to date')
+    writeFileSync(main,clock+source.replace(exported,(_,name)=>`export default {fetch(request,env,context){
 offset=Number(request.headers.get('x-test-clock'));return ${name}.fetch(request,env,context)}};`))
-  await store.reopen(root)
+    await store.reopen(root)
+  }
+  await open()
   return {
+    reopen:open,
     get db(){return store.db},
     get outboundRequests(){return store.outboundRequests},
     dispatch(request){

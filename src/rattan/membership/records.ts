@@ -1,6 +1,10 @@
 import { isCompany, requireCompany } from '../access.ts'
 import type { Book, Context, Data, Partner, Terms } from '../model.ts'
 
+/** A recorded choice not to be contacted covers the membership and that person's address under any other ID. */
+export const noContact = (book: Book, partnerId: string, email?: string) =>
+  book.extra['partner.no_contact']?.find(row => row.partnerId === partnerId || (email !== undefined && row.email === email))
+
 export type Role = Partner['contacts'][number]['role']
 
 export interface Offer extends Data {

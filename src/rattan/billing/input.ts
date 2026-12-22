@@ -9,9 +9,9 @@ export function record(value: unknown): Data | undefined {
 export function fields(value: unknown, allowed: string): Data {
   const data = record(value)
   const keys = allowed.split(' ')
-  if (!data || Object.keys(data).some(key => !keys.includes(key))) {
-    throw new Error('Unexpected billing input fields')
-  }
+  const unknown = Object.keys(data ?? {}).find(key => !keys.includes(key))
+  if (unknown !== undefined) throw new Error(`Unexpected billing input ${JSON.stringify(unknown.slice(0, 40))}. The fields are ${keys.join(', ')}`)
+  if (!data) throw new Error(`Expected an object with ${keys.join(', ')}`)
   return data
 }
 

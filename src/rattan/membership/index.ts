@@ -26,14 +26,11 @@
 import { isCompany } from '../access.ts'
 import type { Book, Command, Commands, Context, Partner } from '../model.ts'
 import {
-  acceptanceFor, append, authenticated, contact, currentApplications,
+  acceptanceFor, append, authenticated, contact, currentApplications, noContact,
   optional, companyActor, ownerEmail, records, required, terms, utc,
 } from './records.ts'
 import type { Application, Delivery, Invite, Offer } from './records.ts'
 import { offerInput, routeOffer, sameOffer, setMembership } from './set.ts'
-
-const noContact = (book: Book, partnerId: string) =>
-  book.extra['partner.no_contact']?.find(row => row.partnerId === partnerId)
 
 function invitations(book: Book): Invite[] {
   return records(book).filter(entry => entry.kind === 'invite')
@@ -124,8 +121,8 @@ function recordDelivery(book: Book, invite: Invite, status: unknown, evidence: s
 
 // A recorded no-contact choice stops an invitation. If the person later asks
 // for access themselves, partner.set_membership records it with that request.
-function checkContactAllowed(book: Book, partnerId: string): void {
-  if (noContact(book, partnerId)) {
+function checkContactAllowed(book: Book, offer: Offer): void {
+  if (noContact(book, offer.partnerId, offer.email)) {
     throw new Error('This partner asked not to be contacted, so no invitation was prepared. If they ask for access themselves, add their contact with partner.set_membership and that request as evidence')
   }
 }
@@ -141,7 +138,7 @@ const invitePartner: Command = (book, input, ctx) => {
     return recordDelivery(book, previous, input.deliveryStatus, required(input.evidence, 'evidence'), actor, at)
   }
   const offer = offerInput(input, id, actor, at)
-  checkContactAllowed(book, offer.partnerId)
+  checkContactAllowed(book, offer)
   if (previous && input.ownerEmail === undefined) offer.ownerEmail = previous.ownerEmail
   const expiresAt = utc(input.expiresAt, 'expiresAt')
   const resendOf = optional(input.resendOf, 'resendOf')
@@ -157,6 +154,7 @@ const invitePartner: Command = (book, input, ctx) => {
   const applications = currentApplications(book)
   const requestedOwner = offer.ownerEmail
   const member = routeOffer(book, offer, applications)
+  checkContactAllowed(book, offer)
   if (input.ownerEmail !== undefined && offer.ownerEmail !== requestedOwner) {
     throw new Error('Invitation conflicts with the assigned owner')
   }

@@ -145,3 +145,30 @@ test('A moved company can go back, and a misspelled field is named before anythi
   const { partnerId } = live.awaitingIncumbent[0]
   assert.match((await attempt('payout.prepare', { id: 'after', partnerId, mode: 'live', cutoff })).refused.reason, /funding cutoff|unresolved/i)
 })
+
+const previous = process.env.RATTAN_BUILT_WORKER === '1' && process.env.RATTAN_BASE_WORKER
+test('The previous release reads the same balances from a moved store, and the way back loses nothing', { skip: !previous }, async t => {
+  const { call, attempt, day, live, funding, rows, store } = await moveIn(t)
+  const balances = async () => (await call('report.run', { mode: 'live', start: '2029-01-01T00:00:00Z', end: '2031-11-01T00:00:00Z' })).balances
+  const before = await balances()
+  await store.reopen(previous)
+  await day('2031-11-03T17:00:00Z')
+  assert.deepEqual(await balances(), before)
+  // It pays nobody a carried balance, and it can record the old tool's last payment.
+  const own = funding.find(row => row.owner === 'rattan'), [paid, open] = live.awaitingIncumbent
+  for (const { partnerId } of [own, open]) assert.match((await attempt('payout.prepare', { id: 'back-' + partnerId, partnerId, mode: 'live', cutoff })).refused.reason, /funding cutoff/)
+  await call('payout.record_receipts', { id: 'october', batchId: paid.batchId, status: 'settled', cents: paid.cents, evidence: paid.evidence, occurredAt: '2031-11-02T15:00:00Z' })
+  // It counts a refund the move left out if a feed sends it again. The next record here takes it out.
+  const refund = rows.facts.find(fact => fact.kind === 'refund' && live.left.some(row => row.payment && row.id === fact.id))
+  const { saleId, customer, occurredAt, cents } = refund, record = { offering, mode: 'live', occurredAt, cents, evidence: 'stripe/again' }
+  const corrections = async () => (await call('commission.preview', {})).lines.filter(row => row.factId === refund.id).map(row => row.cents)
+  await call('source.reconcile', { facts: [{ ...record, id: refund.id, saleId, customer, kind: 'refund' }] })
+  assert.equal((await corrections()).length, 1)
+  await store.reopen()
+  await day('2031-11-03T18:00:00Z')
+  await call('source.reconcile', { facts: [{ ...record, id: 'ch_next', saleId: 'ch_next', customer: 'cus_next', kind: 'sale', occurredAt: '2031-11-03T18:00:00Z' }] })
+  assert.deepEqual(await corrections(), [])
+  assert.deepEqual(await balances(), before)
+  assert.equal((await call('payout.prepare', { id: 'own', partnerId: own.partnerId, mode: 'live', cutoff })).availableToSubmitCents, 0)
+  await call('migration.rollback', { migrationId, rollbackCutoff: '2031-11-03T17:30:00Z', rollbackEvidence: 'rewardful/on', fundingEvidence: 'owner/rewardful' })
+})

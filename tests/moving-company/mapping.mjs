@@ -37,7 +37,7 @@ export function mapExport(files, refunds) {
     const name = [row.first_name, row.last_name].filter(Boolean).join(' ')
     const quiet = inbox.noContact.find(item => item.name === name)
     return { affiliate_id: row.id, id: row.id, evidence: 'rewardful/affiliates/' + row.id, name, termsId: termsOf.get(row.campaign.id).id, acceptedAt: row.created_at,
-      ...(row.state === 'active' ? {} : { endedAt: cutoff }), ...(quiet ? { noContact: quiet.evidence } : {}) }
+      ...(row.state === 'active' ? {} : { endedAt: cutoff }), ...(quiet ? { noContact: quiet.evidence, email: row.email } : {}) }
   })
   const termsFor = id => partners.find(row => row.id === id).termsId
   const claims = read(files, 'referrals').filter(row => {

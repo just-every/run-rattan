@@ -14,7 +14,7 @@ const jobs:Record<string,string>={
   commission:'Explain earnings, rounding, maturity and corrections.',
   payout:'The company can grant private inspection separately from preparing a batch or recording receipts. No tool transfers money.',
   report:'Check period totals and export supporting references.',
-  migration:'Compare an incumbent close before changing routing.',
+  migration:'Move a running programme in from another tool and prove its balances.',
   handoff:'Check authority, prepare the permitted action and verify its outcome.',
 }
 

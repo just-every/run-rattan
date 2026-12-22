@@ -71,7 +71,7 @@ function checkTerms(book: Book, rows: Rows, problems: string[]) {
 }
 
 function addPartners(book: Book, rows: Rows, ctx: Context, problems: string[]) {
-  for (const { sourceId: _, noContact, ...row } of rows.partners) {
+  for (const { sourceId: _, noContact, email, ...row } of rows.partners) {
     const existing = book.partners.find(partner => partner.id === row.id)
     if (existing) {
       if (existing.termsId !== row.termsId || Date.parse(existing.acceptedAt) !== Date.parse(row.acceptedAt) ||
@@ -84,7 +84,7 @@ function addPartners(book: Book, rows: Rows, ctx: Context, problems: string[]) {
       append(book, { kind: 'import', partnerId: row.id, partner: structuredClone(partner), ownerEmail: ctx.actor, actor: ctx.actor, at: ctx.now })
     }
     if (noContact !== undefined) {
-      (book.extra['partner.no_contact'] ??= []).push({ partnerId: row.id, evidence: noContact, actor: ctx.actor, recordedAt: ctx.now })
+      (book.extra['partner.no_contact'] ??= []).push({ partnerId: row.id, email, evidence: noContact, actor: ctx.actor, recordedAt: ctx.now })
     }
   }
 }
@@ -173,6 +173,7 @@ function postCommission(book: Book, move: Move, sales: ImportedFact[], problems:
 function addRoutes(book: Book, move: Move, input: CarryPlan, ctx: Context, problems: string[]) {
   const partners = byId(move.rows.partners)
   const terms = byId(move.rows.terms)
+  if (Date.parse(input.linksExpireAt) <= Date.parse(ctx.now)) problems.push('linksExpireAt has passed, so no moved link or code would earn. Use a future date')
   const links = book.extra.tracking ??= []
   const targets = book.extra['tracking.targets'] ??= []
   const codes = book.extra['tracking.codes'] ??= []
@@ -251,6 +252,8 @@ export function carry(book: Book, move: Move, input: CarryPlan, ctx: Context) {
   // A single renewal the incumbent did not pay on has no ruling here that would hold, so it stays history.
   const unpaidRenewals = new Set(rows.facts.filter(fact => fact.kind === 'sale' && fact.saleType === 'renewal' &&
     !leave.has(fact.claimId) && !earned.has(fact.id) && earned.has(fact.originalSaleId!)).map(fact => fact.id))
+  // The source keeps these payments. One already recorded here stays as it is.
+  const stayed = rows.facts.filter(fact => leave.has(fact.claimId) && !book.facts.some(row => row.id === fact.id))
   const moving = rows.facts.filter(fact => !leave.has(fact.claimId) && !unpaidRenewals.has(fact.saleId))
   for (const fact of moving) {
     if (book.facts.some(row => row.id === fact.id)) problems.push(`payment ${fact.id} already exists here`)
@@ -281,7 +284,7 @@ export function carry(book: Book, move: Move, input: CarryPlan, ctx: Context) {
     settlePaid(book, move, posted.opening, ctx, problems)
     owedAtSource = checkBalances(book, move, posted.opening, left, problems)
     if (!problems.length) awaitingIncumbent = reserveIncumbent(book, move, posted.opening,
-      new Set(rows.entries.filter(entry => left.has(entry.id)).map(entry => entry.partnerId)), ctx, problems)
+      new Map(owedAtSource.map(row => [row.partnerId, row.dueCents])), ctx, problems)
   }
   addRoutes(book, move, input, ctx, problems)
   if (!problems.length) addDisputes(book, input, problems)
@@ -307,10 +310,11 @@ export function carry(book: Book, move: Move, input: CarryPlan, ctx: Context) {
     noContact: rows.partners.filter(row => row.noContact !== undefined).map(row => row.id),
     left: [
       ...input.leave, ...[...left].filter(([id]) => !leave.has(id)).map(([id, reason]) => ({ id, reason })),
-      ...[...unpaidRenewals].map(id => ({ id, reason: 'The source paid no commission on this renewal. It is not in the live books, so do not send it again.' })),
-      ...kept.map(id => ({ id, reason: 'The source paid full commission after this refund, so it changes nothing here.' })),
+      ...stayed.map(({ id, claimId }) => ({ id, payment: true, reason: `It belongs to ${claimId}, which stays at the source. If a feed sends it again it stays out.` })),
+      ...[...unpaidRenewals].map(id => ({ id, payment: true, reason: 'The source paid no commission on this renewal. If a feed sends it again it stays out.' })),
+      ...kept.map(id => ({ id, payment: true, reason: 'The source left the commission alone after this refund. If a feed sends it again it stays out.' })),
       ...rows.routes.filter(route => route.disposition === 'retain').map(route => ({ id: route.id, reason: route.reason! })),
-    ] as { id: string; reason: string }[],
+    ] as { id: string; reason: string; payment?: true }[],
   }
 }
 
@@ -325,18 +329,36 @@ export function condense(stage: { rows: Rows; close: Close | null; reconciliatio
   stage.reconciliations = stage.reconciliations.slice(-1)
 }
 
-// Cloudflare D1 refuses a larger value, and each revision stores the whole programme.
-const storageLimit = 2_000_000
+// Each revision stores the whole programme as one value. Cloudflare D1 refuses a row
+// over 2,000,000 bytes, and the row also holds who changed it and when.
+export const storageLimit = 1_999_000
+export const storedBytes = (book: Book) => new TextEncoder().encode(JSON.stringify(book)).length
+
+// The route checks, funding and last payments that reconcile and activate add. Preview has not seen them yet.
+function cutoverRecords({ rows, close }: Pick<Move, 'rows' | 'close'>) {
+  const routes = rows.routes.filter(route => route.disposition === 'transfer').map(({ id, kind, key, target, partnerId, termsId, evidence }) => ({
+    check: { routeId: id, checkedAt: evidence, observedKey: key, observedPartnerId: partnerId, observedOffering: evidence, observedTarget: target, ownerEvidence: evidence,
+      testEvidence: evidence, previousPartnerRef: partnerId, previousTarget: target, previousEvidence: evidence, matched: true },
+    route: { routeId: id, kind, key, target, partnerId, termsId, ownerEvidence: evidence, testEvidence: evidence },
+  }))
+  const settled = new Set(rows.settlements.filter(row => row.status === 'settled').map(row => row.entryId))
+  const lastPayments = rows.entries.filter(entry => entry.status === 'due' && !settled.has(entry.id)).map(({ id, partnerId, occurredAt, evidence }) => ({
+    lineId: id, saleId: id, factId: id, termsId: partnerId, basis: 100_000, cents: 10_000, remainingCents: 10_000, occurredAt, maturesAt: occurredAt,
+    reason: 'Collected revenue', factKind: 'sale', sourceEvidence: evidence, minimumCents: 10_000, hold: null, payableCents: 10_000,
+    receipt: { id: partnerId, batchId: partnerId, recordedAt: occurredAt, recordedBy: evidence },
+  }))
+  return { routes, lastPayments, funding: close.balances.map(({ partnerId, dueCents }) => ({ partnerId, dueCents, owner: 'incumbent', evidence: 'rewardful/last-run' })) }
+}
 
 /** The same carry on a copy with the source's own terms, so an agent can see problems before any cutover. */
 export function rehearse(book: Book, move: Omit<Move, 'observedAt' | 'funding'>, leave: CarryPlan['leave'], ctx: Context) {
   const copy = structuredClone(book)
   for (const { sourceId: _, ...row } of move.rows.terms) if (!copy.terms.some(terms => terms.id === row.id)) copy.terms.push(row as Terms)
   const { problems, ...result } = carry(copy, { ...move, observedAt: move.cutoff, funding: [] },
-    { evidence: 'rehearsal', linksExpireAt: ctx.now, leave, disputes: [] }, ctx)
+    { evidence: 'rehearsal', linksExpireAt: '9999-12-31T23:59:59.999Z', leave, disputes: [] }, ctx)
   const stage = copy.extra.migration?.find(row => row.id === move.id)
   if (stage) condense(stage as unknown as Parameters<typeof condense>[0])
-  const estimatedBytes = new TextEncoder().encode(JSON.stringify(copy)).length
+  const estimatedBytes = storedBytes(copy) + new TextEncoder().encode(JSON.stringify([cutoverRecords(move), result])).length
   if (estimatedBytes > storageLimit) {
     problems.push(`the programme would need about ${estimatedBytes} bytes and storage takes ${storageLimit}. Leave claims for customers who have cancelled and are past any refund`)
   }

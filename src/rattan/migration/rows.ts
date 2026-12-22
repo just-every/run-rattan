@@ -38,7 +38,8 @@ export type Route = Row & {
 export interface Rows {
   terms: (Row & Terms)[]
   // noContact keeps the evidence that a partner asked not to be contacted.
-  partners: (Row & Partner & { noContact?: string })[]
+  // email is kept for that partner alone, so the same person is not invited under another ID.
+  partners: (Row & Partner & { noContact?: string; email?: string })[]
   claims: ImportedClaim[]
   facts: ImportedFact[]
   entries: Entry[]
@@ -161,6 +162,11 @@ function parseTerms(f: Fields): Rows['terms'][number] {
     bountyRefund: f.choice('bountyRefund', ['full', 'prorate']),
   }
 }
+function address(value: unknown): string {
+  const email = string(value, 'email (needed with noContact, so nobody invites this person under another ID)', 320).toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new Error('invalid email: use the address the old tool holds')
+  return email
+}
 function parsePartner(f: Fields): Rows['partners'][number] {
   const endedAt = f.optional('endedAt')
   const noContact = f.optional('noContact')
@@ -168,7 +174,7 @@ function parsePartner(f: Fields): Rows['partners'][number] {
     ...common(f), name: f.text('name'), termsId: f.text('termsId'),
     acceptedAt: f.date('acceptedAt'), contacts: [],
     ...(endedAt === undefined ? {} : { endedAt: date(endedAt, 'endedAt') }),
-    ...(noContact === undefined ? {} : { noContact }),
+    ...(noContact === undefined ? {} : { noContact, email: address(f.value('email')) }),
   }
 }
 function parseClaim(f: Fields): ImportedClaim {

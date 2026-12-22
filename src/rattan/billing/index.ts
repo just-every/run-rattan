@@ -138,8 +138,15 @@ function project(book: Book, data: State) {
   const mapped = [...data.mapped].sort((a, b) => order(a.sourceId ?? '', b.sourceId ?? ''))
   for (const { fact, sourceId } of mapped) register(fact, sourceId)
 
+  // A payment or refund a move left out changed nothing at the old tool. A feed that sends it again must not either.
+  const settledBefore = new Set((book.extra.migration ?? []).flatMap(row =>
+    (row.carried as { left: { id: string; payment?: true }[] } | undefined)?.left.filter(item => item.payment).map(item => item.id) ?? []))
   const accepted = new Map<string, { fact: Fact; sourceId: string | null }>()
   for (const [id, rows] of candidates) {
+    if (settledBefore.has(id)) {
+      for (const { fact, sourceId } of rows) discrepancies.push({ sourceId, id, saleId: fact.saleId, reason: 'left_at_previous_tool' })
+      continue
+    }
     const previous = existing.get(id)
     const exemplar = previous ?? rows[0].fact
     if (rows.some(row => !sameFact(row.fact, exemplar))) {

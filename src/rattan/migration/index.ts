@@ -59,8 +59,8 @@
  * verification, identity proof, routing readback, and any authorized live work.
  */
 import { isCompany } from '../access.ts'
-import type { Book, Commands, Context, Data } from '../model.ts'
-import { carry, carryPlan, condense, leavePlan, rehearse } from './carry.ts'
+import type { Book, Command, Commands, Context, Data } from '../model.ts'
+import { carry, carryPlan, condense, leavePlan, rehearse, storageLimit, storedBytes } from './carry.ts'
 import { compare, summarize, validate } from './close.ts'
 import type { Close } from './close.ts'
 import { byId, date, integer, list, object, oneOf, parseRows, routeKey, sources, string, tables, url } from './rows.ts'
@@ -97,6 +97,8 @@ interface Stage extends Data {
   applied?: Stamp & { reconciliationId: string }
   activation?: Stamp & { plan: ReturnType<typeof activationPlan> }
   carried?: ReturnType<typeof openLive>
+  // Payments the billing feed had already recorded here, dated before the cutover.
+  recordedBefore?: string[]
   rollback?: Stamp & { cutoff: string; evidence: string; fundingEvidence: string }
 }
 
@@ -165,7 +167,7 @@ function preview(book: Book, input: Data, ctx: Context) {
   }
   if (manifest.cutoff > recorded.at) throw new Error('cutoff is in the future')
   if (stages(book).some(row => row.carried && inScope(row.manifest, manifest))) {
-    throw new Error('this account already went live here. Record its later payments with source.reconcile')
+    throw new Error('this account already went live here and cannot be moved in again, even after a rollback. While it is live, record later payments with source.reconcile')
   }
   const leave = leavePlan(input.leave)
   if (input.brief !== undefined && typeof input.brief !== 'boolean') throw new Error('brief must be true or false')
@@ -410,12 +412,38 @@ function activate(book: Book, input: Data, ctx: Context) {
     }
     stage.activation = { ...recorded, plan }
     if (plan.carry) {
+      const billed = billedHere(book)
+      stage.recordedBefore = book.facts.filter(fact => fact.occurredAt <= plan.cutoff && billed.has(fact.id)).map(fact => fact.id)
       stage.carried = openLive(book, stage, plan, ctx)
       condense(stage)
     }
   }
   return json({ migrationId: stage.id, activation: stage.activation, live: stage.carried ?? null,
     ...(!stage.carried && { notice: 'This records the cutover only. No partner, link, code, customer credit or balance is live here.' }) })
+}
+
+const billedHere = (book: Book) => new Set(book.extra.billing?.[0]?.owned as string[] | undefined)
+
+// What happened here that the old tool cannot know: its own offerings and partners only, and none of its own last payments.
+function missedAtSource(book: Book, stage: Stage, until: string) {
+  const since = stage.activation!.plan.cutoff
+  const partners = new Set(stage.rows.partners.map(row => row.id))
+  const offerings = new Set(stage.rows.terms.map(row => row.offering))
+  const before = new Set(stage.recordedBefore), billed = billedHere(book)
+  const claims = byId(book.claims), batches = byId(book.batches)
+  const creditOf = new Map(book.decisions.map(row => [row.saleId, row.claimId === null ? undefined : claims.get(row.claimId)?.partnerId]))
+  return {
+    // A record dated before the cutover can still arrive after it.
+    payments: book.facts.filter(fact => fact.mode === 'live' && fact.cents > 0 && offerings.has(fact.offering) && fact.occurredAt < until &&
+      (fact.occurredAt > since || (billed.has(fact.id) && !before.has(fact.id))))
+      .map(({ id, saleId, kind, customer, cents, occurredAt }) => ({ id, saleId, kind, customer, cents, occurredAt, partnerId: creditOf.get(saleId) ?? null }))
+      .filter(row => row.partnerId === null || partners.has(row.partnerId)),
+    receipts: book.receipts.flatMap(({ id, batchId, status, cents, occurredAt }) => {
+      const partnerId = batches.get(batchId)?.partnerId
+      return partnerId && partners.has(partnerId) && occurredAt > since && ![`${stage.id}/paid/`, `${stage.id}/incumbent/`].some(own => batchId.startsWith(own))
+        ? [{ id, batchId, partnerId, status, cents, occurredAt }] : []
+    }),
+  }
 }
 
 function rollback(book: Book, input: Data, ctx: Context) {
@@ -444,22 +472,27 @@ function rollback(book: Book, input: Data, ctx: Context) {
       partnerRef: check.previousPartnerRef, evidence: check.previousEvidence,
     }
   })
-  // The incumbent never saw these. Enter them there so no partner loses a sale.
-  const since = stage.activation.plan.cutoff
-  const sinceCutover = stage.carried ? {
-    payments: book.facts.filter(fact => fact.mode === 'live' && fact.occurredAt > since)
-      .map(({ id, saleId, kind, customer, cents, occurredAt }) => ({ id, saleId, kind, customer, cents, occurredAt })),
-    receipts: book.receipts.filter(row => row.occurredAt > since && !row.id.startsWith(stage.id + '/'))
-      .map(({ id, batchId, status, cents, occurredAt }) => ({ id, batchId, status, cents, occurredAt })),
-  } : undefined
+  // Enter these at the incumbent so no partner loses a sale or is paid twice.
+  const sinceCutover = stage.carried && missedAtSource(book, stage, stage.rollback.cutoff)
   return json({ migrationId: stage.id, rollback: stage.rollback, restore, funding: stage.activation.plan.funding,
     ...(sinceCutover && { sinceCutover }) })
 }
 
+// Refuse what storage could not keep, with its size, before anything is saved.
+const stored = (command: Command): Command => (book, input, ctx) => {
+  const before = storedBytes(book)
+  const result = command(book, input, ctx)
+  const bytes = storedBytes(book)
+  if (bytes > storageLimit && bytes > before) {
+    throw new Error(`Nothing was saved or went live. The programme would take ${bytes} bytes and storage takes ${storageLimit}. Leave out customers who have cancelled and are past any refund, with their payments and commissions`)
+  }
+  return result
+}
+
 export const commands: Commands = {
-  'migration.preview': preview,
-  'migration.reconcile': reconcile,
-  'migration.apply': apply,
-  'migration.activate': activate,
+  'migration.preview': stored(preview),
+  'migration.reconcile': stored(reconcile),
+  'migration.apply': stored(apply),
+  'migration.activate': stored(activate),
   'migration.rollback': rollback,
 }

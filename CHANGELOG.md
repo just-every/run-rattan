@@ -1,5 +1,15 @@
 # Rattan changes
 
+## 0.1.28 · 2026-12-22
+
+An agent can move a running partner programme in from another tool. It previews the export, proves counts and balances against the old tool, and makes the programme live at an agreed cutoff. Partners keep their links, codes, customers, terms and unpaid balances. This was tested with one invented Rewardful programme. It has not been tried with a real account or with an export from FirstPromoter, PartnerStack or any other tool.
+
+Start with rattan.migration.preview. The owner publishes the terms, stops the old tool and decides who pays each balance. Partners accept their own invitations. Rattan does not pay the old balances of disabled partners. It lists them in owedAtSource. Give an email with noContact, so no invitation can reach that person. An account that went live cannot be moved in a second time after a rollback. After a rollback, enter what sinceCutover lists in the old tool. One export must fit in one call of 1 MB. A moved programme is stored as one value and Cloudflare D1 refuses values over 2 MB, so watch the size preview shows. Each later payment adds about 2 KB. Write tools now refuse unknown fields in data and name them, so list the tools again. See [Move an existing programme](https://github.com/just-every/run-rattan/blob/v0.1.28/docs/move-in.md).
+
+No new migrations. Before upgrading, pause imports, isolate traffic, drain writers and reconcile each native hold. A held approval for rattan.migration.activate opened on v0.1.27 may be refused. Ask again if it is.
+
+To undo, restore signed v0.1.27 with matching source and keys on the same store. On v0.1.27 a moved programme keeps its partners, links, codes, balances and reserved payments, and renewals and receipts still work. That version refuses to prepare a payout for a partner moved in with an unpaid balance. It does not know who asked not to be contacted, so invite no moved partner there. It counts a payment or refund the move left out if a feed sends it again, so keep feeds paused. If one was counted, the next rattan.source.reconcile on v0.1.28 takes it out. It cannot list what the old tool missed, so return to v0.1.28 before any rattan.migration.rollback. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+
 ## 0.1.27 · 2026-12-22
 
 An agent can run a partner programme through its month end. It can refuse credit for a self-referral or an opportunity the company already had, and withdraw that refusal if the evidence was wrong. It can also carry payments from a billing tool, correct an amount recorded in error and match both tools’ totals.

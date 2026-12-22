@@ -344,7 +344,7 @@ Judged from the code and tests at commit `788776c0987e907f3e5cf5aed70ab3564c3bca
 | `PARTNER-009` | Refunds, disputes and reversals | target | done | `tests/commission.test.mjs`, `tests/agent.test.mjs`, `tests/payout.test.mjs` |  |
 | `PARTNER-010` | Payout reconciliation | target | partial | `tests/payout.test.mjs`, `tests/settlement.test.mjs`, `tests/agent.test.mjs`, `tests/receipt-policy.test.mjs`, `tests/export-policy.test.mjs`, `tests/owner-evidence.test.mjs` | Verify a permitted external finance workflow and its item receipts. |
 | `PARTNER-011` | Programme reporting | target | done | `tests/report.test.mjs`, `tests/conversion.test.mjs`, `tests/recruitment.test.mjs`, `tests/recruitment-policy.test.mjs`, `tests/pipeline.test.mjs`, `tests/pipeline-evidence.test.mjs`, `tests/pipeline-policy.test.mjs` |  |
-| `PARTNER-012` | Move-in and continuity | target | partial | `tests/migration.test.mjs`, `tests/move-in.test.mjs` | Move a complete FirstPromoter and PartnerStack export. |
+| `PARTNER-012` | Move-in and continuity | target | partial | `tests/migration.test.mjs`, `tests/move-in.test.mjs`, `tests/move-in-money.test.mjs` | Move a complete FirstPromoter and PartnerStack export. |
 | `PARTNER-013` | Complete and verify partner actions | target | partial | `tests/actions.test.mjs`, `tests/cases.test.mjs`, `tests/cases-policy.test.mjs` | Verify a permitted delivery with an authorised company action source. |
 | `PARTNER-AGENT-001` | Explain a commission and reconcile its corrections through MCP | target | partial | `tests/agent.test.mjs` | Exercise external delivery and partner dispute through paired installations. |
 | `PARTNER-014` | Hosted payout connection | target | missing | | Hosted payout connection has no tested implementation yet. |

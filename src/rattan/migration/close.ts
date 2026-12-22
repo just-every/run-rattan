@@ -116,7 +116,7 @@ export function validate(rows: Rows, cutoff: string): Issue[] {
     if (!partner || !rule || !membership || !sameTrack(membership, rule)) {
       issue('routes', row.sourceId, 'route lacks matching membership and terms')
     } else if (row.disposition === 'transfer' && (partner.endedAt || rule.effectiveAt > cutoff)) {
-      issue('routes', row.sourceId, 'membership or terms unavailable for transfer')
+      issue('routes', row.sourceId, 'membership or terms unavailable for transfer. For a disabled partner use disposition retain with reason owner-retained')
     }
   }
   return issues

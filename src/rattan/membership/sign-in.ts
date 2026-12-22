@@ -1,6 +1,6 @@
 import type { Book } from '../model.ts'
 import { inviteStatus } from './index.ts'
-import { records } from './records.ts'
+import { noContact, records } from './records.ts'
 
 // An offer names its recipient. Only native accounts establish whether that
 // person can sign in to read it. Reading this grants nothing.
@@ -18,6 +18,8 @@ export async function signInStatus(db: D1Database, email: string, now: string): 
 export function openInvite(book: Book, id: unknown, now: string) {
   const entry = records(book).find(entry => entry.kind === 'invite' && entry.id === id)
   if (entry?.kind !== 'invite') return undefined
+  // An offer made before the person asked for no contact is not delivered, and gives no sign-in mail.
+  if (noContact(book, entry.partnerId, entry.email)) return undefined
   // Later memberships can contradict an offer. Nobody can accept it, so it opens nothing.
   try { return inviteStatus(book, entry, now) === 'open' ? entry : undefined } catch { return undefined }
 }

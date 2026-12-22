@@ -26,7 +26,7 @@ import { type Admission, AuthorityChanged, Conflict, current, execute, payoutPre
 import { isCompany, scope } from '../access.ts'
 import type { Data, Commands } from '../model.ts'
 import { describe, facts, rosterMeasure } from './catalogue.ts'
-import { dataSchema } from './fields.ts'
+import { checkFields, dataSchema } from './fields.ts'
 import { descriptions as moving } from '../migration/guide.ts'
 
 // Saved USD policy facts use cents, whether they measure exposure, a verified
@@ -285,7 +285,11 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           throw new ToolRefusal('self_escalation',`rattan.${name} would widen the access of the person this agent acts for, or of this agent. Nothing ran.`)
         return {subject:String(data.id??data.partnerId??'partner'),widens:true}
       },
-      summary:readOnly?undefined:args=>operationSummary(name,title,(args.data??{}) as Data,payoutBooks.get(args)?.summary),
+      summary:readOnly?undefined:(args,ctx)=>{
+        // Only a new call reaches this without approvers. One an approval already holds runs as it was approved.
+        if(!ctx.approvers.length)checkFields(tool,name,args)
+        return operationSummary(name,title,(args.data??{}) as Data,payoutBooks.get(args)?.summary)
+      },
       async run(args,ctx){
         const access=await guard(args,ctx)
         const {context,data,book,revision,delegate}=access
