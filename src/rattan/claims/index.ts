@@ -19,6 +19,11 @@
  * evidence } and optionally assignedActor and dueAt. A 'stage' event takes
  * stage. A 'transport' event takes sender, transportRef and transportStatus.
  * Statuses describe evidenced outcomes and carry their original occurrence time.
+ * 'declined' alone leaves credit unchanged. Add exclusion ('self_referral' or
+ * 'existing_opportunity') and since, the UTC time the partner came to own the
+ * customer or the company's own opportunity opened, at or before the claim.
+ * To undo a mistaken exclusion record status 'acknowledged' with reinstates set
+ * to its id. Run claim.resolve and commission.reconcile after either.
  *
  * claim.link_crm { claimId } prepares an evidenced qualified claim for delivery.
  * After authorized delivery and a separate CRM read, call with { claimId,
@@ -33,6 +38,7 @@
  * introductions or registrations as verified sales contacts.
  */
 import { isCompany, requireCompany } from '../access.ts'
+import { recordExclusion, withdrawExclusion } from '../decision/policy.ts'
 import type { Book, Claim, Commands, Context, Data } from '../model.ts'
 import { choice, email, fields, observedAt, sameFields, text, utc, value } from './input.ts'
 
@@ -179,7 +185,7 @@ function milestone(book: Book, input: Data, ctx: Context): Data {
   requireCompany(ctx)
   fields(input, [
     'id', 'claimId', 'status', 'occurredAt', 'evidence', 'assignedActor', 'dueAt',
-    'stage', 'sender', 'transportRef', 'transportStatus',
+    'stage', 'sender', 'transportRef', 'transportStatus', 'exclusion', 'since', 'reinstates',
   ])
   const id = text(input, 'id')
   const claim = claimById(book, text(input, 'claimId'))
@@ -200,6 +206,14 @@ function milestone(book: Book, input: Data, ctx: Context): Data {
     record.transportRef = text(input, 'transportRef')
     record.transportStatus = choice(input, 'transportStatus', ['submitted', 'acknowledged', 'failed', 'unknown'])
   }
+  if (status === 'declined' && value(input, 'exclusion') !== undefined) {
+    record.exclusion = choice(input, 'exclusion', ['self_referral', 'existing_opportunity'])
+    record.since = observedAt(input, 'since', ctx.now)
+    if (Date.parse(text(record, 'since')) > Date.parse(claim.occurredAt)) {
+      throw new Error('since must be at or before the claim, or the claim stays eligible')
+    }
+  }
+  if (status === 'acknowledged' && value(input, 'reinstates') !== undefined) record.reinstates = text(input, 'reinstates')
   if (Object.keys(input).some(key => !Object.hasOwn(record, key))) throw new Error('Unexpected milestone field')
   const previous = rows(book, milestones).find(row => row.id === id)
   if (previous) {
@@ -208,6 +222,9 @@ function milestone(book: Book, input: Data, ctx: Context): Data {
     return { ...previous }
   }
   const row = { ...record, recordedAt: ctx.now }
+  const finding = { id, evidence: record.evidence, recordedBy: ctx.actor, recordedAt: ctx.now }
+  if (record.exclusion) recordExclusion(book, claim, { ...finding, kind: record.exclusion, occurredAt: record.since })
+  if (record.reinstates) withdrawExclusion(book, claim, text(record, 'reinstates'), { ...finding, occurredAt })
   append(book, milestones, row)
   return { ...row }
 }

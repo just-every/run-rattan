@@ -23,6 +23,7 @@
 
 import { isCompany } from '../access.ts'
 import { decide } from '../decision/index.ts'
+import { creditExcluded } from '../decision/policy.ts'
 import type { Book, Commands, Data, Line } from '../model.ts'
 import { plan } from './ledger.ts'
 
@@ -79,11 +80,18 @@ function explainLine(book: Book, line: Line, partnerView: boolean) {
 }
 
 // A claim recorded after the ruling leaves a sale that withheld credit looking
-// settled at zero. Name it, and leave the ruling to claim.resolve.
+// settled at zero. An exclusion recorded after the ruling leaves a reward standing.
+// Name either, and leave the ruling to claim.resolve.
 function planned(book: Book) {
   const result = plan(book)
   for (const { sale, firstSale, decision } of result.sales.values()) {
-    if (sale !== firstSale || decision?.claimId !== null || decide(book, sale.id).claimId === null) continue
+    if (sale !== firstSale || !decision) continue
+    if (decision.claimId !== null) {
+      if (creditExcluded(book, sale, decision.claimId)) result.issues.push({ saleId: sale.id,
+        reason: 'The credited claim has since been excluded. Run claim.resolve for this sale, then commission.reconcile' })
+      continue
+    }
+    if (decide(book, sale.id).claimId === null) continue
     result.issues.push({ saleId: sale.id,
       reason: 'The recorded decision withholds credit, but an eligible claim is now on file. Run claim.resolve for this sale, then commission.reconcile' })
   }

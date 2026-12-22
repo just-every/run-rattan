@@ -545,10 +545,37 @@ reposting is needed.
 ## Terms, membership and referrals
 
 1. Use `programme.preview` and `programme.publish` for dated terms. The two tracks can share a programme ID. Retain the exact accepted version for each partner. A fixed bounty with the full reversal rule reverses entirely on any reduction in eligible revenue. A prorated bounty follows the remaining share. Percentage fees round half up to USD cents on the remaining eligible basis. Distinguish a proposed change from an agreed amendment.
-2. Use `partner.set_membership` for historical membership with acceptance evidence or to reconcile an authorised application with its verified identity evidence. A named applicant uses an active installation session to read an approved application. An agent would need separate applicant sponsorship for `partner.read` with `data.applicationId`. The application URL uses `/partner/invitations?applicationId=…`. It follows the same native assent and receipt path as an invitation. Never infer contact permission from a registration.
+2. Use `partner.set_membership` for historical membership with acceptance evidence or to reconcile an authorised application with its verified identity evidence. A named applicant uses an active installation session to read an approved application. An agent would need separate applicant sponsorship for `partner.read` with `data.applicationId`. The application URL uses `/partner/invitations?applicationId=…`. It follows the same native assent and receipt path as an invitation. Never infer contact permission from a registration. To record a judgement use `{applicationId, formId, partnerId, name, email, role, termsId, outcome, evidence}` with `outcome` of `pending`, `approved` or `declined`. Approval also needs `identityEvidence` and gives no membership. Then call `partner.invite` with the same `partnerId`, `name`, `email`, `role`, `termsId` and `applicationId`, its own `id` and an `expiresAt`.
 3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. With separate signed sponsorship a named sales contact could submit through its own `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. A company agent can record prior evidence with the original submitter and add evidenced milestones. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
 4. After qualification, deliver to the authorised CRM. Use `claim.link_crm` with the matching external and read-back references and distinct delivery and read-back evidence. A win is a milestone. A collected payment is separate.
 5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue` and share its `href`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
+
+### Refuse credit for a partner's own business
+
+The company decides who is eligible under its terms. When its evidence shows
+that a partner owns the customer it sent, or that the company already had an
+open opportunity with that customer, exclude the claim. A `declined` status
+alone closes the referral and leaves credit unchanged.
+
+1. Call `rattan.claim.record({id, claimId, status:"declined", exclusion, since, occurredAt, evidence})`
+   with `rattan:claim:manage`. Use `exclusion` of `self_referral` or
+   `existing_opportunity`. `since` is the UTC time the ownership or the
+   opportunity began, at or before the claim. `occurredAt` is when you
+   established it. A `self_referral` covers that partner alone, so another
+   partner's eligible claim can still win. An `existing_opportunity` covers
+   every later claim on the same customer and offering.
+2. Call `rattan.claim.resolve({saleId})`, then `rattan.commission.reconcile({})`.
+   A reward already posted is reversed by a new entry. Until the sale is
+   resolved again, `rattan.commission.preview` lists it under `issues`.
+3. Read `rattan.claim.explain({saleId})`. The candidate's `reason` names the
+   exclusion and `history` keeps both decisions. The partner sees the reason
+   for its own claim and can still record a dispute.
+
+If the evidence was wrong, call `rattan.claim.record` with a new `id`, the same
+`claimId`, `status:"acknowledged"`, `reinstates` set to the exclusion's `id`,
+`occurredAt` and `evidence`. Then repeat step 2. Both records stay on file.
+Releases up to v0.1.26 apply an exclusion and ignore its withdrawal, so check
+reinstated claims before resolving them on an older build.
 
 ### Withdraw a wrong CRM link and record a verified replacement
 
@@ -758,6 +785,24 @@ Omit `outcomesThrough` for an activity report alone. Before rollback, isolate tr
 Reconcile payments using the canonical collection reference. Inspect the underlying source before accepting a mapping. Review the account, offering, timing, evidence and applied precedence with `claim.explain` and `claim.resolve`. Run `commission.preview` before `commission.reconcile`. Inspect the basis and signed adjustments in the resulting statement. An unresolved claim belongs with the agent until evidence establishes credit.
 
 A refused company call answers `invalid_arguments` with the command's own `reason`, such as `Payout cutoff is in the future`. Correct the call and send it again. A partner's refusal gives no reason, because the reason could name another partner's record.
+
+### Run a working week and a month end
+
+[tests/programme-week.test.mjs](../tests/programme-week.test.mjs) runs an invented
+company with twelve partners through the signed door. It judges four
+applications, refuses a self-referral, settles two claims on one sale, stops an
+approved reward after a refund, explains a smaller payment and closes October.
+Set `RATTAN_WEEK_TRACE` to a file path to keep each call and answer.
+
+```sh
+RATTAN_BUILT_WORKER=1 node --experimental-strip-types --test tests/programme-week.test.mjs
+```
+
+For the owner's summary call `rattan.report.run({mode:"live", start, end})`.
+`totals.netCommissionCents` is what the period cost and `totals.netBasisCents`
+what partners brought after refunds. `byPartner` splits both. `balances` covers
+all time through the cutoff, so it includes earlier months. A sale with no
+credited claim is left out of `totals` and listed in `exceptions`.
 
 ### Settle an introduction against an affiliate code
 

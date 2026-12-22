@@ -175,7 +175,7 @@
         "rosterAdmin",
         "salesIntake"
       ],
-      "description": "Record prior evidence in data with id, partnerId, actor (original verified sales contact email), customer, offering, kind (introduction or registration), occurredAt (UTC) and evidence. The sponsor is recorded separately. Omit contact details for account-only claims. To qualify a recorded enquiry with company access, supply a new event id, claimId, status \"qualified\", occurredAt (UTC) and evidence. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.record on one bearer. The extra alone fails."
+      "description": "Record prior evidence in data with id, partnerId, actor (original verified sales contact email), customer, offering, kind (introduction or registration), occurredAt (UTC) and evidence. The sponsor is recorded separately. Omit contact details for account-only claims. To qualify a recorded enquiry with company access, supply a new event id, claimId, status \"qualified\", occurredAt (UTC) and evidence. Status \"declined\" alone leaves credit unchanged. To refuse credit for a partner’s own business or a customer the company was already selling to, send status \"declined\" with exclusion (\"self_referral\" or \"existing_opportunity\") and since (UTC, when that began, at or before the claim). Then run claim.resolve and commission.reconcile. To undo it, send status \"acknowledged\" with reinstates set to that event id. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.record on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.claim.record_dispute",
@@ -579,7 +579,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.set_membership on one bearer. The extra alone fails."
+      "description": "To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence. To judge an application instead supply applicationId, formId, partnerId, name, email, role, termsId, outcome (pending, approved or declined), evidence, and identityEvidence to approve. Approval gives no membership. Follow it with partner.invite using the same fields and applicationId. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.set_membership on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.payout.export",
