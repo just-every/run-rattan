@@ -94,7 +94,9 @@ function calculate(sale: Fact, terms: Terms, adjustments: Fact[], issues: Issue[
     if (fact.kind === 'refund') refunds += cents
     if (fact.kind === 'dispute') open += cents
     if (fact.kind === 'won' || fact.kind === 'lost') {
-      if (cents === 0n || cents > open) {
+      // A withdrawn resolution has nothing left to match.
+      if (cents === 0n) continue
+      if (cents > open) {
         issues.push({ saleId: sale.id, factId: fact.id, reason: 'Resolution has no matching open dispute amount' })
         continue
       }
@@ -174,7 +176,7 @@ export function assess(book: Book) {
       continue
     }
     if (sale.cents === 0) {
-      issues.push({ saleId: sale.id, factId: fact.id, reason: 'Adjustment refers to a zero collection' })
+      if (fact.cents > 0) issues.push({ saleId: sale.id, factId: fact.id, reason: 'Adjustment refers to a zero collection' })
       continue
     }
     append(adjustments, sale.id, fact)

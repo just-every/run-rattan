@@ -1,5 +1,15 @@
 # Rattan changes
 
+## 0.1.27 · 2026-12-22
+
+An agent can run a partner programme through its month end. It can refuse credit for a self-referral or an opportunity the company already had, and withdraw that refusal if the evidence was wrong. It can also carry payments from a billing tool, correct an amount recorded in error and match both tools’ totals.
+
+Use rattan.claim.record with status declined, exclusion and since to refuse credit. The status alone leaves credit unchanged. To withdraw the refusal, send status acknowledged with reinstates. After either, run rattan.claim.resolve for every sale to that customer for the offering, renewals included, then rattan.commission.reconcile, and check issues. Rewards already posted are adjusted by new entries. Money already settled stays settled and the difference is carried. To fix an amount recorded in error, send data.corrections to rattan.source.reconcile. Only the amount of a source.reconcile record can be corrected. For any other mistake, withdraw the record at 0 cents and record it again under a new id. Corrected amounts count towards the company’s money limit. The possible_duplicate notice is information and blocks nothing, so check it before posting rewards. Compare totals and payment ids in rattan.source.inspect with the billing tool, without tax. See [refusing credit](https://github.com/just-every/run-rattan/blob/v0.1.27/docs/programme.md#refuse-credit-for-a-partners-own-business) and [carrying payments](https://github.com/just-every/run-rattan/blob/v0.1.27/docs/programme.md#carry-payments-from-a-billing-tool).
+
+No new migrations. Before upgrading, pause imports, isolate traffic, drain writers and reconcile each native hold.
+
+To undo, restore signed v0.1.26 with matching source and keys on the same store. On v0.1.26 corrected amounts are kept but their history is ignored, so reports flag corrected sales. Recorded exclusions still apply there but withdrawn exclusions are ignored, so check reinstated claims before resolving them there. Version 0.1.26 cannot record a correction, an exclusion or its withdrawal. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+
 ## 0.1.26 · 2026-12-21
 
 An agent can take a new programme to its first referral reward. Each invitation now says whether the partner can sign in and what to do next. Refusals name the missing step, and a sale whose claim arrived late is flagged for a new credit decision.

@@ -1,3 +1,4 @@
+import { correctedAmounts } from '../billing/corrections.ts'
 import type { Book, Claim, Data, Fact, Line } from '../model.ts'
 import { usd, type creditAtCutoff } from './credit.ts'
 import { nonblank, sum, utc } from './filters.ts'
@@ -18,17 +19,21 @@ function linked(audit: Data | null | undefined, previous: Posting | undefined, c
 
 // Accumulate in posting order, independently for each claim and source fact.
 // A sale and its refund can cancel in total even if neither was reversed correctly.
-function record(history: History, line: Line, sale: Fact, audit: Data | null | undefined, journaled: boolean) {
+function record(history: History, line: Line, sale: Fact, audit: Data | null | undefined, journaled: boolean,
+  earlier: number[] = []) {
   const previous = history.facts.get(line.factId)
   const current = {
     id: line.id, basis: (previous?.basis ?? 0) + line.basis, cents: (previous?.cents ?? 0) + line.cents,
   }
   if (line.factId === sale.id) {
+    const collected = current.basis === sale.cents || earlier.includes(current.basis)
     // Accept a reinstatement only after an exact reversal. An unlinked
     // second award cannot prove that the original entitlement was retired.
     if (previous?.basis) {
-      if (current.basis !== 0 || current.cents !== 0) return false
-    } else if (current.basis !== sale.cents || (previous && !journaled)) return false
+      // An evidenced correction restates the amount without a full reversal.
+      const restated = journaled && earlier.length > 0 && collected
+      if (!restated && (current.basis !== 0 || current.cents !== 0)) return false
+    } else if (!collected || (previous && !journaled)) return false
   }
   if (journaled && !linked(audit, previous, current, history.accrualId)) return false
   history.facts.set(line.factId, current)
@@ -36,6 +41,7 @@ function record(history: History, line: Line, sale: Fact, audit: Data | null | u
 }
 
 export function basisVerifier(book: Book, credit: Credit) {
+  const corrected = correctedAmounts(book)
   const audits = new Map<unknown, Data | null>()
   for (const row of book.extra.commission ?? []) {
     audits.set(row.lineId, audits.has(row.lineId) ? null : row)
@@ -56,7 +62,7 @@ export function basisVerifier(book: Book, credit: Credit) {
         history = { accrualId: line.id, facts: new Map() }
         posted.set(line.claimId, history)
       }
-      if (!record(history, line, sale, audits.get(line.id), journaled)) return false
+      if (!record(history, line, sale, audits.get(line.id), journaled, corrected.get(sale.id))) return false
     }
     for (const [claimId, history] of posted) {
       if (claimId === winner.id) continue

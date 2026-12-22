@@ -175,7 +175,7 @@
         "rosterAdmin",
         "salesIntake"
       ],
-      "description": "Record prior evidence in data with id, partnerId, actor (original verified sales contact email), customer, offering, kind (introduction or registration), occurredAt (UTC) and evidence. The sponsor is recorded separately. Omit contact details for account-only claims. To qualify a recorded enquiry with company access, supply a new event id, claimId, status \"qualified\", occurredAt (UTC) and evidence. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.record on one bearer. The extra alone fails."
+      "description": "Record prior evidence in data with id, partnerId, actor (original verified sales contact email), customer, offering, kind (introduction or registration), occurredAt (UTC) and evidence. The sponsor is recorded separately. Omit contact details for account-only claims. To qualify a recorded enquiry with company access, supply a new event id, claimId, status \"qualified\", occurredAt (UTC) and evidence. Status \"declined\" alone leaves credit unchanged. To refuse credit for a partner’s own business or a customer the company was already selling to, send status \"declined\" with exclusion (\"self_referral\" or \"existing_opportunity\") and since (UTC, when that began, at or before the claim). To undo it, send status \"acknowledged\" with reinstates set to that event id. After either, run claim.resolve for every sale to that customer for the offering, renewals included, then commission.reconcile. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.record on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.claim.record_dispute",
@@ -271,7 +271,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Post commission entries under existing terms with empty data. Run claim.resolve for the sale first. Check issues and read back the resulting balances. An entry stays held until maturesAt. This makes no payment. Only a separately signed, eligible roster admin needs both rattan:commission:manage and rattan:company:commission.reconcile on one bearer. The extra alone fails."
+      "description": "Post commission entries under existing terms with empty data. Run claim.resolve for the sale first. If issues name a sale to resolve, run claim.resolve for it and reconcile again. Read back the resulting balances. An entry stays held until maturesAt. This makes no payment. Only a separately signed, eligible roster admin needs both rattan:commission:manage and rattan:company:commission.reconcile on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.draft.read",
@@ -579,7 +579,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.set_membership on one bearer. The extra alone fails."
+      "description": "To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence. To judge an application instead supply applicationId, formId, partnerId, name, email, role, termsId, outcome (pending, approved or declined), evidence, and identityEvidence to approve. Approval gives no membership. Follow it with partner.invite using the same fields and applicationId. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.set_membership on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.payout.export",
@@ -836,7 +836,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "source configure. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.configure on one bearer. The extra alone fails.",
+      "description": "Name a billing source. For payments you carry yourself use provider \"mapped\", sourceId and mode, or omit this step and call source.reconcile without sourceId. For direct Stripe intake use provider \"stripe\", sourceId, account, endpoint, mode and prices. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.configure on one bearer. The extra alone fails.",
       "sponsorEscalation": false
     },
     {
@@ -854,7 +854,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "source inspect. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:source:read and rattan:company:source.inspect on one bearer. The extra alone fails."
+      "description": "Match recorded billing evidence to the billing tool. Optional from (inclusive) and to (exclusive) in UTC, sourceId, offset and limit. totals counts and adds the accepted sales, refunds and disputes in the period by mode, in USD cents without tax, credited to a partner or not. mappedReceipts lists each record with any corrections. Compare each payment id with the billing tool, because a total cannot name a missing one. Check discrepancies. Only a separately signed, eligible roster admin needs both rattan:source:read and rattan:company:source.inspect on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.source.reconcile",
@@ -873,7 +873,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind \"sale\", customer, offering, occurredAt (UTC), mode, cents and evidence. Its id equals its saleId, and customer and offering match the claim and the terms exactly. No charge is made. Then resolve credit with claim.resolve. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.reconcile on one bearer. The extra alone fails."
+      "description": "Record verified collection or reversal evidence in data.facts. A sale needs id, saleId, kind \"sale\", customer, offering, occurredAt (UTC), mode, cents and evidence. Its id equals its saleId, and customer and offering match the claim and the terms exactly. Use the billing tool’s payment id as id, the same one every time, never its invoice id as well. cents is the money collected for that offering without tax. A failed or unpaid charge is not a sale. Use the programme’s offering, not the billing plan name. An upgrade or renewal payment is a new sale with its own id. A refund has its own id, the saleId of the payment it returns, that sale’s customer, offering and mode, kind \"refund\" and cents without tax. Read notices in the result. They are information and block nothing. To fix an amount recorded in error send data.corrections with id, cents, reason and evidence. Only the amount of a record made here can be corrected. 0 cents withdraws the record. Never use a correction for a real refund. No charge is made. Then resolve credit with claim.resolve for every sale, renewals included, and run commission.reconcile. Only a separately signed, eligible roster admin needs both rattan:source:manage and rattan:company:source.reconcile on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.tracking.inspect",

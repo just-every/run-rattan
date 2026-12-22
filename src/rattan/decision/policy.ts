@@ -1,4 +1,5 @@
-import type { Book, Claim, Decision, Fact, Terms } from '../model.ts'
+import { correctedAmounts } from '../billing/corrections.ts'
+import type { Book, Claim, Data, Decision, Fact, Terms } from '../model.ts'
 
 type Check =
   | { status: 'eligible'; terms: Terms }
@@ -43,9 +44,48 @@ function collected(fact: Fact): boolean {
     && Number.isFinite(time(fact.occurredAt)) && hasEvidence(fact.evidence)
 }
 
+const eligibility = 'decision.eligibility'
+
+// A withdrawal keeps the original finding on file and stops it applying.
+function standing(rows: Data[]) {
+  const withdrawn = new Set(rows.filter(row => row.kind === 'withdrawn').map(row => row.withdraws))
+  return rows.filter(row => row.kind !== 'withdrawn' && !withdrawn.has(row.id))
+}
+
+export function recordExclusion(book: Book, claim: Claim, finding: Data) {
+  const { partnerId, customer, offering } = claim
+  const rows = book.extra[eligibility] ??= []
+  if (rows.some(row => row.id === finding.id)) throw new Error('Exclusion ID is already in use')
+  rows.push({ ...finding, claimId: claim.id, customer, offering, partnerId })
+}
+
+export function withdrawExclusion(book: Book, claim: Claim, withdraws: string, finding: Data) {
+  const rows = book.extra[eligibility] ?? []
+  if (!standing(rows).some(row => row.id === withdraws && row.claimId === claim.id)) {
+    throw new Error('reinstates must name a current exclusion recorded on this claim')
+  }
+  rows.push({ ...finding, kind: 'withdrawn', withdraws, claimId: claim.id })
+}
+
+// Customers and offerings whose recorded rulings an exclusion, its withdrawal or a corrected amount may have changed.
+export function reconsidered(book: Book): (sale: Fact) => boolean {
+  const subject = (row: Data | Fact) => JSON.stringify([row.customer, row.offering])
+  const corrected = correctedAmounts(book)
+  const subjects = new Set([...book.extra[eligibility] ?? [], ...book.facts.filter(fact => corrected.has(fact.id))].map(subject))
+  return sale => subjects.has(subject(sale))
+}
+
+// The evidence can change after credit was given. Only sales with a recorded finding are evaluated again.
+export function creditExcluded(book: Book, sale: Fact, claimId: string): boolean {
+  if (!standing(book.extra[eligibility] ?? []).some(row =>
+    row.customer === sale.customer && row.offering === sale.offering)) return false
+  return evaluatePolicy(book, sale).candidates.some(({ claim, check }) =>
+    claim.id === claimId && check.status === 'excluded')
+}
+
 function eligibilityFlags(book: Book, sale: Fact) {
   const saleTime = time(sale.occurredAt)
-  return (book.extra['decision.eligibility'] ?? []).filter(flag =>
+  return standing(book.extra[eligibility] ?? []).filter(flag =>
     flag.customer === sale.customer && flag.offering === sale.offering
     && typeof flag.id === 'string' && flag.id.length > 0
     && hasEvidence(flag.evidence) && time(flag.occurredAt) <= saleTime

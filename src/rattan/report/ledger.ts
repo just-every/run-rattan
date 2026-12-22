@@ -1,4 +1,5 @@
 import type { Book, Claim, Fact, Line } from '../model.ts'
+import { correctedAmounts } from '../billing/corrections.ts'
 import { basisVerifier } from './basis.ts'
 import { creditAtCutoff } from './credit.ts'
 import { nonblank, sum, utc } from './filters.ts'
@@ -24,11 +25,12 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
     }
   }
 
+  const corrected = correctedAmounts(book)
   const facts = new Map<string, Fact>()
   for (const fact of book.facts) {
     if (fact.mode !== filters.mode || !filters.asOf(fact.occurredAt)) continue
     if (Number.isSafeInteger(fact.cents) && nonblank(fact.evidence)
-      && (fact.kind !== 'sale' || (fact.id === fact.saleId && fact.cents > 0))) {
+      && (fact.kind !== 'sale' || (fact.id === fact.saleId && (fact.cents > 0 || corrected.has(fact.id))))) {
       facts.set(fact.id, fact)
     } else if (filters.partnerId === null && filters.inPeriod(fact.occurredAt)) {
       exceptions.push({ code: 'fact_without_valid_collection_or_source', recordId: fact.id })
@@ -78,7 +80,8 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
   const sales = []
   const attributedBasis = new Map<string, { grossBasisCents: number; basisAdjustmentsCents: number }>()
   for (const sale of facts.values()) {
-    if (sale.kind !== 'sale') continue
+    // A withdrawn sale keeps its reversed entries but was never a collection.
+    if (sale.kind !== 'sale' || sale.cents === 0) continue
     const decision = decisions.get(sale.id)
     const claim = decision?.claimId == null ? undefined : claims.get(decision.claimId)
     const saleInPeriod = filters.inPeriod(sale.occurredAt)

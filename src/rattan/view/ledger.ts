@@ -46,7 +46,7 @@ export function ledger(book:Book,ctx:Context,mode:Mode){
     const relevant=sales.filter(s=>s.considered.some(c=>c.partnerId===id)||s.entries.some(l=>l.partnerId===id))
     const groups=relevant.map(s=>{
       const entries=s.entries.filter(l=>l.partnerId===id)
-      const credited=s.considered.some(c=>c.partnerId===id&&c.id===s.decision?.claimId)
+      const credited=s.fact.cents>0&&s.considered.some(c=>c.partnerId===id&&c.id===s.decision?.claimId)
       const batches=report.batches.filter(b=>b.partnerId===id&&entries.some(l=>b.lineIds.includes(l.id)))
       const due=entries.reduce((n,l)=>n+l.cents,0)
       const settled=batches.length>0&&batches.every(b=>b.reconciled&&b.cents!==null&&b.cents>0&&b.reconciledSettledCents===b.cents)

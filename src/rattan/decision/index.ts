@@ -6,9 +6,10 @@
  * entitlement (claimId null). Correct the first collected sale for the
  * customer, offering and mode, then resolve affected later sales again.
  *
- * Ingest verified decision.eligibility rows { id, kind, customer, offering,
- * occurredAt, evidence }. An existing_opportunity excludes a claim at or
- * after its occurrence. A self_referral row also requires partnerId and
+ * The company's claim.record with status 'declined' and an exclusion writes the
+ * decision.eligibility rows { id, kind, customer, offering, occurredAt, evidence }.
+ * An existing_opportunity excludes a claim at or after its occurrence. A
+ * withdrawn row stops the exclusion named in withdraws. A self_referral row also requires partnerId and
  * applies if it occurred by the first collected sale. Use stable source
  * identities and the event time. Claim ingestion verifies assigned terms
  * and evidence, including acceptance of historical terms at claim time.

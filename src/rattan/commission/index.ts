@@ -8,6 +8,7 @@
  * wins release it, and losses convert it to a permanent reduction. A resolution
  * needs a positive amount covered by the open balance. At the same instant, sales
  * precede refunds, openings precede resolutions, and opaque IDs break remaining ties.
+ * A resolution at zero is withdrawn and changes nothing.
  *
  * The first positive collection per customer, offering and mode sets the renewal
  * clock. An absent renewal decision inherits that first collection's current
@@ -23,6 +24,7 @@
 
 import { isCompany } from '../access.ts'
 import { decide } from '../decision/index.ts'
+import { creditExcluded, reconsidered } from '../decision/policy.ts'
 import type { Book, Commands, Data, Line } from '../model.ts'
 import { plan } from './ledger.ts'
 
@@ -78,14 +80,21 @@ function explainLine(book: Book, line: Line, partnerView: boolean) {
   }
 }
 
-// A claim recorded after the ruling leaves a sale that withheld credit looking
-// settled at zero. Name it, and leave the ruling to claim.resolve.
+// A ruling stands until claim.resolve runs again. A claim recorded later leaves a sale
+// that withheld credit looking settled at zero. An exclusion, its withdrawal or a corrected
+// amount can also leave a sale or its renewal on the wrong ruling. Name each one here.
 function planned(book: Book) {
   const result = plan(book)
-  for (const { sale, firstSale, decision } of result.sales.values()) {
-    if (sale !== firstSale || decision?.claimId !== null || decide(book, sale.id).claimId === null) continue
-    result.issues.push({ saleId: sale.id,
-      reason: 'The recorded decision withholds credit, but an eligible claim is now on file. Run claim.resolve for this sale, then commission.reconcile' })
+  const changed = reconsidered(book)
+  for (const { sale, firstSale, decision, renewalDecision } of result.sales.values()) {
+    const recorded = sale === firstSale ? decision : renewalDecision
+    if (!recorded || ((recorded.claimId !== null || sale !== firstSale) && !changed(sale))) continue
+    const due = decide(book, sale.id).claimId
+    if (due === recorded.claimId) continue
+    const reason = recorded.claimId === null ? 'The recorded decision withholds credit, but an eligible claim is now on file'
+      : creditExcluded(book, sale, recorded.claimId) ? 'The credited claim has since been excluded'
+        : 'The recorded credit no longer matches the exclusions and amounts on file'
+    result.issues.push({ saleId: sale.id, reason: reason + '. Run claim.resolve for this sale, then commission.reconcile' })
   }
   return result
 }
