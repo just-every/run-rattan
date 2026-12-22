@@ -46,7 +46,7 @@ const prompts = [
   ['review_claim', 'Review a claim', 'To find live partner challenges with company permission, start with rattan.claim.disputes and empty data. ' +
     'Use the returned disputeRef with separately authorised rattan.claim.explain. Check history before acting again. A later decision alone cannot establish resolution. ' +
     'Have the host independently verify the account, offering and upstream identity. Check rattan.claim.read_crm for fresh status. Replayed writes are historical. Compare the competing claims, assigned terms, chronology and any prior deal. Record unresolved evidence without assigning credit.'],
-  ['compare_migration', 'Compare the move', 'Check source cutoffs, active referral routes and outstanding balances by partner against a shadow close. Keep incumbent-held obligations separate.'],
+  ['compare_migration', 'Compare the move', 'Move a running programme from another tool. Read rattan.migration.preview first, then preview, reconcile, apply and activate with carry. Prove counts, amounts, dates, open work and no-contact choices against the old tool. Agree with the owner when it stops and who makes each last payment.'],
   ['assemble_close', 'Assemble the close', 'Reconcile collections and reversals. Match payment ids and totals in rattan.source.inspect to the billing tool, without tax. Trace each adjustment, check outstanding receipts and do not repeat an unknown settlement. Use the authorised finance workflow and verify the outcome.'],
 ].map(([name, title, text]) => ({
   name: name!, title, description: text, clauses: ['PARTNER-AGENT-001'],

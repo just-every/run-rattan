@@ -13,6 +13,8 @@ function available(book:Book,partnerId:unknown,mode:unknown) {
   for(const record of book.extra.migration??[]){
     const activation=record.activation as {plan:{cutoff:string;funding:{partnerId:string;owner:string}[]}}|undefined
     if(!activation)continue
+    // A carried activation reconciled this obligation and closed it at the source.
+    if(record.carried&&!record.rollback)continue
     const assignment=activation.plan.funding.find(f=>f.partnerId===partnerId)
     if(!assignment)continue
     const cutoff=activation.plan.cutoff

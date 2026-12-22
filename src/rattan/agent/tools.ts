@@ -26,6 +26,8 @@ import { type Admission, AuthorityChanged, Conflict, current, execute, payoutPre
 import { isCompany, scope } from '../access.ts'
 import type { Data, Commands } from '../model.ts'
 import { describe, facts, rosterMeasure } from './catalogue.ts'
+import { dataSchema } from './fields.ts'
+import { descriptions as moving } from '../migration/guide.ts'
 
 // Saved USD policy facts use cents, whether they measure exposure, a verified
 // batch or a privacy zero. Keep this list independent of today's classes.
@@ -52,6 +54,7 @@ const displayUnits:Record<string,MoneyDisplay|undefined>={
 const pageReads=new Map([caseRead,disputeRead,pipelineRead,recruitmentRead].map(read=>[read.tool,read]))
 
 const descriptions:Record<string,string>={
+  ...moving,
   'portal.read_partner_view':'See what a partner contact sees. The company supplies data.partnerId and role (sales or finance). In links, url is only the destination. To recover the address the partner shares, repeat tracking.issue with its original fields and read href.',
   'tracking.issue':'Issue a partner’s referral link with data.partnerId, url, future expiresAt (UTC) and your own requestId. First record that exact HTTPS url with tracking.observe kind "destination". Give the partner result.href, never result.url. The redirect adds nothing to the destination, so use a url your site can recognise for each partner (such as your own query value) or map a checkout code.',
   'tracking.map_code':'Map a checkout code to an issued link with data.id (the link ID) and code. First record the code with tracking.observe kind "code". The code shares the link’s expiry.',
@@ -203,7 +206,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         },
       }),
       inputSchema:paged?.schema??{
-        type:'object',properties:{data:{type:'object'},revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},
+        type:'object',properties:{data:dataSchema(name),revision:{anyOf:[{type:'integer',minimum:0},{type:'string',pattern:'^[0-9a-f]{64}$'}]}},
         required:readOnly?[]:['data','revision'],additionalProperties:false,
       },
       outputSchema:{type:'object'},
@@ -386,6 +389,9 @@ function operationSummary(name:string,title:string,data:Data,payout?:PayoutSumma
   if(name==='claim.resolve')return {target:{id:String(data.saleId)},items:[
     'Resolve referral credit under existing terms.',data.claimId===null?'Withhold credit':String(data.claimId??'Apply the programme rule')]}
   if(name==='commission.reconcile')return {target,items:['Post earned commissions and adjustments. No funds move.']}
+  if(name==='migration.activate')return {target:{id:String(data.migrationId)},items:[
+    data.carry?'Make the moved partners, customers, links, codes and unpaid balances live. No payment or message.':'Record the cutover only.',
+    'Old tool stops at '+String(data.cutoff)]}
   if(name==='payout.prepare')return {target,items:['Stage a batch without submitting a payment.',String(data.partnerId)]}
   if(name==='payout.record_receipts')return {target:{id:String(data.batchId),name:payout?.label},items:[
     'Record external payment evidence. No funds move.',String(data.id),String(data.status),String(data.cents)+' USD cents']}

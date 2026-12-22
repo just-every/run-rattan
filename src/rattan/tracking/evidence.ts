@@ -58,6 +58,8 @@ export const observe:Command=(book,input,ctx)=>{
         checkout.linkId=string('linkId')
         checkout.clickedAt=string('clickedAt')
       }
+      // This record is final, so a link that could not be kept must not be dropped in silence.
+      if(input.linkId&&!checkout.linkId)throw Error('Supply linkSource "click" with consent true and clickedAt, or linkSource "checkout" for a link your checkout verified. Without consent leave linkId out')
       return retain('tracking.checkouts','saleId',checkout)
     }
     default:throw Error('Use destination, code, click or checkout evidence')

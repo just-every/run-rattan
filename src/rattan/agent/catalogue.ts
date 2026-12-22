@@ -2,6 +2,7 @@ import type { History } from '../payout/ledger.ts'
 import { isCompany } from '../access.ts'
 import type { ClassId, ClassAndFacts } from '../../modules/agent-door/index.ts'
 import type { Book, Context, Data } from '../model.ts'
+import type { Rows } from '../migration/rows.ts'
 
 const read = new Set(['draft.read','workspace.revision','workspace.read','programme.read','programme.preview','partner.read','portal.preview',
   'portal.read_partner_view','partner.record_acceptance','claim.explain','claim.disputes','claim.read_crm','source.inspect','commission.explain','commission.preview',
@@ -63,6 +64,9 @@ function companyExposure(data:Data,book:Book) {
   const totals=[...book.lines,...book.facts].filter(l=>!data.mode||l.mode===data.mode)
   const amount=Number(batch?.cents??0)
   const exposure=[...totals,...[data.facts,data.corrections].flatMap(rows=>Array.isArray(rows)?rows:[])]
+  // A move is worth the commission it carries, whatever the live book holds today.
+  const moving=book.extra.migration?.find(row=>row.id===data.migrationId)?.rows as Rows|undefined
+  if(moving)exposure.push(...moving.entries)
   const exposureCents=exposure.reduce((sum:number,f)=>sum+Math.abs(Number(f?.cents??0)),0)
   return Math.max(Math.abs(amount),Math.abs(Number(data.cents??0)),Math.abs(Number(data.bounty??0)),exposureCents)
 }

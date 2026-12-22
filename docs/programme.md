@@ -1106,20 +1106,13 @@ Steps 1 and 2 require separate signed partner sponsorship. With current Business
 
 ## Move an existing programme
 
-`/app/import` compares one historical sale. For an incumbent programme, use
-`rattan.migration.preview` with an authorised USD export and stable source
-references. Follow the [migration input examples](../src/rattan/migration/index.ts)
-for the source profile and rows. Supply independent period totals, partner
-balances and observed route evidence to `rattan.migration.reconcile`.
-Apply only a matching reconciliation with `rattan.migration.apply`. The
-result preserves historical facts as shadow and does not transfer funds.
+Follow [Move an existing programme](move-in.md). The `rattan.migration.*` tools
+preview a full export, compare it with independent totals and make it live at
+an agreed cutoff. `/app/import` compares one historical sale.
 
-Before any authorised cutover, verify each URL and the actual system responsible
-for each payable balance. Pass that evidence to `rattan.migration.activate`.
-If the company authorises a rollback, restore its former routing through the
-permitted system, verify the served targets, and record the evidence with
-`rattan.migration.rollback`. These tools record the verified state and do not
-change hosted routing on their own.
+`rattan.migration.activate` without `carry` records the cutover only. The
+applied rows then stay as history, and no partner, link, code or balance is
+live. These tools never change hosted routing, send a message or move money.
 
 ## Restore
 

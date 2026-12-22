@@ -1,3 +1,4 @@
+import { named, shownNames } from '../../modules/agent-door/schema-words.ts'
 import type { Claim, Data, Fact, Partner, Receipt, Terms } from '../model.ts'
 
 export const sources = ['rewardful', 'firstpromoter', 'partnerstack', 'custom'] as const
@@ -36,7 +37,8 @@ export type Route = Row & {
 }
 export interface Rows {
   terms: (Row & Terms)[]
-  partners: (Row & Partner)[]
+  // noContact keeps the evidence that a partner asked not to be contacted.
+  partners: (Row & Partner & { noContact?: string })[]
   claims: ImportedClaim[]
   facts: ImportedFact[]
   entries: Entry[]
@@ -54,22 +56,27 @@ export function object(value: unknown, name: string): Data {
       ![null, Object.prototype].includes(Object.getPrototypeOf(value))) throw new Error(`invalid ${name}`)
   return value as Data
 }
+/** Name a field this record does not take, without repeating a value. */
+export function onlyFields(row: Data, allowed: readonly string[], name: string): void {
+  const extra = Object.keys(row).filter(key => !allowed.includes(key))
+  if (extra.length) throw new Error(`${name} does not take ${named(shownNames(extra))}. It takes ${allowed.join(', ')}`)
+}
 export function list(value: unknown, name: string): unknown[] {
   if (!Array.isArray(value) || value.length > limit) throw new Error(`invalid ${name} (maximum ${limit} rows)`)
   return value
 }
 export function string(value: unknown, name: string, max = 512): string {
   if (typeof value !== 'string' || !value.trim() || value.trim() !== value ||
-      value.length > max || /[\u0000-\u001f\u007f]/u.test(value)) throw new Error(`invalid ${name}`)
+      value.length > max || /[\u0000-\u001f\u007f]/u.test(value)) throw new Error(`invalid ${name}: ${value === undefined || value === '' ? 'it is missing' : `use one line of text of up to ${max} characters`}`)
   return value
 }
 export function oneOf<T extends string>(value: unknown, name: string, values: readonly T[]): T {
-  if (typeof value !== 'string' || !values.includes(value as T)) throw new Error(`invalid ${name}`)
+  if (typeof value !== 'string' || !values.includes(value as T)) throw new Error(`invalid ${name}: use ${values.join(', ')}`)
   return value as T
 }
 export function integer(value: unknown, name: string, min = 0, max = Number.MAX_SAFE_INTEGER): number {
   const n = typeof value === 'string' && /^-?(0|[1-9][0-9]*)$/.test(value) ? Number(value) : value
-  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < min || n > max) throw new Error(`invalid ${name}`)
+  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < min || n > max) throw new Error(`invalid ${name}: use a whole number${min === Number.MIN_SAFE_INTEGER ? '' : ` from ${min}`}${max === Number.MAX_SAFE_INTEGER ? '' : ` to ${max}`}`)
   return n === 0 ? 0 : n
 }
 export function add(a: number, b: number): number {
@@ -77,17 +84,17 @@ export function add(a: number, b: number): number {
 }
 export function date(value: unknown, name: string): string {
   const s = string(value, name)
-  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/.test(s)) throw new Error(`invalid ${name}`)
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/.test(s)) throw new Error(`invalid ${name}: use UTC such as 2026-05-31T23:59:59Z`)
   const ms = Date.parse(s)
   const normalized = s.replace(/(?:\.(\d{1,3}))?Z$/, (_, fraction: string | undefined) => `.${(fraction ?? '').padEnd(3, '0')}Z`)
-  if (!Number.isFinite(ms) || new Date(ms).toISOString() !== normalized) throw new Error(`invalid ${name}`)
+  if (!Number.isFinite(ms) || new Date(ms).toISOString() !== normalized) throw new Error(`invalid ${name}: use UTC such as 2026-05-31T23:59:59Z`)
   return normalized
 }
 const referralParameters = new Set(['affiliate', 'code', 'fp_ref', 'fpr', 'partner', 'promoter', 'ref', 'referral', 'via'])
 
 function routeUrl(value: unknown, name: string, allowReferralQuery: boolean): string {
   const raw = string(value, name, 2048)
-  if (!/^https:\/\//i.test(raw) || /[\\#@\s]/u.test(raw)) throw new Error(`invalid ${name}`)
+  if (!/^https:\/\//i.test(raw) || /[\\#@\s]/u.test(raw)) throw new Error(`invalid ${name}: use an https:// address`)
   try {
     const parsed = new URL(raw)
     if (raw.includes('?')) {
@@ -104,7 +111,7 @@ function routeUrl(value: unknown, name: string, allowReferralQuery: boolean): st
     }
     return parsed.href
   } catch {
-    throw new Error(`invalid ${name}`)
+    throw new Error(`invalid ${name}: ${allowReferralQuery ? 'use the https:// link with only its referral code as query' : 'use an https:// page without query or fragment'}`)
   }
 }
 export function url(value: unknown, name: string): string { return routeUrl(value, name, false) }
@@ -116,6 +123,7 @@ class Fields {
   columns: Data
   names: Data
   allowSameName: boolean
+  used = new Set<string>()
 
   constructor(columns: Data, names: Data, allowSameName: boolean) {
     this.columns = columns
@@ -124,6 +132,7 @@ class Fields {
   }
   value(name: string): unknown {
     const column = owns(this.names, name) ? string(this.names[name], 'mapped column') : name
+    this.used.add(column)
     return (this.allowSameName || owns(this.names, name)) && owns(this.columns, column) ? this.columns[column] : undefined
   }
   text(name: string, max?: number): string { return string(this.value(name), name, max) }
@@ -154,10 +163,12 @@ function parseTerms(f: Fields): Rows['terms'][number] {
 }
 function parsePartner(f: Fields): Rows['partners'][number] {
   const endedAt = f.optional('endedAt')
+  const noContact = f.optional('noContact')
   return {
     ...common(f), name: f.text('name'), termsId: f.text('termsId'),
     acceptedAt: f.date('acceptedAt'), contacts: [],
     ...(endedAt === undefined ? {} : { endedAt: date(endedAt, 'endedAt') }),
+    ...(noContact === undefined ? {} : { noContact }),
   }
 }
 function parseClaim(f: Fields): ImportedClaim {
@@ -176,7 +187,7 @@ function parseFact(f: Fields): ImportedFact {
   if ((kind === 'sale') !== (saleId === row.id)) throw new Error('sale and fact IDs do not agree')
   const saleType = kind === 'sale' ? f.choice('saleType', ['first', 'renewal']) : undefined
   const originalSaleId = f.optional('originalSaleId')
-  if ((saleType === 'renewal') !== (originalSaleId !== undefined)) throw new Error('invalid originalSaleId')
+  if ((saleType === 'renewal') !== (originalSaleId !== undefined)) throw new Error('invalid originalSaleId: a renewal needs originalSaleId and other rows leave it out')
   return {
     ...row, kind, saleId, customer: f.text('customer'), offering: f.text('offering'),
     claimId: f.text('claimId'), occurredAt: f.date('occurredAt'), cents: f.int('cents', 1), mode: 'shadow',
@@ -189,7 +200,7 @@ function parseEntry(f: Fields): Entry {
   const adjustsEntryId = f.optional('adjustsEntryId')
   const cents = f.int('cents', Number.MIN_SAFE_INTEGER)
   const status = f.choice('status', ['due', 'pending', 'provider-held'])
-  if ((cents < 0) !== (adjustsEntryId !== undefined)) throw new Error('invalid adjustment reference')
+  if ((cents < 0) !== (adjustsEntryId !== undefined)) throw new Error('invalid adjustment reference: negative cents need adjustsEntryId and other entries leave it out')
   if (cents < 0 && status !== 'due') throw new Error('adjustment must be due')
   return {
     ...common(f), partnerId: f.text('partnerId'), status, cents, occurredAt: f.date('occurredAt'),
@@ -279,7 +290,7 @@ function csv(input: string): Data[] {
 }
 
 function tableRows<T extends Row>(raw: Data, mapping: Data, source: Source, table: Table,
-                                  parse: (fields: Fields) => T, issues: Issue[]): T[] {
+                                  parse: (fields: Fields) => T, issues: Issue[], dropped: Dropped): T[] {
   if (!owns(raw, table)) return []
   const names = {
     ...(source === 'custom' ? {} : { sourceId: profile[source][table] }),
@@ -296,6 +307,7 @@ function tableRows<T extends Row>(raw: Data, mapping: Data, source: Source, tabl
   const ids = new Set<string>()
   const sourceIds = new Set<string>()
   const result: T[] = []
+  const unread = new Set<string>()
   for (const [i, record] of records.entries()) {
     let sourceId: string | undefined
     try {
@@ -306,30 +318,36 @@ function tableRows<T extends Row>(raw: Data, mapping: Data, source: Source, tabl
       ids.add(row.id)
       sourceIds.add(row.sourceId)
       result.push(row)
+      for (const column of Object.keys(f.columns)) if (!f.used.has(column)) unread.add(column)
     } catch (error) {
       issues.push({ table, row: i + 1, sourceId, reason: (error as Error).message })
     }
   }
+  if (unread.size) dropped[table] = shownNames([...unread], 40)
   return result.sort((a, b) => a.sourceId < b.sourceId ? -1 : Number(a.sourceId !== b.sourceId))
 }
 
-export function parseRows(input: Data, source: Source): { rows: Rows; issues: Issue[] } {
+/** Columns read by no field. The agent decides whether they matter. */
+export type Dropped = Partial<Record<Table, ReturnType<typeof shownNames>>>
+
+export function parseRows(input: Data, source: Source): { rows: Rows; issues: Issue[]; dropped: Dropped } {
   const raw = object(input.rows, 'rows')
   const mapping = input.mapping === undefined ? {} : object(input.mapping, 'mapping')
   if ([...Object.keys(raw), ...Object.keys(mapping)].some(key => !tables.includes(key as Table))) {
     throw new Error('unknown migration table')
   }
   const issues: Issue[] = []
+  const dropped: Dropped = {}
   const rows: Rows = {
-    terms: tableRows(raw, mapping, source, 'terms', parseTerms, issues),
-    partners: tableRows(raw, mapping, source, 'partners', parsePartner, issues),
-    claims: tableRows(raw, mapping, source, 'claims', parseClaim, issues),
-    facts: tableRows(raw, mapping, source, 'facts', parseFact, issues),
-    entries: tableRows(raw, mapping, source, 'entries', parseEntry, issues),
-    settlements: tableRows(raw, mapping, source, 'settlements', parseSettlement, issues),
-    routes: tableRows(raw, mapping, source, 'routes', parseRoute, issues),
+    terms: tableRows(raw, mapping, source, 'terms', parseTerms, issues, dropped),
+    partners: tableRows(raw, mapping, source, 'partners', parsePartner, issues, dropped),
+    claims: tableRows(raw, mapping, source, 'claims', parseClaim, issues, dropped),
+    facts: tableRows(raw, mapping, source, 'facts', parseFact, issues, dropped),
+    entries: tableRows(raw, mapping, source, 'entries', parseEntry, issues, dropped),
+    settlements: tableRows(raw, mapping, source, 'settlements', parseSettlement, issues, dropped),
+    routes: tableRows(raw, mapping, source, 'routes', parseRoute, issues, dropped),
   }
-  return { rows, issues }
+  return { rows, issues, dropped }
 }
 
 export function byId<T extends { id: string }>(rows: T[]): Map<string, T> {

@@ -59,10 +59,10 @@ function visibleTerms(book: Book, partner: Partner, role: Role) {
 
 function trackingLinks(book: Book, partnerId: string, now: number) {
   const links = []
-  for (const { partnerId: owner, id, url, code, expiresAt } of book.extra.tracking ?? []) {
+  for (const { partnerId: owner, id, url, code, expiresAt, sharedUrl } of book.extra.tracking ?? []) {
     if (owner !== partnerId || !isId(id) || !isHttpsUrl(url) ||
         typeof expiresAt !== 'string' || !(millis(expiresAt) > now)) continue
-    links.push({ id, url, expiresAt, ...(nonempty(code) ? { code } : {}) })
+    links.push({ id, url, expiresAt, ...(nonempty(code) ? { code } : {}), ...(isHttpsUrl(sharedUrl) ? { sharedUrl } : {}) })
   }
   return links
 }

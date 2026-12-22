@@ -32,6 +32,9 @@ import {
 import type { Application, Delivery, Invite, Offer } from './records.ts'
 import { offerInput, routeOffer, sameOffer, setMembership } from './set.ts'
 
+const noContact = (book: Book, partnerId: string) =>
+  book.extra['partner.no_contact']?.find(row => row.partnerId === partnerId)
+
 function invitations(book: Book): Invite[] {
   return records(book).filter(entry => entry.kind === 'invite')
 }
@@ -119,6 +122,14 @@ function recordDelivery(book: Book, invite: Invite, status: unknown, evidence: s
   return structuredClone(inviteView(book, invite, at))
 }
 
+// A recorded no-contact choice stops an invitation. If the person later asks
+// for access themselves, partner.set_membership records it with that request.
+function checkContactAllowed(book: Book, partnerId: string): void {
+  if (noContact(book, partnerId)) {
+    throw new Error('This partner asked not to be contacted, so no invitation was prepared. If they ask for access themselves, add their contact with partner.set_membership and that request as evidence')
+  }
+}
+
 const invitePartner: Command = (book, input, ctx) => {
   const actor = companyActor(ctx)
   const at = utc(ctx.now, 'now')
@@ -130,6 +141,7 @@ const invitePartner: Command = (book, input, ctx) => {
     return recordDelivery(book, previous, input.deliveryStatus, required(input.evidence, 'evidence'), actor, at)
   }
   const offer = offerInput(input, id, actor, at)
+  checkContactAllowed(book, offer.partnerId)
   if (previous && input.ownerEmail === undefined) offer.ownerEmail = previous.ownerEmail
   const expiresAt = utc(input.expiresAt, 'expiresAt')
   const resendOf = optional(input.resendOf, 'resendOf')
@@ -221,7 +233,7 @@ function partnerView(book: Book, partner: Partner, ctx: Context, actor: string, 
     const acceptance = history.filter(entry => entry.kind === 'acceptance')
     const relatedInvites = invitations(book).filter(invite => invite.partnerId === partner.id ||
       acceptance.some(entry => entry.source === 'invite' && entry.sourceId === invite.id))
-    return { partner, terms: version, termsHistory, ownerEmail: ownerEmail(book, partner.id),
+    return { partner, noContact: noContact(book, partner.id) ?? null, terms: version, termsHistory, ownerEmail: ownerEmail(book, partner.id),
       history: history.filter(entry => entry.kind !== 'invite'),
       invitations: relatedInvites.map(invite => inviteView(book, invite, now)) }
   }

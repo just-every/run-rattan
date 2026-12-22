@@ -27,7 +27,7 @@
  * and acceptance evidence describe historical events. Partner contacts start
  * empty pending the portal's identity proof. Facts support collected sales,
  * first-sale-linked renewals and refunds with explicit sourceMode "live".
- * Applied history uses shadow facts. Entries carry historical commission or
+ * Entries carry historical commission or
  * opening amounts. Settlements are receipt allocations with stable canonical IDs,
  * one per entry and receipt allocation, with only settled amounts credited.
  *
@@ -46,20 +46,21 @@
  * observedAt, cutoffEvidence, futureFundingEvidence and funding. Supply one
  * funding row per partner with partnerId, dueCents, owner (incumbent or rattan)
  * and evidence. A positive Rattan assignment requires incumbentExclusionEvidence.
- * Pending and provider-held amounts remain with the incumbent. Only new events
+ * With carry (see carry.ts) the applied rows also become the live programme.
+ * Without it pending amounts remain with the incumbent. Only new events
  * strictly after cutoff belong to the new routing plan. rollback takes
  * migrationId, rollbackCutoff, rollbackEvidence and fundingEvidence for the
  * exclusive funding of the intervening period. Restore applies to new events
  * strictly after rollbackCutoff and retains historical funding and provenance.
  *
- * Applied rows live in book.extra.migration. The host must archive this
- * namespace, consume only the current applied snapshot per source account for
- * opening balances, and enforce active route and funding manifests at dispatch.
+ * Applied rows live in book.extra.migration until a carried activation. After
+ * that the live books hold them and the migration.apply revision keeps the export.
  * These commands record decisions. The host and agent own source and control
  * verification, identity proof, routing readback, and any authorized live work.
  */
 import { isCompany } from '../access.ts'
 import type { Book, Commands, Context, Data } from '../model.ts'
+import { carry, carryPlan, condense, leavePlan, rehearse } from './carry.ts'
 import { compare, summarize, validate } from './close.ts'
 import type { Close } from './close.ts'
 import { byId, date, integer, list, object, oneOf, parseRows, routeKey, sources, string, tables, url } from './rows.ts'
@@ -95,6 +96,7 @@ interface Stage extends Data {
   reconciliations: (Reconciliation & { recorded: Stamp })[]
   applied?: Stamp & { reconciliationId: string }
   activation?: Stamp & { plan: ReturnType<typeof activationPlan> }
+  carried?: ReturnType<typeof openLive>
   rollback?: Stamp & { cutoff: string; evidence: string; fundingEvidence: string }
 }
 
@@ -162,6 +164,11 @@ function preview(book: Book, input: Data, ctx: Context) {
     }),
   }
   if (manifest.cutoff > recorded.at) throw new Error('cutoff is in the future')
+  if (stages(book).some(row => row.carried && inScope(row.manifest, manifest))) {
+    throw new Error('this account already went live here. Record its later payments with source.reconcile')
+  }
+  const leave = leavePlan(input.leave)
+  if (input.brief !== undefined && typeof input.brief !== 'boolean') throw new Error('brief must be true or false')
   const mapped = parseRows(input, manifest.source)
   const { rows } = mapped
   const issues = [...mapped.issues, ...validate(rows, manifest.cutoff)]
@@ -169,7 +176,10 @@ function preview(book: Book, input: Data, ctx: Context) {
   const close = issues.length ? null : summarize(rows)
   const existing = stages(book).find(row => row.id === id ||
     (inScope(row.manifest, manifest) && row.manifest.snapshotId === manifest.snapshotId))
-  if (existing) {
+  // Nothing was compared or applied yet, so a corrected preview replaces the draft.
+  if (existing?.id === id && !existing.reconciliations.length && !existing.applied) {
+    Object.assign(existing, { manifest, rows, issues: json(issues), close, preview: recorded })
+  } else if (existing) {
     if (existing.id !== id || !same(existing.manifest, manifest) ||
         !same(existing.rows, rows) || !same(existing.issues, issues)) throw new Error('snapshot identity already used')
   } else {
@@ -185,10 +195,13 @@ function preview(book: Book, input: Data, ctx: Context) {
     status: route.disposition === 'retain' ? 'retained' : 'verification-required', reason: route.reason,
   }))
   return json({
-    migrationId: id, manifest, rows, issues, close, routeContinuity, previousMigrationId: prior?.id ?? null,
-    changes: changeSummary(prior?.rows, rows),
+    migrationId: id, manifest, issues, previousMigrationId: prior?.id ?? null,
+    // The caller already holds a large export. Its own rows would fill the reply.
+    ...(!input.brief && { rows, close, routeContinuity, changes: changeSummary(prior?.rows, rows) }),
     counts: Object.fromEntries(tables.map(table => [table, rows[table].length])),
-    portalClaimsRequired: rows.partners.filter(row => !row.endedAt).map(row => row.id),
+    droppedColumns: mapped.dropped,
+    ...(close && { carry: rehearse(book, { id, rows, cutoff: manifest.cutoff, close }, leave, ctx) }),
+    portalClaimsRequired: rows.partners.filter(row => !row.endedAt && !row.noContact).map(row => row.id),
   })
 }
 
@@ -314,7 +327,7 @@ function apply(book: Book, input: Data, ctx: Context) {
         checkReplacement(old.rows, stage.rows)
       } else {
         for (const table of ['partners', 'facts', 'entries', 'settlements'] as const) {
-          const ids = new Set(old.rows[table].map(row => row.id))
+          const ids = new Set((old.carried && table === 'facts' ? book.facts : old.rows[table]).map(row => row.id))
           if (stage.rows[table].some(row => ids.has(row.id))) throw new Error(`canonical ${table} overlap with another source account`)
         }
       }
@@ -361,7 +374,17 @@ function activationPlan(stage: Stage, input: Data, recorded: Stamp) {
     reconciliationId: latest.id, cutoff, observedAt, cutoffEvidence: string(input.cutoffEvidence, 'cutoffEvidence'),
     futureFundingEvidence: string(input.futureFundingEvidence, 'futureFundingEvidence'),
     funding, routing,
+    ...(input.carry === undefined ? {} : { carry: carryPlan(input.carry) }),
   }
+}
+
+function openLive(book: Book, stage: Stage, plan: ReturnType<typeof activationPlan>, ctx: Context) {
+  const { problems, ...result } = carry(book, { id: stage.id, rows: stage.rows, cutoff: plan.cutoff,
+    observedAt: plan.observedAt, close: stage.close!, funding: plan.funding }, plan.carry!, ctx)
+  if (problems.length) {
+    throw new Error(`Nothing went live. ${problems.length} to resolve: ${problems.slice(0, 8).join('. ')}`)
+  }
+  return result
 }
 
 function activate(book: Book, input: Data, ctx: Context) {
@@ -386,8 +409,13 @@ function activate(book: Book, input: Data, ctx: Context) {
       }
     }
     stage.activation = { ...recorded, plan }
+    if (plan.carry) {
+      stage.carried = openLive(book, stage, plan, ctx)
+      condense(stage)
+    }
   }
-  return json({ migrationId: stage.id, activation: stage.activation })
+  return json({ migrationId: stage.id, activation: stage.activation, live: stage.carried ?? null,
+    ...(!stage.carried && { notice: 'This records the cutover only. No partner, link, code, customer credit or balance is live here.' }) })
 }
 
 function rollback(book: Book, input: Data, ctx: Context) {
@@ -401,7 +429,13 @@ function rollback(book: Book, input: Data, ctx: Context) {
   if (stage.rollback) {
     if (stage.rollback.cutoff !== cutoff || stage.rollback.evidence !== evidence ||
         stage.rollback.fundingEvidence !== fundingEvidence) throw new Error('snapshot already rolled back with different evidence')
-  } else stage.rollback = { ...recorded, cutoff, evidence, fundingEvidence }
+  } else {
+    stage.rollback = { ...recorded, cutoff, evidence, fundingEvidence }
+    // Carried links and codes stop earning here from the moment the incumbent takes over again.
+    for (const link of book.extra.tracking ?? []) {
+      if (link.migrationId === stage.id && String(link.expiresAt) > cutoff) link.expiresAt = cutoff
+    }
+  }
   const prior = new Map(stage.reconciliations.at(-1)!.continuity.checks.map(check => [check.routeId, check]))
   const restore = stage.activation.plan.routing.map(route => {
     const check = prior.get(route.routeId)!
@@ -410,7 +444,16 @@ function rollback(book: Book, input: Data, ctx: Context) {
       partnerRef: check.previousPartnerRef, evidence: check.previousEvidence,
     }
   })
-  return json({ migrationId: stage.id, rollback: stage.rollback, restore, funding: stage.activation.plan.funding })
+  // The incumbent never saw these. Enter them there so no partner loses a sale.
+  const since = stage.activation.plan.cutoff
+  const sinceCutover = stage.carried ? {
+    payments: book.facts.filter(fact => fact.mode === 'live' && fact.occurredAt > since)
+      .map(({ id, saleId, kind, customer, cents, occurredAt }) => ({ id, saleId, kind, customer, cents, occurredAt })),
+    receipts: book.receipts.filter(row => row.occurredAt > since && !row.id.startsWith(stage.id + '/'))
+      .map(({ id, batchId, status, cents, occurredAt }) => ({ id, batchId, status, cents, occurredAt })),
+  } : undefined
+  return json({ migrationId: stage.id, rollback: stage.rollback, restore, funding: stage.activation.plan.funding,
+    ...(sinceCutover && { sinceCutover }) })
 }
 
 export const commands: Commands = {
