@@ -317,7 +317,7 @@ export function carry(book: Book, move: Move, input: CarryPlan, ctx: Context) {
 /**
  * The live books now hold every carried record, and the revision written by
  * migration.apply keeps the whole snapshot. Keep only what a retry or rollback
- * reads, because the programme is stored as one value with a fixed limit.
+ * reads, because every later call reads the whole programme.
  */
 export function condense(stage: { rows: Rows; close: Close | null; reconciliations: unknown[] }) {
   stage.rows = { ...stage.rows, claims: [], facts: [], entries: [], settlements: [] }
@@ -325,24 +325,15 @@ export function condense(stage: { rows: Rows; close: Close | null; reconciliatio
   stage.reconciliations = stage.reconciliations.slice(-1)
 }
 
-// Cloudflare D1 refuses a larger value, and each revision stores the whole programme.
-const storageLimit = 2_000_000
-
 /** The same carry on a copy with the source's own terms, so an agent can see problems before any cutover. */
 export function rehearse(book: Book, move: Omit<Move, 'observedAt' | 'funding'>, leave: CarryPlan['leave'], ctx: Context) {
   const copy = structuredClone(book)
   for (const { sourceId: _, ...row } of move.rows.terms) if (!copy.terms.some(terms => terms.id === row.id)) copy.terms.push(row as Terms)
   const { problems, ...result } = carry(copy, { ...move, observedAt: move.cutoff, funding: [] },
     { evidence: 'rehearsal', linksExpireAt: ctx.now, leave, disputes: [] }, ctx)
-  const stage = copy.extra.migration?.find(row => row.id === move.id)
-  if (stage) condense(stage as unknown as Parameters<typeof condense>[0])
-  const estimatedBytes = new TextEncoder().encode(JSON.stringify(copy)).length
-  if (estimatedBytes > storageLimit) {
-    problems.push(`the programme would need about ${estimatedBytes} bytes and storage takes ${storageLimit}. Leave claims for customers who have cancelled and are past any refund`)
-  }
   const summary: Data = {
     ready: problems.length === 0, problems: problems.slice(0, 20), problemCount: problems.length,
-    carried: result.carried, endedButEarning: result.endedButEarning, owedAtSource: result.owedAtSource, left: result.left, storage: { estimatedBytes, limitBytes: storageLimit },
+    carried: result.carried, endedButEarning: result.endedButEarning, owedAtSource: result.owedAtSource, left: result.left,
   }
   return summary
 }

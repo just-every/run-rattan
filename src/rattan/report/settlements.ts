@@ -1,5 +1,5 @@
 import type { Book, Line, Receipt } from '../model.ts'
-import { verifiedWithholding, type ReportContext } from './withheld.ts'
+import { receiptTimes, verifiedWithholding, type ReportContext } from './withheld.ts'
 import { nonblank, sum, utc } from './filters.ts'
 import type { Filters } from './filters.ts'
 
@@ -45,6 +45,7 @@ export function settlements(
 
   const batchRows = []
   const receiptRows = []
+  const timed = { ...ctx, recordedAt: receiptTimes(book) }
   for (const batch of batches.values()) {
     if (batch.mode !== filters.mode || !filters.partner(batch.partnerId) || !filters.asOf(batch.cutoff)) continue
     const cutoff = utc(batch.cutoff)!
@@ -55,7 +56,7 @@ export function settlements(
     // must never provide support for a receipt.
     const withheldOnly = batch.cents === 0 && Array.isArray(batch.lineIds) && lineIds.length === 0
       && batchReceipts.size === 0 && !undatedReceipts.has(batch.id)
-      && verifiedWithholding(book, batch, lines, ctx)
+      && verifiedWithholding(book, batch, lines, timed)
     const supported = withheldOnly || Number.isSafeInteger(batch.cents) && batch.cents > 0 && lineIds.length > 0
       && lineIds.length === batch.lineIds.length
       && batchLines.every(line => line && line.partnerId === batch.partnerId

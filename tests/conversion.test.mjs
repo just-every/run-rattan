@@ -1,3 +1,4 @@
+import { savedBook } from './saved.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
@@ -64,8 +65,7 @@ test('March introductions turn into first customers, repeats and distinct refund
   assert.equal((await run({ ...cohort, outcomesThrough: '2026-05-01' })).cohort.totals.fullFirstRefundCount, 2)
 
   // Independent raw facts, posted lines, claim milestones and effective recognition on the same revision.
-  const { body } = await state.env.DB.prepare('SELECT body FROM rattan_revisions WHERE revision=?').bind(revision()).first()
-  const book = JSON.parse(body)
+  const book = await savedBook(state.env.DB)
   for (const referral of referrals) {
     const stages = book.extra['claims.milestones'].filter(m => m.claimId === referral.claimId && m.occurredAt <= cutoff)
     assert.deepEqual(referral.milestones.map(m => m.id), stages.map(m => m.id))

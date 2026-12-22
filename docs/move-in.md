@@ -6,7 +6,7 @@ An agent can move a programme from Rewardful, FirstPromoter, PartnerStack or ano
 
 Get the export and pick a cutoff, such as the end of a month in UTC. Rewardful sends its export on request, and its API lists the same records. Remove rows repeated across pages. Refund dates are often missing, so take them from the billing tool. Use the billing tool’s own payment and refund IDs as `id`.
 
-Send everything to `rattan.migration.preview`. Fix each row in `issues`. `droppedColumns` lists columns nothing read. `carry` shows whether the move would work, what would arrive, each problem by record and how much storage it takes. Correct the rows and send them again under the same IDs until you reconcile.
+Send everything to `rattan.migration.preview`. Fix each row in `issues`. `droppedColumns` lists columns nothing read. `carry` shows whether the move would work, what would arrive and each problem by record. Correct the rows and send them again under the same IDs until you reconcile.
 
 - Set `noContact` on a partner who asked to be left alone. They keep earning, and `rattan.partner.invite` refuses to write to them.
 - Set `endedAt` on a disabled partner and list their claims in `leave`. `carry.endedButEarning` names ended partners whose customers would still earn. `owedAtSource` names money those claims already earned. Rattan will not pay it, so settle it with the partner before the old tool closes.

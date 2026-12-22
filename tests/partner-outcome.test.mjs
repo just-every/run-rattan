@@ -1,3 +1,4 @@
+import { savedBook } from './saved.mjs'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -331,7 +332,7 @@ for(const refundFirst of [true,false]){
     // Append independent synthetic copies after all command replays. The original
     // preparation revisions remain intact, including the pre-final-refund one.
     const db=p.state.env.DB
-    const saved=await db.prepare('SELECT revision,body FROM rattan_revisions ORDER BY revision DESC LIMIT 1').first()
+    const saved={revision:await db.prepare('SELECT MAX(revision) AS revision FROM rattan_revisions').first('revision'),body:JSON.stringify(await savedBook(db))}
     const id='held-refund-034'
     const missed=[]
     let revision=saved.revision
