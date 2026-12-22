@@ -1,3 +1,4 @@
+import { savedBook, rewrite, rewriteSql } from './saved.mjs'
 import { withheldClasses, withdrawnApproval } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -83,8 +84,8 @@ test('export approval follows one preparation across a shadow sale, a stale hold
   assert.equal((await before.approve()).code,'approval_evidence_changed')
   // Replace both the preparation and its later copy. Both are consistent,
   // but the evidence approved at this same revision and amount has changed.
-  await s.env.DB.prepare(`UPDATE rattan_revisions SET body=json_set(body,'$.batches[0].cutoff','2026-03-02T00:00:00.000Z')
-    WHERE json_extract(body,'$.batches[0].id')='close'`).run()
+  const original=await s.env.DB.prepare("SELECT revision FROM rattan_revisions WHERE operation='payout.prepare'").first('revision')
+  await rewrite(s.env.DB,book=>{book.batches[0].cutoff='2026-03-02T00:00:00.000Z'},original)
   assert.equal((await after.approve()).code,'approval_evidence_changed')
   const request=args(batch)
   const fresh=await hold(s,request)
@@ -335,7 +336,8 @@ test('invalid selectors, ambiguous preparation and inconsistent history cannot b
     await invalid(data,JSON.stringify(data))
   }
   const db=s.env.DB
-  const {revision,body}=await db.prepare('SELECT revision,body FROM rattan_revisions ORDER BY revision DESC LIMIT 1').first()
+  const revision=await db.prepare('SELECT MAX(revision) AS revision FROM rattan_revisions').first('revision')
+  const body=JSON.stringify(await savedBook(db))
   const replace=value=>db.prepare('UPDATE rattan_revisions SET body=? WHERE revision=?').bind(value,revision).run()
   for(const [label,alter] of Object.entries({
     'ambiguous batch':b=>b.batches.push({...b.batches[0],mode:'shadow'}),
@@ -373,8 +375,7 @@ test('replacing evidence after admission returns no statement, review or usage',
   await s.adopt(inspectionPolicy('review'))
   await s.env.DB.prepare(`CREATE TRIGGER replace_export AFTER INSERT ON agent_door_usage
     WHEN NEW.agent='recorder' BEGIN
-      UPDATE rattan_revisions SET body=json_set(body,'$.batches[0].cutoff','2026-03-02T00:00:00.000Z')
-      WHERE revision=(SELECT MAX(revision) FROM rattan_revisions);
+      ${await rewriteSql(s.env.DB,book=>{book.batches[0].cutoff='2026-03-02T00:00:00.000Z'})};
     END`).run()
   const reply=await inspect(s,args(batch))
   assert.deepEqual(await withheldClasses(s,reply),sensitive)
@@ -570,7 +571,8 @@ test('a book stripped down to an apparently valid zero close is not the retained
   await shadow()
   await s.adopt(inspectionPolicy('approval'))
   const db=s.env.DB
-  const {revision,body}=await db.prepare('SELECT revision,body FROM rattan_revisions ORDER BY revision DESC LIMIT 1').first()
+  const revision=await db.prepare('SELECT MAX(revision) AS revision FROM rattan_revisions').first('revision')
+  const body=JSON.stringify(await savedBook(db))
   for(const [name,alter] of Object.entries({
     'stripped allocation':book=>{
       Object.assign(book.batches[0],{lineIds:[],cents:0})
@@ -611,8 +613,7 @@ test('approval binds the current fee evidence without disclosing transfer or con
   await s.adopt(inspectionPolicy('approval'))
   const pending=await hold(s,args(batch))
   assert.doesNotMatch(JSON.stringify(pending.approval.summary),/finance\/partial|billing\/sale|@/)
-  await s.env.DB.prepare(`UPDATE rattan_revisions SET body=json_set(body,'$.extra."payout.receipts"[0].feeCents',26)
-    WHERE revision=(SELECT MAX(revision) FROM rattan_revisions)`).run()
+  await rewrite(s.env.DB,book=>{book.extra['payout.receipts'][0].feeCents=26})
   assert.equal((await pending.approve()).code,'approval_evidence_changed')
   assert.deepEqual(await reservations(s),[])
 })

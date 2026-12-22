@@ -2,9 +2,12 @@
 // The agent works through the signed door. The owner's, a partner's and the old tool's own steps are marked.
 // RATTAN_BUILT_WORKER=1 runs the emitted Worker. RATTAN_MOVE_TRACE=<file> keeps every call and answer.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { wholeSql } from '../scripts/whole-programme.mjs'
 import { cutoff, inbox } from './moving-company/company.mjs'
 import { byId, migrationId, moveIn, offering } from './moving-company/move.mjs'
+import { savedBook } from './saved.mjs'
 
 const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0)
 
@@ -147,28 +150,55 @@ test('A moved company can go back, and a misspelled field is named before anythi
 })
 
 const previous = process.env.RATTAN_BUILT_WORKER === '1' && process.env.RATTAN_BASE_WORKER
-test('The previous release reads the same balances from a moved store, and the way back loses nothing', { skip: !previous }, async t => {
-  const { call, attempt, day, live, funding, rows, store } = await moveIn(t)
-  const balances = async () => (await call('report.run', { mode: 'live', start: '2029-01-01T00:00:00Z', end: '2031-11-01T00:00:00Z' })).balances
-  const before = await balances()
-  await store.reopen(previous)
+test('The previous release refuses a changed programme, takes it back whole and returns it with equal balances', { skip: !previous }, async t => {
+  const { call, attempt, day, live, funding, store } = await moveIn(t)
+  const db = () => store.env.DB
+  const all = async () => (await db().prepare('SELECT * FROM rattan_revisions ORDER BY revision').all()).results
+  const money = async () => {
+    const { lines, batches, receipts, facts, decisions, partners } = await savedBook(db())
+    return { lines, batches, receipts, facts, decisions, partners }
+  }
+  const report = () => call('report.run', { mode: 'live' })
+  const pay = (id, occurredAt) => ({ id, saleId: id, kind: 'sale', customer: 'cus_' + id, offering, occurredAt, mode: 'live', cents: 4900, evidence: 'stripe/' + id })
+  const own = funding.find(row => row.owner === 'rattan'), [paid, returned, open] = live.awaitingIncumbent
   await day('2031-11-03T17:00:00Z')
-  assert.deepEqual(await balances(), before)
-  // It pays nobody a carried balance, and it can record the old tool's last payment.
-  const own = funding.find(row => row.owner === 'rattan'), [paid, open] = live.awaitingIncumbent
-  for (const { partnerId } of [own, open]) assert.match((await attempt('payout.prepare', { id: 'back-' + partnerId, partnerId, mode: 'live', cutoff })).refused.reason, /funding cutoff/)
+  await call('source.reconcile', { facts: [pay('ch_new', '2031-11-03T10:00:00Z')] })
+  await call('payout.record_receipts', { id: 'returned', batchId: returned.batchId, status: 'failed', cents: 0, evidence: returned.evidence, occurredAt: '2031-11-02T15:00:00Z' })
+  await call('payout.prepare', { id: 'here', partnerId: returned.partnerId, mode: 'live', cutoff })
+  assert.equal((await call('payout.prepare', { id: 'small', partnerId: own.partnerId, mode: 'live', cutoff })).availableToSubmitCents, 0)
+  const before = await money(), { balances, exceptions } = await report(), kept = await all()
+
+  await store.reopen(previous)
+  const refused = [['workspace.read'], ['report.run', { mode: 'live' }], ['source.reconcile', { facts: [pay('ch_lost', '2031-11-03T11:00:00Z')] }], ['commission.reconcile'],
+    ['payout.prepare', { id: 'lost', partnerId: own.partnerId, mode: 'live', cutoff }], ['draft.save', { id: 'lost', programme: 'lost' }], ['migration.rollback', { migrationId, rollbackCutoff: '2031-11-03T12:00:00Z', rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' }]]
+  for (const [name, data] of refused) assert.ok((await attempt(name, data)).refused, name)
+  assert.deepEqual(await all(), kept)
+  // The command in scripts/whole-programme.mjs reads from the last whole revision only.
+  const select = readFileSync(new URL('../scripts/whole-programme.mjs', import.meta.url), 'utf8').match(/--command "(SELECT [^"]+)"/)[1]
+  const { results } = await db().prepare(select).all()
+  await db().batch(wholeSql(results).split(/;\n/).filter(Boolean).map(statement => db().prepare(statement)))
+  await day('2031-11-03T17:30:00Z')
+  assert.deepEqual(await money(), before)
+  const older = await report()
+  assert.deepEqual(older.balances, balances)
+  // It cannot read how a batch was prepared on the newer version, so it exports none and flags one that pays nothing.
+  assert.deepEqual(older.exceptions, [...exceptions, { code: 'batch_not_reconciled', recordId: 'small', partnerId: own.partnerId }])
+  // It goes on with the old tool's last payment and the batch prepared before.
   await call('payout.record_receipts', { id: 'october', batchId: paid.batchId, status: 'settled', cents: paid.cents, evidence: paid.evidence, occurredAt: '2031-11-02T15:00:00Z' })
-  // It counts a refund the move left out if a feed sends it again. The next record here takes it out.
-  const refund = rows.facts.find(fact => fact.kind === 'refund' && live.left.some(row => row.payment && row.id === fact.id))
-  const { saleId, customer, occurredAt, cents } = refund, record = { offering, mode: 'live', occurredAt, cents, evidence: 'stripe/again' }
-  const corrections = async () => (await call('commission.preview', {})).lines.filter(row => row.factId === refund.id).map(row => row.cents)
-  await call('source.reconcile', { facts: [{ ...record, id: refund.id, saleId, customer, kind: 'refund' }] })
-  assert.equal((await corrections()).length, 1)
+  await call('payout.record_receipts', { id: 'bank', batchId: 'here', status: 'settled', cents: returned.cents, evidence: 'bank/1', occurredAt: '2031-11-03T17:10:00Z' })
+  assert.match((await attempt('payout.prepare', { id: 'twice', partnerId: open.partnerId, mode: 'live', cutoff })).refused.reason, /unresolved/)
+  assert.match((await attempt('payout.export', { id: 'here' })).refused.reason, /preparation/)
+  const changed = await money(), settled = (await report()).balances
+
   await store.reopen()
   await day('2031-11-03T18:00:00Z')
-  await call('source.reconcile', { facts: [{ ...record, id: 'ch_next', saleId: 'ch_next', customer: 'cus_next', kind: 'sale', occurredAt: '2031-11-03T18:00:00Z' }] })
-  assert.deepEqual(await corrections(), [])
-  assert.deepEqual(await balances(), before)
-  assert.equal((await call('payout.prepare', { id: 'own', partnerId: own.partnerId, mode: 'live', cutoff })).availableToSubmitCents, 0)
-  await call('migration.rollback', { migrationId, rollbackCutoff: '2031-11-03T17:30:00Z', rollbackEvidence: 'rewardful/on', fundingEvidence: 'owner/rewardful' })
+  assert.deepEqual(await money(), changed)
+  const newer = await report()
+  assert.deepEqual([newer.balances, newer.exceptions], [settled, exceptions])
+  assert.equal((await call('payout.export', { id: 'here' })).settledCents, returned.cents)
+  await call('source.reconcile', { facts: [pay('ch_next', '2031-11-03T17:50:00Z')] })
+  assert.deepEqual((await money()).facts.map(row => row.id).slice(-1), ['ch_next'])
+  const { sinceCutover } = await call('migration.rollback', { migrationId, rollbackCutoff: '2031-11-03T17:55:00Z', rollbackEvidence: 'rewardful/on', fundingEvidence: 'owner/rewardful' })
+  assert.deepEqual(sinceCutover.payments.map(row => row.id), ['ch_new', 'ch_next'])
+  assert.deepEqual(sinceCutover.receipts.map(row => [row.id, row.cents]), [['bank', returned.cents]])
 })

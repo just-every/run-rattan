@@ -90,12 +90,33 @@ with `rer deploy --env-file FILE --set-secret` and the names that change.
 
 ## Programme size
 
-Each ledger revision retains the full programme as one D1 row. The row limit
-is 2,000,000 bytes. A synthetic close with 200 sale-and-refund pairs used
-1,003,319 bytes in the latest row. That mix reaches the ceiling near 398 pairs,
-with less room when source records or references are larger. Retained snapshots
-also accumulate across revisions. Use small trials and verify a storage migration
-and restore before onboarding a high-volume programme. [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
+Each revision is a row that holds what that change added or altered, so a
+programme can grow past the 2,000,000 bytes D1 allows in one row. An ordinary
+payment adds rows of about 700 bytes. A change too large for one row takes
+several, saved together or not at all. A programme saved whole by v0.1.28 or earlier needs no
+migration: its last whole revision stays where it is and the next change is
+added after it.
+
+A synthetic programme of 60 partners and 7,722 payments and refunds over five
+years held 20 MB. Ordinary calls on it took about one second and a report about
+three on a local store. No deployed database was measured. The programme is still read into the Worker for each call. Nothing
+larger has been measured, so time a report before going far past that. The
+database limit is 10 GB on a paid account and 500 MB on a free one.
+[D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
+
+Restore every row of `rattan_revisions` or none, with writes closed. A revision
+missing before the last one, or a large change missing its last row, stops every
+call. A backup that ends at an earlier change reads as the programme was then. Rows that no longer add up to the programme they recorded stop
+the next change instead of being saved over.
+
+v0.1.28 and earlier cannot read a programme once this version has changed it.
+They answer calls on its records with an error and save nothing. Take a backup before
+upgrading. To go back, close writes and run `scripts/whole-programme.mjs` before
+installing the older version. Its first lines give the commands. It works while
+the whole programme is under 2,000,000 bytes. Past that, stay on this version or
+restore the backup from before the upgrade. The older version pays and records
+batches prepared here, but cannot export their statements and reports one that
+pays nothing as not reconciled. Export those statements before going back.
 
 ## Agent access on retained stores
 

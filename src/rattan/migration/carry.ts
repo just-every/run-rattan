@@ -321,33 +321,12 @@ export function carry(book: Book, move: Move, input: CarryPlan, ctx: Context) {
 /**
  * The live books now hold every carried record, and the revision written by
  * migration.apply keeps the whole snapshot. Keep only what a retry or rollback
- * reads, because the programme is stored as one value with a fixed limit.
+ * reads, because every later call reads the whole programme.
  */
 export function condense(stage: { rows: Rows; close: Close | null; reconciliations: unknown[] }) {
   stage.rows = { ...stage.rows, claims: [], facts: [], entries: [], settlements: [] }
   if (stage.close) stage.close = { ...stage.close, periods: [] }
   stage.reconciliations = stage.reconciliations.slice(-1)
-}
-
-// Each revision stores the whole programme as one value. Cloudflare D1 refuses a row
-// over 2,000,000 bytes, and the row also holds who changed it and when.
-export const storageLimit = 1_999_000
-export const storedBytes = (book: Book) => new TextEncoder().encode(JSON.stringify(book)).length
-
-// The route checks, funding and last payments that reconcile and activate add. Preview has not seen them yet.
-function cutoverRecords({ rows, close }: Pick<Move, 'rows' | 'close'>) {
-  const routes = rows.routes.filter(route => route.disposition === 'transfer').map(({ id, kind, key, target, partnerId, termsId, evidence }) => ({
-    check: { routeId: id, checkedAt: evidence, observedKey: key, observedPartnerId: partnerId, observedOffering: evidence, observedTarget: target, ownerEvidence: evidence,
-      testEvidence: evidence, previousPartnerRef: partnerId, previousTarget: target, previousEvidence: evidence, matched: true },
-    route: { routeId: id, kind, key, target, partnerId, termsId, ownerEvidence: evidence, testEvidence: evidence },
-  }))
-  const settled = new Set(rows.settlements.filter(row => row.status === 'settled').map(row => row.entryId))
-  const lastPayments = rows.entries.filter(entry => entry.status === 'due' && !settled.has(entry.id)).map(({ id, partnerId, occurredAt, evidence }) => ({
-    lineId: id, saleId: id, factId: id, termsId: partnerId, basis: 100_000, cents: 10_000, remainingCents: 10_000, occurredAt, maturesAt: occurredAt,
-    reason: 'Collected revenue', factKind: 'sale', sourceEvidence: evidence, minimumCents: 10_000, hold: null, payableCents: 10_000,
-    receipt: { id: partnerId, batchId: partnerId, recordedAt: occurredAt, recordedBy: evidence },
-  }))
-  return { routes, lastPayments, funding: close.balances.map(({ partnerId, dueCents }) => ({ partnerId, dueCents, owner: 'incumbent', evidence: 'rewardful/last-run' })) }
 }
 
 /** The same carry on a copy with the source's own terms, so an agent can see problems before any cutover. */
@@ -356,15 +335,9 @@ export function rehearse(book: Book, move: Omit<Move, 'observedAt' | 'funding'>,
   for (const { sourceId: _, ...row } of move.rows.terms) if (!copy.terms.some(terms => terms.id === row.id)) copy.terms.push(row as Terms)
   const { problems, ...result } = carry(copy, { ...move, observedAt: move.cutoff, funding: [] },
     { evidence: 'rehearsal', linksExpireAt: '9999-12-31T23:59:59.999Z', leave, disputes: [] }, ctx)
-  const stage = copy.extra.migration?.find(row => row.id === move.id)
-  if (stage) condense(stage as unknown as Parameters<typeof condense>[0])
-  const estimatedBytes = storedBytes(copy) + new TextEncoder().encode(JSON.stringify([cutoverRecords(move), result])).length
-  if (estimatedBytes > storageLimit) {
-    problems.push(`the programme would need about ${estimatedBytes} bytes and storage takes ${storageLimit}. Leave claims for customers who have cancelled and are past any refund`)
-  }
   const summary: Data = {
     ready: problems.length === 0, problems: problems.slice(0, 20), problemCount: problems.length,
-    carried: result.carried, endedButEarning: result.endedButEarning, owedAtSource: result.owedAtSource, left: result.left, storage: { estimatedBytes, limitBytes: storageLimit },
+    carried: result.carried, endedButEarning: result.endedButEarning, owedAtSource: result.owedAtSource, left: result.left,
   }
   return summary
 }

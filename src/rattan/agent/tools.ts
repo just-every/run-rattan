@@ -22,7 +22,7 @@ import { withMoneyDisplay, type MoneyDisplay } from '../../modules/agent-door/pa
 import { commands as product } from '../commands.ts'
 import { eligibleAdmin, partnerTools, salesIntake } from './discovery.ts'
 import { companyScope, writeAuthority } from './authority.ts'
-import { type Admission, AuthorityChanged, Conflict, current, execute, payoutPreparation } from '../store.ts'
+import { type Admission, AuthorityChanged, Conflict, current, execute, payoutPreparation, programmeDigest } from '../store.ts'
 import { isCompany, scope } from '../access.ts'
 import type { Data, Commands } from '../model.ts'
 import { describe, facts, rosterMeasure } from './catalogue.ts'
@@ -111,7 +111,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
   }
   // The door passes the same arguments from classification through execution.
   // Keep concurrent calls separate, even when they share a batch or retry key.
-  const payoutBooks=new WeakMap<Data,{body:string;summary:PayoutSummary;preparation?:Admission}>()
+  const payoutBooks=new WeakMap<Data,{digest:string;summary:PayoutSummary;preparation?:Admission}>()
   return Object.keys(commands).sort().map((name):ToolDefinition=>{
     const {readOnly,area,classes,clauses}=describe(name)
     const delegation=companyScope(name)
@@ -134,7 +134,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         `rattan.${name} did not run: the person this agent acts for is no longer active here, or their role or email changed after this call was admitted.`,
         {next:'Nothing ran, so send the call again with the same idempotency_key; it is decided under the person\'s current access, and the door names the reason if they can no longer act here.'})
       const data={...(args.data??{})} as Data
-      const {book,revision}=await current(ctx.db)
+      const snapshot=await current(ctx.db)
+      const {book,revision}=snapshot
       const admin=delegation&&ctx.door==='mcp'&&ctx.consent
         ?await eligibleAdmin(book,person,businessMember):null
       try {
@@ -143,11 +144,11 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         if(person.role!=='owner'&&delegation&&ctx.scopes.includes(delegation)){
           if(!admin)throw Error()
           const context={actor:person.email,role:'delegate' as const,origin:ctx.origin,now}
-          return {context,data,book,revision,delegate:admin.id}
+          return {context,data,book,revision,snapshot,delegate:admin.id}
         }
         if(name==='partner.record_acceptance'||person.role!=='owner'&&offerInput(data)){
           const context=recipient(book,data,person.email,ctx.origin,now)
-          return {context,data,book,revision}
+          return {context,data,book,revision,snapshot}
         }
         const context=scope(book,person.email,person.role==='owner',data.partnerId,ctx.origin,now)
         if(!isCompany(context)){
@@ -160,7 +161,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           if(!readOnly&&typeof args.revision!=='string')throw stale(await membershipRevision(book,context))
           if(['claim.record_dispute','claim.explain','commission.explain'].includes(name))delete data.partnerId
         }
-        return {context,data,book,revision}
+        return {context,data,book,revision,snapshot}
       } catch(error) {
         if(error instanceof ToolRefusal)throw error
         let next='Check the required role in the operating guide.'
@@ -260,7 +261,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             :await payoutRevision(item)
           const {mode,cents}=item.batch
           const label=`${mode} batch · ${cents} USD cents · Evidence revision ${evidence}`
-          payoutBooks.set(args,{body:JSON.stringify(book),summary:{id:item.batch.id,label,cents},preparation:posted?.guard})
+          payoutBooks.set(args,{digest:await programmeDigest(book),summary:{id:item.batch.id,label,cents},preparation:posted?.guard})
           // One verified statement, independent of the size of the partner roster.
           if(exporting)return [{class:'sensitive',facts:{measure:1,kind:'payout statement'}}]
           return facts(classes,data,book,context,item)
@@ -292,7 +293,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       },
       async run(args,ctx){
         const access=await guard(args,ctx)
-        const {context,data,book,revision,delegate}=access
+        const {context,data,book,revision,snapshot,delegate}=access
         const source=offerInput(data)
         const scoped=isCompany(context)?undefined:(snapshot:typeof book)=>
           source?offerRevision(snapshot,source,context):membershipRevision(snapshot,context)
@@ -302,7 +303,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         if(binding&&args.revision!==undefined&&args.revision!==revision)throw binding.changed(ctx,revision)
         const proof=projection(args)?await cohortProof(ctx,access):undefined
         const finishPage=proof?await admitPage(ctx,data,proof,rosterMeasure(book)):undefined
-        // execute reloads the book. Bind the exact snapshot passed to the
+        // Here execute reloads the book. Bind the exact snapshot passed to the
         // projector, even if a replacement retained the numeric revision.
         let fixedRead:typeof proof
         const runCommands:Commands=proof?{...commands,[name]:async(snapshot,input,reader)=>{
@@ -315,12 +316,12 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         const admission=readOnly?undefined:writeAuthority(ctx,subject??null,context.role==='delegate')
         if(requiresPayoutEvidence&&admission){
           const classified=payoutBooks.get(args)
-          if(!classified||classified.body!==JSON.stringify(book))throw new ToolRefusal('revision_conflict',
+          if(!classified||classified.digest!==await programmeDigest(book))throw new ToolRefusal('revision_conflict',
             'The payout records changed during admission. Nothing was saved.',
             {current_revision:revision,next:'Export the batch again and check the transfer history before recording evidence.'})
           // Check the classified snapshot again on the final read or atomic append.
           admission.sql+=' AND EXISTS (SELECT 1 FROM rattan_revisions WHERE revision=? AND body=?)'
-          admission.bindings.push(revision,classified.body)
+          admission.bindings.push(revision,snapshot.saved)
           if(classified.preparation){
             admission.sql+=' AND '+classified.preparation.sql
             admission.bindings.push(...classified.preparation.bindings)
@@ -328,7 +329,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         }
         let outcome
         try {
-          outcome=await execute(ctx.db,runCommands,name,data,context,!readOnly&&!exporting,revision,scoped,admission)
+          outcome=await execute(ctx.db,runCommands,name,data,context,!readOnly&&!exporting,proof||exporting?revision:snapshot,scoped,admission)
         } catch (e) {
           if(e instanceof ToolRefusal)throw e
           if(e instanceof AuthorityChanged&&exporting)throw new ToolRefusal('forbidden',

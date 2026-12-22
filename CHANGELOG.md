@@ -1,5 +1,15 @@
 # Rattan changes
 
+## 0.1.29 · 2026-12-22
+
+A partner programme is no longer limited to 2 MB. Each change is now saved as what changed instead of a new copy of the whole programme, so payments, refunds and payouts go on past the old limit. Nothing is converted. It was tested up to 20 MB, five years of an invented company, where calls took one to three seconds on a local machine. It has not been measured on a deployed database.
+
+Take a backup before upgrading, because going back is not simply installing the old version. Existing programmes carry on from their last saved copy, and no call changes. rattan.migration.preview no longer shows storage, and no move is refused for its size. One export must still fit in one call of 1 MB. Calls get slower as a programme grows, so time a report before going far past 20 MB. A free Cloudflare D1 database holds 500 MB in total and a paid one 10 GB. Restore every row of rattan_revisions or none, with writes closed. Rattan refuses to work from a store with a missing revision. See [Programme size](https://github.com/just-every/run-rattan/blob/v0.1.29/OPERATIONS.md#programme-size).
+
+No new migrations. Before upgrading, pause imports, isolate traffic, drain writers and reconcile each native hold.
+
+To undo, close writes. Once v0.1.29 has changed a programme, v0.1.28 refuses to read it until scripts/whole-programme.mjs has been run with writes closed. Its first lines give the commands. Then restore signed v0.1.28 with matching source and keys on the same store. This works only while the whole programme is under 2,000,000 bytes. Past that, only a backup from before the upgrade goes back, without anything recorded since. With a moved programme, balances were equal on the way there and back. v0.1.28 records payments for batches prepared on v0.1.29, but cannot export their statements and reports one that pays nothing as not reconciled, so export those statements first. Returning to v0.1.29 needs no step. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+
 ## 0.1.28 · 2026-12-22
 
 An agent can move a running partner programme in from another tool. It previews the export, proves counts and balances against the old tool, and makes the programme live at an agreed cutoff. Partners keep their links, codes, customers, terms and unpaid balances. This was tested with one invented Rewardful programme. It has not been tried with a real account or with an export from FirstPromoter, PartnerStack or any other tool.

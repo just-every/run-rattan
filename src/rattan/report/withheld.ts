@@ -16,23 +16,29 @@ interface Preparation {
 
 export interface ReportContext extends Context {
   preparations?: Map<number, Preparation | null>
+  recordedAt?: Map<unknown, string | undefined>
 }
+
+// One report checks many preparations against the same receipts.
+export const receiptTimes = (book: Book) =>
+  new Map((book.extra['payout.receipts'] ?? []).map(row => [row.receiptId, utc(row.recordedAt)]))
 
 // Lines and receipts are appended. A correction can carry the original sale's
 // date, so use the counts in the retained revision to date its posting. Never
 // use the rows under review to decide which entries the planner should see.
 export async function reportContext(db: D1Database, revision: number, book: Book, ctx: Context): Promise<ReportContext> {
   if (!book.batches.some(batch => batch.cents === 0)) return ctx
-  const { results } = await db.prepare(`SELECT actor AS preparedBy, occurred_at AS preparedAt,
-    json_extract(body, '$.batches[#-1].id') AS id,
-    json_extract(body, '$.batches[#-1].partnerId') AS partnerId,
-    json_extract(body, '$.batches[#-1].mode') AS mode,
-    json_extract(body, '$.batches[#-1].cutoff') AS cutoff,
-    json_array_length(body, '$.batches') AS batchCount,
-    json_array_length(body, '$.lines') AS lineCount,
-    json_array_length(body, '$.receipts') AS receiptCount
-    FROM rattan_revisions WHERE operation='payout.prepare' AND revision<=?
-      AND json_extract(body, '$.batches[#-1].cents')=0`).bind(revision).all<Preparation>()
+  // A revision that keeps only its change records the prepared batch and the counts beside it.
+  const { results } = await db.prepare(`SELECT preparedBy, preparedAt, json_extract(batch, '$.id') AS id,
+    json_extract(batch, '$.partnerId') AS partnerId, json_extract(batch, '$.mode') AS mode,
+    json_extract(batch, '$.cutoff') AS cutoff, batchCount, lineCount, receiptCount
+    FROM (SELECT actor AS preparedBy, occurred_at AS preparedAt,
+        CASE json_type(body) WHEN 'array' THEN json_extract(body, '$[4].batch') ELSE json_extract(body, '$.batches[#-1]') END AS batch,
+        CASE json_type(body) WHEN 'array' THEN json_extract(body, '$[4].batches') ELSE json_array_length(body, '$.batches') END AS batchCount,
+        CASE json_type(body) WHEN 'array' THEN json_extract(body, '$[4].lines') ELSE json_array_length(body, '$.lines') END AS lineCount,
+        CASE json_type(body) WHEN 'array' THEN json_extract(body, '$[4].receipts') ELSE json_array_length(body, '$.receipts') END AS receiptCount
+      FROM rattan_revisions WHERE operation='payout.prepare' AND revision<=?)
+    WHERE json_extract(batch, '$.cents')=0`).bind(revision).all<Preparation>()
   const preparations = new Map<number, Preparation | null>()
   for (const row of results) {
     const index = row.batchCount - 1
@@ -57,7 +63,7 @@ function postedAt(book: Book, batch: Batch, snapshot: Snapshot, ctx: ReportConte
   const at = utc(snapshot.preparedAt)!
   if (at > utc(ctx.now)!) return
   const index = book.batches.indexOf(batch)
-  const records = new Map((book.extra['payout.receipts'] ?? []).map(row => [row.receiptId, utc(row.recordedAt)]))
+  const records = ctx.recordedAt ?? receiptTimes(book)
   if (ctx.preparations) {
     const saved = ctx.preparations.get(index)
     if (!saved || saved.id !== batch.id || saved.partnerId !== batch.partnerId || saved.mode !== batch.mode

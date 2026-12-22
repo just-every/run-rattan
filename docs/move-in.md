@@ -6,9 +6,9 @@ An agent can move a programme from Rewardful, FirstPromoter, PartnerStack or ano
 
 Get the export and pick a cutoff, such as the end of a month in UTC. Rewardful sends its export on request, and its API lists the same records. Remove rows repeated across pages. Refund dates are often missing, so take them from the billing tool. Use the billing tool’s own payment and refund IDs as `id`.
 
-Send everything to `rattan.migration.preview`. Fix each row in `issues`. `droppedColumns` lists columns nothing read. `carry` shows whether the move would work, what would arrive, each problem by record and how much storage it takes. `carry` appears once `issues` is empty. Correct the rows and send them again under the same IDs until you reconcile.
+Send everything to `rattan.migration.preview`. Fix each row in `issues`. `droppedColumns` lists columns nothing read. `carry` shows whether the move would work, what would arrive and each problem by record. `carry` appears once `issues` is empty. Correct the rows and send them again under the same IDs until you reconcile.
 
-The export must fit in one call of 1 MB. The whole programme is stored as one value, and Cloudflare D1 refuses values over 2 MB. `carry.storage` shows the size after the move. Each later payment adds about 2 KB, so leave room to grow. A move that would not fit is refused with its size, and nothing goes live.
+The export must fit in one call of 1 MB. CSV strings take less room than lists of objects. The programme itself can go on growing after the move.
 
 - Set `noContact` and `email` on a partner who asked to be left alone. They keep earning, and `rattan.partner.invite` refuses that person under any ID.
 - Set `endedAt` on a disabled partner and list their claims in `leave`. Set their links and codes to `retain`. `carry.endedButEarning` names ended partners whose customers would still earn. `owedAtSource` names money those claims already earned. Rattan will not pay it, so settle it with the partner before the old tool closes.

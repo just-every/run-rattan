@@ -1,3 +1,4 @@
+import { savedBook } from './saved.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
@@ -107,7 +108,7 @@ test('Large same-day signed cohort fits bounded replies even with one long miles
   await collect(firstSale, sale('repeat', '03-10', 5000), adjust(firstSale, 'partial', '04-01', 2500))
   await resolve('first')
   const db = state.env.DB
-  const book = JSON.parse((await db.prepare('SELECT body FROM rattan_revisions WHERE revision=?').bind(revision()).first()).body)
+  const book = await savedBook(db)
   // Expand a synthetic native snapshot in one fixture insert to avoid quadratic revision storage.
   for (let i = 0; i < 1200; i++) {
     book.claims.push({ ...book.claims[0], id: 'same-day-' + i, customer: 'customer-' + i })

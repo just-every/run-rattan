@@ -48,9 +48,9 @@ export function currentMember(db:D1Database,lookup:MemberLookup):MemberLookup {
 export function writeAuthority(ctx:ToolContext,subject:string|null,delegated:boolean) {
   const {person,agent,consent,operationId,idempotencyKey}=ctx
   return {
-    async append(sql:string,bindings:unknown[]) {
+    async append(sql:string,bindings:unknown[],rest:D1PreparedStatement[]) {
       const effect=prepareBearerWrite(ctx,sql,...bindings)
-      return ctx.approvalBatch?(await ctx.approvalBatch(effect))[0]!:await effect.run()
+      return (ctx.approvalBatch?await ctx.approvalBatch(effect,rest):await ctx.db.batch([effect,...rest]))[0]!
     },
     sql:`EXISTS (
       SELECT 1 FROM oa_operators o

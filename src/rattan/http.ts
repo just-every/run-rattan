@@ -47,7 +47,8 @@ export async function rattan(request:Request,env:Bindings) {
   if(session.operator.status!=='active')return deny(403)
   const {email,role}=session.operator
   const owner=role==='owner'
-  const {book,revision}=await current(env.DB)
+  const snapshot=await current(env.DB)
+  const {book,revision}=snapshot
   const brand=(await business.publicBrand()).displayName??branding.name
   const offerId=Object.fromEntries(['inviteId','applicationId'].filter(key=>url.searchParams.has(key))
     .map(key=>[key,url.searchParams.get(key)]))
@@ -99,7 +100,7 @@ export async function rattan(request:Request,env:Bindings) {
     if(invitation){
       if(version!==await offerRevision(book,offerId,recipient))throw new Conflict('The offer changed. Reopen it before continuing.')
       const {result}=await execute(env.DB,commands,'partner.record_acceptance',{...offerId,termsId:input.termsId,
-        evidence:'native-session:'+session.operator.id+':'+now},recipient,true,revision)
+        evidence:'native-session:'+session.operator.id+':'+now},recipient,true,snapshot)
       return redirect('/app?'+new URLSearchParams({partner:(result as {partnerId:string}).partnerId}))
     }
     if(path==='/app/partners/access'){
@@ -119,7 +120,7 @@ export async function rattan(request:Request,env:Bindings) {
     const ctx=scope(book,email,owner,input.partnerId,url.origin,now)
     if(path==='/app/import'&&owner){
       if(version!==String(revision))throw new Conflict('The statement changed. Reopen it before continuing.')
-      const {result,revision:after}=await execute(env.DB,{shadow},'shadow',input,ctx,true,revision)
+      const {result,revision:after}=await execute(env.DB,{shadow},'shadow',input,ctx,true,snapshot)
       return redirect('/app?mode=shadow&partner='+encodeURIComponent((result as {partnerId:string}).partnerId)+(after===revision?'&unchanged='+revision:''))
     }
     if(path==='/app/dispute'){
@@ -127,7 +128,7 @@ export async function rattan(request:Request,env:Bindings) {
       if(!claim)return deny(404)
       if(owner||!book.decisions.some(d=>d.saleId===input.saleId&&d.considered.includes(claim.id)))return deny(403)
       if(version!==await membershipRevision(book,ctx))throw new Conflict('The statement changed. Reopen it before continuing.')
-      await execute(env.DB,commands,'claim.record_dispute',{claimId:claim.id,saleId:input.saleId,evidence:input.evidence},ctx,true,revision)
+      await execute(env.DB,commands,'claim.record_dispute',{claimId:claim.id,saleId:input.saleId,evidence:input.evidence},ctx,true,snapshot)
       return frame(brand,'<h1>Dispute recorded</h1><p>The evidence stays with the original claim.</p><a href="/app">Return to statements</a>',owner)
     }
     return deny(404)

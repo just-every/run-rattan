@@ -1,3 +1,4 @@
+import { savedBook, rewrite, rewriteSql } from './saved.mjs'
 import { withheldClasses } from './policy-evidence.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -105,8 +106,7 @@ test('approval is specific to the original batch state, even for an unquantified
     }
   }
   const replaced=await hold(args(event('before-replacement',1500)))
-  await s.env.DB.prepare(`UPDATE rattan_revisions SET body=json_set(body,'$.batches[0].cutoff','2026-03-02T00:00:00.000Z')
-    WHERE revision=(SELECT MAX(revision) FROM rattan_revisions)`).run()
+  await rewrite(s.env.DB,book=>{book.batches[0].cutoff='2026-03-02T00:00:00.000Z'})
   assert.equal((await replaced.approve()).code,'approval_evidence_changed')
   const pending=await hold(args(event('unknown',0,{status:'unknown'})))
   const competing=await hold(args(event('alternative',1500)))
@@ -169,7 +169,8 @@ test('missing, inconsistent or ambiguous evidence fails before approval or daily
     await invalid({...data,...change},JSON.stringify(change))
   }
   const db=s.env.DB
-  const {revision,body}=await db.prepare('SELECT revision,body FROM rattan_revisions ORDER BY revision DESC LIMIT 1').first()
+  const revision=await db.prepare('SELECT MAX(revision) AS revision FROM rattan_revisions').first('revision')
+  const body=JSON.stringify(await savedBook(db))
   const replace=book=>db.prepare('UPDATE rattan_revisions SET body=? WHERE revision=?').bind(JSON.stringify(book),revision).run()
   for(const [label,alter] of Object.entries({
     'ambiguous ID':b=>b.batches.push({...b.batches[0],mode:'shadow'}),
@@ -202,8 +203,7 @@ test('replacing a batch at the same revision after policy admission cannot commi
   // A synthetic store replacement after classification and before native execution.
   await s.env.DB.prepare(`CREATE TRIGGER replace_batch AFTER INSERT ON agent_door_usage
     WHEN NEW.agent='recorder' BEGIN
-      UPDATE rattan_revisions SET body=json_set(body,'$.batches[0].cutoff','2026-03-02T00:00:00.000Z')
-      WHERE revision=(SELECT MAX(revision) FROM rattan_revisions);
+      ${await rewriteSql(s.env.DB,book=>{book.batches[0].cutoff='2026-03-02T00:00:00.000Z'})};
     END`).run()
   const call=args(event('payment',1500))
   const result=await record(call)

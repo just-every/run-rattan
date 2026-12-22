@@ -59,8 +59,8 @@
  * verification, identity proof, routing readback, and any authorized live work.
  */
 import { isCompany } from '../access.ts'
-import type { Book, Command, Commands, Context, Data } from '../model.ts'
-import { carry, carryPlan, condense, leavePlan, rehearse, storageLimit, storedBytes } from './carry.ts'
+import type { Book, Commands, Context, Data } from '../model.ts'
+import { carry, carryPlan, condense, leavePlan, rehearse } from './carry.ts'
 import { compare, summarize, validate } from './close.ts'
 import type { Close } from './close.ts'
 import { byId, date, integer, list, object, oneOf, parseRows, routeKey, sources, string, tables, url } from './rows.ts'
@@ -478,21 +478,10 @@ function rollback(book: Book, input: Data, ctx: Context) {
     ...(sinceCutover && { sinceCutover }) })
 }
 
-// Refuse what storage could not keep, with its size, before anything is saved.
-const stored = (command: Command): Command => (book, input, ctx) => {
-  const before = storedBytes(book)
-  const result = command(book, input, ctx)
-  const bytes = storedBytes(book)
-  if (bytes > storageLimit && bytes > before) {
-    throw new Error(`Nothing was saved or went live. The programme would take ${bytes} bytes and storage takes ${storageLimit}. Leave out customers who have cancelled and are past any refund, with their payments and commissions`)
-  }
-  return result
-}
-
 export const commands: Commands = {
-  'migration.preview': stored(preview),
-  'migration.reconcile': stored(reconcile),
-  'migration.apply': stored(apply),
-  'migration.activate': stored(activate),
+  'migration.preview': preview,
+  'migration.reconcile': reconcile,
+  'migration.apply': apply,
+  'migration.activate': activate,
   'migration.rollback': rollback,
 }

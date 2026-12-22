@@ -7,11 +7,13 @@ import test from 'node:test'
 import { commands } from '../src/rattan/commands.ts'
 import { openInvite } from '../src/rattan/membership/sign-in.ts'
 import { emptyBook } from '../src/rattan/model.ts'
+import { execute } from '../src/rattan/store.ts'
 import { heldPolicy } from './agent-signing.mjs'
 import { installation } from './installation.mjs'
 import { company, cutoff } from './moving-company/company.mjs'
 import { billingRefunds, rewardfulExport } from './moving-company/export.mjs'
 import { mapExport } from './moving-company/mapping.mjs'
+import { holdToLimit, savedBook } from './saved.mjs'
 
 const target = 'https://quillnest.example/', offering = 'quillnest', id = 'move'
 const total = rows => rows.reduce((sum, row) => sum + row.cents, 0)
@@ -24,7 +26,12 @@ function programme() {
     leave: rows.claims.filter(row => stopped.has(row.partnerId)).map(row => ({ id: row.id, reason: 'Partner disabled' })) }
   s.run = async (name, data) => {
     const next = structuredClone(s.book)
-    const result = await commands[name](next, structuredClone(data), { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test' })
+    const ctx = { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test' }
+    const result = await commands[name](next, structuredClone(data), ctx)
+    if (s.db) {
+      assert.deepEqual((await execute(s.db, commands, name, structuredClone(data), ctx, true)).result, result)
+      assert.equal(JSON.stringify(await savedBook(s.db)), JSON.stringify(next))
+    }
     s.book = next
     return result
   }
@@ -142,19 +149,33 @@ test('A balance the old tool pays is reserved whole or the move stops, and a sma
   assert.ok(live.owedAtSource.some(row => row.partnerId === found.partnerId && row.dueCents > 0))
 })
 
-test('A move that storage or its own links could not keep stops before anything is live', async () => {
+test('A move whose links could not last stops before anything is live', async () => {
   const s = programme()
   await assert.rejects(s.activate({ carry: { linksExpireAt: '2031-10-01T00:00:00Z' } }), /linksExpireAt has passed/)
-  const large = programme()
-  large.book.extra.padding = [{ text: 'x'.repeat(900_000) }]
-  await assert.rejects(large.activate(), /Nothing was saved or went live\. The programme would take 2\d{6} bytes and storage takes 1999000/)
-  assert.equal(large.looked.carry.ready, false)
-  assert.match(large.looked.carry.problems.join(), /bytes and storage takes 1999000/)
-  assert.deepEqual([large.book.partners.length, large.book.lines.length, large.book.extra.migration[0].activation], [0, 0, undefined])
-  // Preview allows for what reconcile and activate add.
-  const fits = programme()
-  await fits.activate()
-  assert.ok(fits.looked.carry.storage.estimatedBytes >= JSON.stringify(fits.book).length)
+  assert.deepEqual([s.book.partners.length, s.book.lines.length, s.book.extra.migration[0].activation], [0, 0, undefined])
+})
+
+test('A move past the size of one row goes live, pays and goes back with the same money, every step saved', async t => {
+  const small = programme(), large = programme()
+  large.db = (await installation(t)).env.DB
+  await holdToLimit(large.db)
+  await execute(large.db, { fill: book => { book.extra.padding = [{ text: 'x'.repeat(900_000) }] } }, 'fill', {}, { actor: 'owner@example.test', role: 'owner', now: large.now }, true)
+  large.book = await savedBook(large.db)
+  const money = []
+  for (const s of [small, large]) {
+    const live = await s.activate(), [first] = live.awaitingIncumbent
+    assert.deepEqual([s.looked.carry.ready, s.looked.carry.storage], [true, undefined])
+    s.now = '2031-11-02T17:00:00Z'
+    await s.run('payout.record_receipts', { id: 'returned', batchId: first.batchId, status: 'failed', cents: 0, evidence: first.evidence, occurredAt: '2031-11-02T15:00:00Z' })
+    await s.run('payout.prepare', { id: 'here', partnerId: first.partnerId, mode: 'live', cutoff })
+    await s.run('payout.record_receipts', { id: 'bank', batchId: 'here', status: 'settled', cents: first.cents, evidence: 'bank/1', occurredAt: '2031-11-02T17:00:00Z' })
+    await s.record(s.fact('ch_new', 'cus_new', '2031-11-02T10:00:00Z', 19900))
+    s.now = '2031-11-03T17:00:00Z'
+    const back = await s.rollback(), { lines, batches, receipts, decisions, facts } = s.book
+    money.push({ live, back, lines, batches, receipts, decisions, facts })
+  }
+  assert.deepEqual(money[1], money[0])
+  assert.ok(Buffer.byteLength(JSON.stringify(large.book)) > 2_000_000)
 })
 
 test('Someone who asked for no contact is not invited under another ID or through an earlier offer', async () => {
@@ -187,6 +208,8 @@ test('An unknown field stops a new call before approval and leaves a call an app
   const write = { data: { kind: 'destination', url: target, evidence: 'site/home', evidnce: 'typo' }, revision: 0, idempotency_key: 'held' }
   if (previous) {
     await s.reopen(previous)
+    // From v0.1.28 the previous release refuses the misspelled field itself, so hold the corrected call.
+    if ((await s.tool('tracking.observe', write)).resultType !== 'input_required') delete write.data.evidnce
     assert.equal((await s.tool('tracking.observe', write)).resultType, 'input_required')
     await s.reopen()
     // Asking again is the same held call. Approving it runs it once, and the same call then reads its outcome.
@@ -198,6 +221,7 @@ test('An unknown field stops a new call before approval and leaves a call an app
     assert.equal(done.structuredContent.revision, 1, JSON.stringify(done))
   }
   const count = (await pending()).length
+  write.data.evidnce = 'typo'
   const refused = await s.tool('tracking.observe', { ...write, revision: previous ? 1 : 0, idempotency_key: 'new' })
   assert.equal(refused._meta['com.runeditrun/error'].code, 'invalid_arguments')
   assert.match(refused.content[0].text, /evidnce/)
