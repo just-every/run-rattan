@@ -78,6 +78,8 @@ test('Going back names what each payment earned here and who changed level', asy
   const { sinceCutover } = await s.run('migration.rollback', { migrationId: 'move', rollbackCutoff: '2027-08-01T09:00:00Z', rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' })
   assert.deepEqual(sinceCutover.payments.map(row => [row.id, row.partnerId, row.commissionCents]), [['in', 'marlow', 1500], ['over', 'marlow', 0], ['unknown', null, null]])
   assert.deepEqual(sinceCutover.levels, [{ partnerId: 'marlow', previousTermsId: 'gold', termsId: 'silver', changedAt: '2027-02-01T00:00:00Z' }])
+  // What was unpaid at the move and the one payment that earned since.
+  assert.deepEqual(sinceCutover.owed, [{ partnerId: 'marlow', owedCents: 27930 + 1500, leftThereCents: 0 }])
 })
 
 test('A refund inside the hold moves in as the old tool shows it, still held', async () => {
@@ -109,6 +111,7 @@ test('A small balance on the old tool’s last run is reserved and cannot be pai
   await s.run('payout.record_receipts', { id: 'from-here', batchId: last.batchId, status: 'settled', cents: last.cents, evidence: 'bank/1', occurredAt: '2027-01-14T08:00:00Z' })
   const { sinceCutover } = await s.run('migration.rollback', { migrationId: 'move', rollbackCutoff: s.now, rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' })
   assert.deepEqual(sinceCutover.receipts.map(row => [row.id, row.partnerId, row.cents]), [['from-here', 'marlow', last.cents]])
+  assert.deepEqual(sinceCutover.owed, [])
 })
 
 test('Twelve months, entered as the guide says, pay twelve monthly payments and not a thirteenth', async () => {
