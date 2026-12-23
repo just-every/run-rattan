@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { emptyBook } from '../src/rattan/model.ts'
 import { commands, partnerView } from '../src/rattan/portal/index.ts'
+import { paper } from '../src/rattan/view/kit.ts'
 
 const then = '2026-01-01T00:00:00Z'
 const now = '2026-02-01T00:00:00Z'
@@ -188,6 +189,8 @@ test('scopes statements, reports sourced adjustments and excludes finance fields
   assert.deepEqual(read(book, { statementId }, finance), statement)
   assert.deepEqual(statement.items.map(({ saleId, basis, reason }) => [saleId, basis, reason]),
     [[saleId, 10_000, 'sale'], [saleId, -2_500, 'refund']])
+  // The partner knows this customer by the day it introduced it.
+  assert.match(paper(view), new RegExp(`introduction of ${then.slice(0, 10)} · \\$100\\.00 sale · sale / 1`))
   assert.deepEqual(statement.receipts.map(({ status, cents }) => [status, cents]),
     [['settled', 1_000], ['unknown', 500]])
   assert.deepEqual(view.claims.map(({ id, status }) => [id, status]), [['claim-a', 'credited']])

@@ -7,7 +7,8 @@
  * with suggested text. Source is a partner-shareable reference supplied by the owner.
  * Optional partnerId and termsId narrow the audience. Supply expectedVersion for replacements.
  * Use kind 'settings' with version, brandName, optional logoUrl, disputeEmail and
- * statementSharing ('summary' or 'detail'). Detail adds saleId, basis and sourced reason.
+ * statementSharing ('summary' or 'detail'). Detail adds saleId, basis, sourced reason
+ * and the partner's own claimId, so each amount traces to its introduction.
  *
  * Company operators select a partner view with { partnerId: 'agency-1', role: 'finance' }.
  * Partner calls may send {}. An optional statementId selects one finance statement.

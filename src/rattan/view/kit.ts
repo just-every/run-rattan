@@ -36,9 +36,11 @@ export function paper(view:ReturnType<typeof partnerView>){
   const receipts=finance.statements.flatMap(s=>s.receipts)
   const paid=receipts.filter(r=>r.status==='settled').reduce((n,r)=>n+r.cents,0)
   const {accruedCents,heldCents}=finance.earnings
+  // A partner knows its customers by the day it brought them, not by the company's payment reference.
+  const own=new Map(view.claims.map(c=>[c.id,c.kind+' of '+c.occurredAt.slice(0,10)]))
+  const source=(l:typeof finance.items[number])=>'saleId' in l?[own.get(l.claimId!),money(l.basis!)+' '+(l.reason??'adjustment'),l.saleId]:[]
   return `<article class="panel paper">${header}
-    <h2>Statement</h2>${finance.items.map(l=>row(l.occurredAt.slice(0,10)+
-      ('saleId' in l?' · '+l.saleId+' · '+money(l.basis!)+' basis · '+(l.reason??'Adjustment'):''),money(l.cents))).join('')||'<p>No earnings yet.</p>'}
+    <h2>Statement</h2>${finance.items.map(l=>row([l.occurredAt.slice(0,10),...source(l)].filter(Boolean).join(' · '),money(l.cents))).join('')||'<p>No earnings yet.</p>'}
     ${row('Earned',money(accruedCents))}${row('On hold',money(heldCents))}
     ${row('Recorded settlements',money(paid))}${row('Outstanding · USD',money(accruedCents-paid))}
     <h3>Settlement history</h3>${finance.statements.map(s=>row('Prepared · '+s.cutoff.slice(0,10),money(s.cents))+

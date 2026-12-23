@@ -49,7 +49,7 @@ export function financeView(book: Book, partnerId: string, sharing: 'summary' | 
       occurredAt: line.occurredAt,
       maturesAt: line.maturesAt,
       adjusts: correction ? previous.id : adjusts(line),
-      ...(sharing === 'detail' ? { saleId: line.saleId, basis: line.basis, reason } : {}),
+      ...(sharing === 'detail' ? { saleId: line.saleId, claimId: line.claimId, basis: line.basis, reason } : {}),
     }
   })
 
