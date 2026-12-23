@@ -33,7 +33,7 @@ test('An agent takes a new installation to its first held reward',async t=>{
   // The offer alone cannot open for someone without an account, and the answer says so.
   const prepared=await call('partner.invite',offer())
   assert.equal(prepared.recipientSignIn.status,'none')
-  assert.match(prepared.recipientSignIn.next,/\/app\/partners.*Give sign-in access/)
+  assert.match(prepared.recipientSignIn.next,/\/app\/partners.*Give sign-in access.*“You're invited to Rattan”/)
   const {url}=prepared.result.delivery
   assert.match((await page(url,'')).headers.get('location'),/^\/signin/)
 
