@@ -11,6 +11,9 @@
     {"title":"Run a programme","pages":[
       {"slug":"move-in","label":"Move an existing programme","source":"move-in.md"},
       {"slug":"programme","label":"Agent tools and terms","source":"programme.md"}
+    ]},
+    {"title":"Look after it","pages":[
+      {"slug":"updating","label":"Update and go back","source":"updating.md"}
     ]}
   ]
 }
