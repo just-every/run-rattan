@@ -4,6 +4,7 @@ import { emptyBook } from '../src/rattan/model.ts'
 import { commands, exportEvidence } from '../src/rattan/payout/index.ts'
 import { commands as portal } from '../src/rattan/portal/index.ts'
 import { commands as report } from '../src/rattan/report/index.ts'
+import { payouts } from '../src/rattan/view/management.ts'
 
 const cutoff = '2026-06-30T23:59:59Z'
 const accrued = '2026-06-01T12:00:00Z'
@@ -168,6 +169,7 @@ test('a transfer the bank sent back is owed again and paid once more on the same
   const recorded = () => report['report.run'](book, { mode: 'live' }, owner).balances.recordedSettledCents
   assert.deepEqual([view().balance.settledCents, view().balance.outstandingCents, recorded()], [0, 7470, 0])
 
+  assert.match(payouts(book, owner, new URLSearchParams()), /\$74\.70 · returned</)
   assert.throws(() => record(book, event('same reference', 7470, { evidence: 'bank:29' })), /terminal/)
   assert.equal(record(book, event('repaid', 7470, { evidence: 'bank:31', occurredAt: '2026-07-03T09:00:00Z', feeCents: 0 })).netSettledCents, 7470)
   assert.deepEqual([view().balance.settledCents, view().balance.outstandingCents, recorded()], [7470, 0, 7470])

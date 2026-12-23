@@ -1,4 +1,5 @@
-import type { Book, Context } from '../model.ts'
+import type { Batch, Book, Context } from '../model.ts'
+import { receivedCents } from '../payout/received.ts'
 import type { SignIn } from '../membership/sign-in.ts'
 import { signIn } from './access.ts'
 import { records, acceptanceFor } from '../membership/records.ts'
@@ -57,8 +58,13 @@ export function programme(book:Book,params:URLSearchParams){
 
 export function payouts(book:Book,ctx:Context,params:URLSearchParams){
   const labels=names(book)
+  const outcome=(b:Batch)=>{
+    const seen=book.receipts.filter(r=>r.batchId===b.id),paid=seen.reduce((n,r)=>n+receivedCents(r),0)
+    if(!seen.length)return 'No receipt'
+    return paid&&paid<b.cents?money(paid)+' settled':seen.at(-1)!.status==='unknown'?'Outcome unknown':seen.at(-1)!.status
+  }
   const batch=params.has('batch')?book.batches.find(b=>b.id===params.get('batch')):book.batches.at(-1)
-  const menu=book.batches.slice().reverse().map(b=>`<a class="choice" href="${query('/app/payouts',{batch:b.id})}"${b===batch?' aria-current="page"':''}>${esc(labels.get(b.partnerId))} · ${esc(b.id)}<small>${date(b.cutoff)} · ${b.mode} · ${money(b.cents)}</small></a>`).join('')
+  const menu=book.batches.slice().reverse().map(b=>`<a class="choice" href="${query('/app/payouts',{batch:b.id})}"${b===batch?' aria-current="page"':''}>${esc(labels.get(b.partnerId))} · ${esc(b.id)}<small>${date(b.cutoff)} · ${b.mode} · ${money(b.cents)} · ${outcome(b)}</small></a>`).join('')
   const main='<h1>Payouts</h1><p class="lead">A staged payment batch is not proof of payment.</p>'+menu
   const help=toolLink('payout','Record receipts · Agent guide')
   if(!batch)return split(main+'<p>No batches prepared.</p>',help)
