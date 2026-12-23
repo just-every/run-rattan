@@ -167,7 +167,9 @@ const invitePartner: Command = (book, input, ctx) => {
   }
   if (member?.endedAt !== undefined) throw new Error('Membership has ended')
   const currentGrant = member && contact(member, offer.email)
-  if (currentGrant && currentGrant.role !== offer.role) throw new Error('Invitation conflicts with the current role')
+  if (currentGrant && currentGrant.role !== offer.role) {
+    throw new Error(`Invitation conflicts with the current role. This address is already a ${currentGrant.role} contact here, so invite it as ${currentGrant.role} or use another address`)
+  }
   if (applicationId !== undefined) {
     const application = applications.find(entry => entry.id === applicationId)
     if (application?.outcome !== 'approved' || application.partnerId !== offer.partnerId ||
