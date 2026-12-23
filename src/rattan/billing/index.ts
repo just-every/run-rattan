@@ -412,9 +412,8 @@ function inspect(book: Book, input: Data, ctx: Context) {
   const to = data.to === undefined ? undefined : date(data.to)
   const offset = money(data.offset === undefined ? 0 : data.offset)
   const limit = money(data.limit === undefined ? 50 : data.limit)
-  if ((from && to && from >= to) || offset === undefined || !limit || limit > 200) {
-    throw new Error('Invalid billing inspection range')
-  }
+  if (from && to && from >= to) throw new Error('from must be before to')
+  if (offset === undefined || !limit || limit > 200) throw new Error('offset starts at 0 and limit is 1 to 200. Use offset for the next page')
   const inScope = (row: { sourceId: string | null }) => sourceId === undefined || row.sourceId === sourceId
   const inPeriod = (at: string) => (!from || at >= from) && (!to || at < to)
   const page = <T>(rows: T[]) => ({ total: rows.length, items: rows.slice(offset, offset + limit) })
