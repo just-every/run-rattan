@@ -66,6 +66,20 @@ test('An open lead from the move earns when its payment keeps the customer the l
   assert.equal((await s.run('portal.read_partner_view', { partnerId: 'marlow', role: 'finance' })).claims.length, 3)
 })
 
+test('Going back names what each payment earned here and who changed level', async () => {
+  const s = programme()
+  await s.goLive(await s.preview())
+  s.now = '2027-08-01T09:00:00Z'
+  await s.run('partner.set_membership', { id: 'marlow', termsId: 'silver', changedAt: '2027-02-01T00:00:00Z', evidence: 'letter/silver' })
+  const sale = (id, day) => ({ id, saleId: id, kind: 'sale', customer: 'cus_1', offering: 'payroll', occurredAt: day + 'T10:00:00Z', cents: 10000, mode: 'live', evidence: 'billing/' + id })
+  await s.run('source.reconcile', { facts: [sale('in', '2027-02-10'), sale('over', '2027-07-27'), { ...sale('unknown', '2027-07-28'), customer: 'cus_new' }] })
+  await s.run('claim.resolve', { saleId: 'in' })
+  await s.run('claim.resolve', { saleId: 'over' })
+  const { sinceCutover } = await s.run('migration.rollback', { migrationId: 'move', rollbackCutoff: '2027-08-01T09:00:00Z', rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' })
+  assert.deepEqual(sinceCutover.payments.map(row => [row.id, row.partnerId, row.commissionCents]), [['in', 'marlow', 1500], ['over', 'marlow', 0], ['unknown', null, null]])
+  assert.deepEqual(sinceCutover.levels, [{ partnerId: 'marlow', previousTermsId: 'gold', termsId: 'silver', changedAt: '2027-02-01T00:00:00Z' }])
+})
+
 test('A refund inside the hold moves in as the old tool shows it, still held', async () => {
   const s = programme(), sale = { ...s.rows.facts[3], transaction_event_key: 'p5', id: 'p5', saleId: 'p5', evidence: 'billing/p5', occurredAt: '2026-12-08T10:00:00Z', saleType: 'renewal', originalSaleId: 'p4' }
   const refund = { ...sale, transaction_event_key: 're5', id: 're5', evidence: 'billing/re5', kind: 'refund', occurredAt: '2026-12-14T10:00:00Z', cents: 9900, saleType: '', originalSaleId: '' }

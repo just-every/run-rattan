@@ -66,6 +66,7 @@ import { compare, summarize, validate } from './close.ts'
 import type { Close } from './close.ts'
 import { byId, date, integer, list, object, oneOf, parseRows, routeKey, sources, string, tables, url } from './rows.ts'
 import type { Issue, Route, Rows, Source } from './rows.ts'
+import { billedHere, sinceCutover } from './since-cutover.ts'
 
 interface Stamp { actor: string; at: string }
 interface Snapshot {
@@ -423,30 +424,6 @@ function activate(book: Book, input: Data, ctx: Context) {
     ...(!stage.carried && { notice: 'This records the cutover only. No partner, link, code, customer credit or balance is live here.' }) })
 }
 
-const billedHere = (book: Book) => new Set(book.extra.billing?.[0]?.owned as string[] | undefined)
-
-// What happened here that the old tool cannot know: its own offerings and partners only, and none of its own last payments.
-function missedAtSource(book: Book, stage: Stage, until: string) {
-  const since = stage.activation!.plan.cutoff
-  const partners = new Set(stage.rows.partners.map(row => row.id))
-  const offerings = new Set(stage.rows.terms.map(row => row.offering))
-  const before = new Set(stage.recordedBefore), billed = billedHere(book)
-  const claims = byId(book.claims), batches = byId(book.batches)
-  const creditOf = new Map(book.decisions.map(row => [row.saleId, row.claimId === null ? undefined : claims.get(row.claimId)?.partnerId]))
-  return {
-    // A record dated before the cutover can still arrive after it.
-    payments: book.facts.filter(fact => fact.mode === 'live' && fact.cents > 0 && offerings.has(fact.offering) && fact.occurredAt < until &&
-      (fact.occurredAt > since || (billed.has(fact.id) && !before.has(fact.id))))
-      .map(({ id, saleId, kind, customer, cents, occurredAt }) => ({ id, saleId, kind, customer, cents, occurredAt, partnerId: creditOf.get(saleId) ?? null }))
-      .filter(row => row.partnerId === null || partners.has(row.partnerId)),
-    receipts: book.receipts.flatMap(({ id, batchId, status, cents, occurredAt }) => {
-      const partnerId = batches.get(batchId)?.partnerId
-      return partnerId && partners.has(partnerId) && occurredAt > since && ![`${stage.id}/paid/`, `${stage.id}/incumbent/`].some(own => batchId.startsWith(own))
-        ? [{ id, batchId, partnerId, status, cents, occurredAt }] : []
-    }),
-  }
-}
-
 function rollback(book: Book, input: Data, ctx: Context) {
   const recorded = stamp(ctx)
   const stage = get(book, input.migrationId)
@@ -474,9 +451,9 @@ function rollback(book: Book, input: Data, ctx: Context) {
     }
   })
   // Enter these at the incumbent so no partner loses a sale or is paid twice.
-  const sinceCutover = stage.carried && missedAtSource(book, stage, stage.rollback.cutoff)
   return json({ migrationId: stage.id, rollback: stage.rollback, restore, funding: stage.activation.plan.funding,
-    ...(sinceCutover && { sinceCutover }) })
+    ...(stage.carried && { sinceCutover: sinceCutover(book,
+      { id: stage.id, rows: stage.rows, since: stage.activation.plan.cutoff, recordedBefore: stage.recordedBefore }, stage.rollback.cutoff) }) })
 }
 
 export const commands: Commands = {

@@ -1,0 +1,43 @@
+/** What happened here since the move that the old tool cannot know. A company that goes back enters it there. */
+import { plan as ledger } from '../commission/ledger.ts'
+import { termsChanges } from '../membership/levels.ts'
+import type { Book } from '../model.ts'
+import { sum } from '../payout/ledger.ts'
+import { byId, type Rows } from './rows.ts'
+
+export const billedHere = (book: Book) => new Set(book.extra.billing?.[0]?.owned as string[] | undefined)
+
+interface Move { id: string; rows: Rows; since: string; recordedBefore: string[] | undefined }
+
+// Its own offerings and partners only, and none of its own last payments.
+export function sinceCutover(book: Book, { id: migrationId, rows, since, recordedBefore }: Move, until: string) {
+  const partners = new Set(rows.partners.map(row => row.id))
+  const offerings = new Set(rows.terms.map(row => row.offering))
+  const before = new Set(recordedBefore), billed = billedHere(book)
+  const claims = byId(book.claims), batches = byId(book.batches)
+  const creditOf = new Map(book.decisions.map(row => [row.saleId, row.claimId === null ? undefined : claims.get(row.claimId)?.partnerId]))
+  // A credited payment can still earn nothing, for example after its last month. An amount not worked out yet stays null.
+  const { lines, issues } = ledger(book)
+  const open = new Set(issues.map(issue => issue.saleId))
+  const earned = new Map<string, number>()
+  for (const line of [...book.lines, ...lines]) earned.set(line.factId, sum([earned.get(line.factId) ?? 0, line.cents]))
+  return {
+    // A record dated before the cutover can still arrive after it.
+    payments: book.facts.filter(fact => fact.mode === 'live' && fact.cents > 0 && offerings.has(fact.offering) && fact.occurredAt < until &&
+      (fact.occurredAt > since || (billed.has(fact.id) && !before.has(fact.id))))
+      .map(({ id, saleId, kind, customer, cents, occurredAt }) => {
+        const partnerId = creditOf.get(saleId) ?? null
+        return { id, saleId, kind, customer, cents, occurredAt, partnerId,
+          commissionCents: partnerId === null || open.has(saleId) ? null : earned.get(id) ?? 0 }
+      })
+      .filter(row => row.partnerId === null || partners.has(row.partnerId)),
+    receipts: book.receipts.flatMap(({ id, batchId, status, cents, occurredAt }) => {
+      const partnerId = batches.get(batchId)?.partnerId
+      return partnerId && partners.has(partnerId) && occurredAt > since && ![`${migrationId}/paid/`, `${migrationId}/incumbent/`].some(own => batchId.startsWith(own))
+        ? [{ id, batchId, partnerId, status, cents, occurredAt }] : []
+    }),
+    levels: [...partners].flatMap(partnerId => termsChanges(book, partnerId)
+      .filter(({ changedAt }) => Date.parse(changedAt) > Date.parse(since) && Date.parse(changedAt) < Date.parse(until))
+      .map(({ previousTermsId, termsId, changedAt }) => ({ partnerId, previousTermsId, termsId, changedAt }))),
+  }
+}
