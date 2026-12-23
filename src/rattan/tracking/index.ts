@@ -8,8 +8,9 @@
  * Host-managed inputs in book.extra:
  *   tracking.targets: { url } entries with canonical HTTPS destinations.
  *   tracking.codes: { code, evidence } entries for observed eligible provider codes.
- *   tracking.checkouts: one verified, immutable { id, saleId, occurredAt, evidence,
- *     code?, linkId?, linkSource?, clickedAt?, consent? } entry per collected sale.
+ *   tracking.checkouts: one verified { id, saleId, occurredAt, evidence,
+ *     code?, linkId?, linkSource?, clickedAt?, consent?, additions? } entry per collected sale.
+ *     A later observation can add a missing code or link. It changes nothing that stands there.
  *     The checkout adapter binds the entry to the canonical sale Fact and verifies
  *     each observed identifier. Code matching uses the adapter's exact code string.
  *     linkSource is 'checkout' for a first-party reference
@@ -23,7 +24,8 @@
  * Persist changes atomically. Set Context.origin to the configured company origin
  * and route GET /r/{id} through resolve using the host clock.
  * Any browser token storage belongs to the host and requires its configured consent.
- * tracking.attributions records the sale-bound outcome and, when applicable, claimId.
+ * tracking.attributions records the sale-bound outcome and, when applicable, claimId. A checkout
+ * that gained a code or a link is inspected again. Both outcomes stay, and the last one counts.
  * Use that association when consuming these claims, including the canonical sale's mode.
  */
 import { requireCompany } from '../access.ts'
@@ -267,8 +269,10 @@ const inspect: Commands[string] = (book, input, ctx) => {
   requireOperator(ctx)
   const saleId = required(input.saleId, 'saleId')
   const outcomes = records(book, 'tracking.attributions')
-  const previous = outcomes.find(outcome => outcome.saleId === saleId)
-  if (previous) return structuredClone(previous)
+  const previous = outcomes.filter(outcome => outcome.saleId === saleId).at(-1)
+  const checkouts = records(book, 'tracking.checkouts').filter(checkout => checkout.saleId === saleId)
+  const additions = (checkouts[0]?.additions ?? []) as Data[]
+  if (previous && (previous.additions ?? 0) === additions.length) return structuredClone(previous)
 
   const sale = book.facts.find(fact => fact.id === saleId && fact.saleId === saleId && fact.kind === 'sale')
   if (!sale || !Number.isSafeInteger(sale.cents) || sale.cents <= 0 || !nonempty(sale.evidence)) {
@@ -276,7 +280,6 @@ const inspect: Commands[string] = (book, input, ctx) => {
   }
   required(sale.customer, 'sale customer')
   required(sale.offering, 'sale offering')
-  const checkouts = records(book, 'tracking.checkouts').filter(checkout => checkout.saleId === saleId)
   const [checkout, additionalCheckout] = checkouts
   if (!checkout || additionalCheckout) {
     return {
@@ -297,19 +300,24 @@ const inspect: Commands[string] = (book, input, ctx) => {
   const evidence = required(checkout.evidence, 'checkout evidence')
   const candidates = consider(book, checkout, occurredAt, sale)
   const { winner, reason } = choose(candidates)
+  // The same partner by the same means keeps the claim it has.
+  const before = winner && previous?.claimId ? book.claims.find(claim => claim.id === previous.claimId) : undefined
+  const standing = before && before.partnerId === winner?.partnerId && before.kind === winner.kind && before.termsId === winner.termsId
   const eligibleCount = candidates.filter(candidate => candidate.status === 'eligible').length
   const outcome = {
     saleId, checkoutId, evidence, occurredAt, mode: sale.mode, candidates, reason,
     actor: ctx.actor, inspectedAt: new Date(instant(ctx.now, 'now')).toISOString(),
     status: winner ? 'attributed' : eligibleCount > 1 ? 'unresolved' : 'unattributed',
-    claimId: winner ? crypto.randomUUID() : null,
+    claimId: winner ? standing ? before.id : crypto.randomUUID() : null,
+    ...additions.length && { additions: additions.length },
   }
 
-  if (winner && outcome.claimId) {
+  if (winner && outcome.claimId && !standing) {
     if (book.claims.some(claim => claim.id === outcome.claimId)) throw new Error('Duplicate claim ID')
     const claim: Claim = {
       id: outcome.claimId, partnerId: winner.partnerId, customer: sale.customer, offering: sale.offering,
-      kind: winner.kind, occurredAt: winner.occurredAt, evidence, actor: ctx.actor, termsId: winner.termsId,
+      kind: winner.kind, occurredAt: winner.occurredAt, actor: ctx.actor, termsId: winner.termsId,
+      evidence: String(additions.find(row => (row.data as Data)[winner.kind === 'code' ? 'code' : 'linkId'] === winner.identifier)?.evidence ?? evidence),
     }
     book.claims.push(claim)
   }
