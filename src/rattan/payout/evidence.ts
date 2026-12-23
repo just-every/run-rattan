@@ -1,4 +1,4 @@
-import type { Book } from '../model.ts'
+import { Closed, type Book } from '../model.ts'
 import { cents, changes, plan, snapshotsKey, sum, utc, type History } from './ledger.ts'
 
 // Native payout records use implicit USD cents, including historical closes.
@@ -42,7 +42,8 @@ export function verifyBatch(book: Book, item: History, earlier: History[], prepa
     }
   }
   const amount = cents(batch.cents, 'Batch amount')
-  if (amount <= 0 && !prepared) throw Error('Payout is closed to additional receipts')
+  if (amount <= 0 && !prepared) throw new Closed('Payout is closed to additional receipts',
+    'This payout holds nothing to pay. If money already went out to this partner, call rattan.payout.prepare with a new id and paid {cents, evidence, occurredAt}.')
   if (amount < 0 || amount === 0 && (batch.lineIds.length || item.receipts.length)) {
     throw Error('Invalid payout balance')
   }

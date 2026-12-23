@@ -1,8 +1,9 @@
 import { plan } from './commission/ledger.ts'
 import { contested } from './decision/rivals.ts'
 import { commands as payout, planReceipt } from './payout/index.ts'
+import { openThere, paidThere } from './payout/outside.ts'
 import { wentBack } from './migration/went-back.ts'
-import { Closed, type Book, type Command, type Context, type Data } from './model.ts'
+import { Closed, type Batch, type Book, type Command, type Context, type Data } from './model.ts'
 
 function available(book:Book,partnerId:unknown,mode:unknown) {
   // The old tool enters what it missed and pays it, so nothing earned here in between is payable twice.
@@ -48,7 +49,8 @@ export const exportStatement:Command=(book,input,ctx)=>
 export const prepare:Command=(book,input,ctx)=>{
   available(book,input.partnerId,input.mode)
   const result=statement(book,payout['payout.prepare'](book,input,ctx) as Data)
-  return {...result,...contested(book,(result.lines as {saleId:string;remainingCents:number}[])
+  const there=paidThere(result as unknown as Batch)
+  return {...result,...(there>0&&{paidAtOldTool:{cents:there,stillOpenCents:openThere(book,String(result.partnerId))}}),...contested(book,(result.lines as {saleId:string;remainingCents:number}[])
     .map(row=>({saleId:row.saleId,partnerId:String(result.partnerId),cents:row.remainingCents})))}
 }
 

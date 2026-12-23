@@ -1,4 +1,5 @@
 import type { Book, Line, Receipt } from '../model.ts'
+import { paidThere } from '../payout/outside.ts'
 import { receivedCents } from '../payout/received.ts'
 import { receiptTimes, verifiedWithholding, type ReportContext } from './withheld.ts'
 import { nonblank, sum, utc } from './filters.ts'
@@ -57,11 +58,11 @@ export function settlements(
     // must never provide support for a receipt.
     const withheldOnly = batch.cents === 0 && Array.isArray(batch.lineIds) && lineIds.length === 0
       && batchReceipts.size === 0 && !undatedReceipts.has(batch.id)
-      && verifiedWithholding(book, batch, lines, timed)
+      && (paidThere(batch) > 0 || verifiedWithholding(book, batch, lines, timed))
     const supported = withheldOnly || Number.isSafeInteger(batch.cents) && batch.cents > 0 && lineIds.length > 0
       && lineIds.length === batch.lineIds.length
       && batchLines.every(line => line && line.partnerId === batch.partnerId
-        && utc(line.occurredAt)! <= cutoff && utc(line.maturesAt)! <= cutoff)
+        && utc(line.occurredAt)! <= cutoff && (batch.paidOutside || utc(line.maturesAt)! <= cutoff))
       && batch.cents <= sum(batchLines.map(line => line!.cents))
     if (!supported) {
       exceptions.push({ code: 'batch_not_reconciled', recordId: batch.id, partnerId: batch.partnerId })

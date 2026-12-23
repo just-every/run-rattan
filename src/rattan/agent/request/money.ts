@@ -1,5 +1,5 @@
 import type { Contested } from '../../decision/rivals.ts'
-import type { Book, Data, Fact, Line } from '../../model.ts'
+import type { Book, Data, Fact, Line, PaidOutside } from '../../model.ts'
 import { progress, type Row } from '../../payout/ledger.ts'
 import { byMode, count, day, listed, modeNote, partnerName, plain, recorded, sum, usd, type Words } from './words.ts'
 
@@ -56,13 +56,18 @@ function rowWords(book: Book, row: Row) {
 const payoutName = (book: Book, { partnerId, mode, cents }: { partnerId: string; mode: Fact['mode']; cents: number }) =>
   `${partnerName(book, partnerId)}, ${mode} payout of ${usd(cents)}`
 
-type Prepared = { partnerId: string; mode: Fact['mode']; cents: number; cutoff: string; offsetCents: number; lines: Row[]; withheld: Row[] }
+type Prepared = { partnerId: string; mode: Fact['mode']; cents: number; cutoff: string; offsetCents: number; lines: Row[]; withheld: Row[]
+  outstandingCents: number; paidOutside?: PaidOutside; paidAtOldTool?: { cents: number; stillOpenCents: number } }
 const prepare: Words = ({ book, data, result: prepared }) => {
-  const result = prepared as Prepared
+  const result = prepared as Prepared, { paidOutside: paid, paidAtOldTool: there } = result
   const held = result.withheld.reduce((total, row) => total + row.remainingCents, 0), claimed = rivals(prepared)
-  return { target: { id: String(data.id), name: payoutName(book, result) }, items: [
-    'Stage a batch without submitting a payment.',
-    `${usd(result.cents)} for ${count(result.lines.filter(row => row.remainingCents > 0).length, 'commission')}`,
+  return { target: { id: String(data.id), name: payoutName(book, paid ? { ...result, cents: paid.cents } : result) }, items: [
+    ...paid ? ['Record a payment that already went out. No funds move.', `Paid: ${usd(paid.cents)} on ${day(paid.occurredAt)}, reference ${plain(paid.evidence)}`]
+      : ['Stage a batch without submitting a payment.'],
+    ...paid && !result.cents ? [] : [`${paid ? 'Owed here: ' : ''}${usd(result.cents)} for ${count(result.lines.filter(row => row.remainingCents > 0).length, 'commission')}` +
+      `${paid ? ', also what was still in its waiting time or under the smallest payout' : ''}`],
+    ...there ? [`Balance left at the old tool: ${usd(there.cents)} of this payment goes to it, ${usd(there.stillOpenCents)} stays open there`] : [],
+    ...paid && result.outstandingCents ? [`Still owed here after this payment: ${usd(result.outstandingCents)}`] : [],
     `Earned and payable up to ${day(result.cutoff)}`,
     ...result.offsetCents ? [`Refunds already taken off: ${usd(result.offsetCents)}`] : [],
     ...result.withheld.length ? [`Not in this payout: ${usd(held)} in ${count(result.withheld.length, 'commission')}`] : [],

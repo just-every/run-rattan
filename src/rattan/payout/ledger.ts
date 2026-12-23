@@ -109,7 +109,7 @@ function usedAmounts(history: History[]): Map<string, number> {
   return used
 }
 
-export type Scope = Pick<Batch, 'partnerId' | 'mode' | 'cutoff' | 'paidBySource'>
+export type Scope = Pick<Batch, 'partnerId' | 'mode' | 'cutoff' | 'paidBySource' | 'paidOutside'>
 
 function rowFor(
   line: Line, scope: Scope, facts: Map<string, Book['facts'][number]>,
@@ -135,7 +135,7 @@ function rowFor(
   let hold: Hold | null = null
   if (changedScope) hold = 'changed-scope'
   else if (occurredAt > scope.cutoff) hold = 'after-cutoff'
-  else if (maturesAt > scope.cutoff) hold = 'immature'
+  else if (maturesAt > scope.cutoff && !scope.paidOutside) hold = 'immature'
   else if (minimumCents === null) hold = 'missing-terms'
   else if (!sourced) hold = 'missing-source'
 
@@ -208,7 +208,7 @@ export function plan(book: Book, scope: Scope, history: History[], everyRefund =
   const gross = sum(eligible.filter(row => row.remainingCents > 0).map(row => row.remainingCents))
   let offset = sum(eligible.filter(row => row.remainingCents < 0).map(row => -row.remainingCents))
   const net = gross - offset
-  const minimum = scope.paidBySource ? 0 : eligible.reduce((max, row) => Math.max(max, row.minimumCents ?? 0), 0)
+  const minimum = scope.paidBySource || scope.paidOutside ? 0 : eligible.reduce((max, row) => Math.max(max, row.minimumCents ?? 0), 0)
   const pendingOffset = rows.some(row => row.hold !== null && row.remainingCents < 0 &&
     (everyRefund || heldBySale.get(row.saleId)! < 0))
 

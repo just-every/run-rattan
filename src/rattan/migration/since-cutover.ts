@@ -3,6 +3,7 @@ import { plan as ledger } from '../commission/ledger.ts'
 import { termsChanges } from '../membership/levels.ts'
 import type { Book, Receipt } from '../model.ts'
 import { allocations, receiptTotal, snapshotsKey, sum, type Snapshot } from '../payout/ledger.ts'
+import { paidThere } from '../payout/outside.ts'
 import { byId, type Rows } from './rows.ts'
 import { stillOwed } from './still-owed.ts'
 
@@ -58,6 +59,9 @@ export function sinceCutover(book: Book, { id: migrationId, rows, since, recorde
     levels: [...partners].flatMap(partnerId => termsChanges(book, partnerId)
       .filter(({ changedAt }) => Date.parse(changedAt) > Date.parse(since) && Date.parse(changedAt) < Date.parse(until))
       .map(({ previousTermsId, termsId, changedAt }) => ({ ...named(partnerId), previousTermsId, termsId, changedAt }))),
+    // Paid by hand from a balance that never moved here, so the old tool still shows it as open.
+    paidByHand: book.batches.filter(batch => partners.has(batch.partnerId) && paidThere(batch) > 0)
+      .map(batch => ({ batchId: batch.id, ...named(batch.partnerId), cents: paidThere(batch), occurredAt: batch.paidOutside!.occurredAt })),
     owed: stillOwed(book, all, partners, left, until).map(({ partnerId, ...cents }) => ({ ...named(partnerId), ...cents })),
   }
 }

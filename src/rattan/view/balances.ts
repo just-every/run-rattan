@@ -12,8 +12,10 @@ export function leftNote(book:Book,report:Pick<Report,'byPartner'|'mode'>){
   return cents?`<p>The old tool pays ${money(cents)} of the outstanding balance. It is not payable here.</p>`:''
 }
 export function balances(r:Pick<Report,'totals'|'balances'>):Totals {
+  // A last payment by hand can cover commission still in its waiting time. Nothing is on hold once nothing is due.
+  const due=r.balances.pendingCents,held=r.balances.heldCents
   return {gross:r.totals.grossCommissionCents,adjustments:r.totals.commissionAdjustmentsCents,
-    paid:r.balances.settledCents,due:r.balances.pendingCents,held:r.balances.heldCents}
+    paid:r.balances.settledCents,due,held:due===0&&r.balances.settledCents>0?0:held}
 }
 export function card(title:string,values?:Totals,action='',intro='',link=''){
   const figure=(name:string,key:'gross'|'adjustments'|'paid'|'due')=>{

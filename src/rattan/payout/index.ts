@@ -8,6 +8,9 @@
  *   status: 'settled', cents: 1600, evidence: 'finance-transfer-32',
  *   occurredAt: '2026-07-02T10:00:00Z', feeCents: 25 }
  *
+ * A payment that already left outside this ledger is prepared and settled in one
+ * step with paid: { cents, evidence, occurredAt }. See outside.ts.
+ *
  * Batch IDs identify external payment items. Receipt IDs identify immutable
  * events and evidence identifies an external transfer across its statuses.
  * Each settled receipt credits an incremental amount. A settled receipt with no
@@ -32,6 +35,7 @@ import { isCompany } from '../access.ts'
 import { Closed, type Batch, type Book, type Commands, type Context, type Data, type Receipt } from '../model.ts'
 import { requireUSD, verifyBatch } from './evidence.ts'
 import type { History, Row, Scope, Snapshot } from './ledger.ts'
+import { checkPaid, paidOutside } from './outside.ts'
 import { earliest } from './received.ts'
 import { allocations, cents, changes, hasPayableChanges, plan, progress, receiptTotal, snapshotsKey, sum, utc } from './ledger.ts'
 
@@ -162,29 +166,34 @@ const statuses: ReadonlySet<unknown> = new Set(['submitted', 'settled', 'failed'
 
 function prepare(book: Book, input: Data, ctx: Context) {
   requireOperator(ctx)
-  inputKeys(input, ['id', 'partnerId', 'mode', 'cutoff'])
+  inputKeys(input, ['id', 'partnerId', 'mode', 'cutoff', 'paid'])
   const id = textField(input, 'id')
   const partnerId = textField(input, 'partnerId')
   const mode = field(input, 'mode')
   if (mode !== 'live' && mode !== 'test' && mode !== 'shadow') throw new Error('Invalid payout mode')
-  const cutoff = utc(field(input, 'cutoff'), 'Payout cutoff')
+  const paid = paidOutside(field(input, 'paid'))
+  const cutoff = utc(field(input, 'cutoff') ?? paid?.occurredAt, 'Payout cutoff')
   const now = utc(ctx.now, 'Context time')
   if (cutoff > now) throw new Error('Payout cutoff is in the future')
+  if (paid && mode !== 'live') throw new Error('Only a live payout can have been paid')
+  if (paid && (paid.occurredAt < cutoff || paid.occurredAt > now)) throw new Error('paid.occurredAt must be between the cutoff and now. Leave cutoff out to use the day of the payment')
   if (!book.partners.some(partner => partner.id === partnerId)) throw new Error('Unknown partner')
 
   const existing = book.batches.find(batch => batch.id === id)
   if (existing) {
-    if (existing.partnerId !== partnerId || existing.mode !== mode || existing.cutoff !== cutoff) {
+    if (existing.partnerId !== partnerId || existing.mode !== mode || existing.cutoff !== cutoff ||
+        JSON.stringify(existing.paidOutside) !== JSON.stringify(paid)) {
       throw new Error('Payout ID already has different preparation fields')
     }
     const { item, earlier } = selectHistory(book, existing)
     return statement(book, item, earlier, now, true)
   }
 
-  const scope: Scope = { partnerId, mode, cutoff }
+  const scope: Scope = { partnerId, mode, cutoff, ...(paid && { paidOutside: paid }) }
   const history = historyFor(book, scope)
   const rows = plan(book, scope, history)
   const amount = sum(rows.map(row => row.payableCents))
+  if (paid) checkPaid(book, partnerId, paid, amount)
   const retire: Snapshot[] = []
   if (amount > 0) {
     for (const item of history) {
@@ -207,7 +216,12 @@ function prepare(book: Book, input: Data, ctx: Context) {
   const snapshots = book.extra[snapshotsKey] ??= []
   book.batches.push(batch)
   snapshots.push(snapshot)
-  return result
+  if (!paid || amount === 0) return result
+  // Staged and settled in one step, so nobody can pay this batch again. What it did not cover waits for the next one.
+  const { evidence, occurredAt } = paid, settled = { batchId: id, evidence, cents: Math.min(paid.cents, amount) }
+  const whole = recordReceipt(book, { ...settled, id: `${id}/paid`, status: 'settled', occurredAt }, ctx)
+  return settled.cents === amount ? whole
+    : recordReceipt(book, { ...settled, id: `${id}/rest`, status: 'failed', cents: 0, occurredAt: now }, ctx)
 }
 
 function exportId(input: Data) {
@@ -226,7 +240,8 @@ export function exportEvidence(book: Book, input: Data, ctx: Context,
   const now = utc(ctx.now, 'Context time')
   // Supersession is the only later change to the preparation itself.
   if (posted.preparedBy !== item.snapshot.preparedBy || posted.preparedAt !== item.snapshot.preparedAt ||
-      posted.preparedAt > now || original.receipts.length ||
+      posted.preparedAt > now || original.receipts.length && !original.batch.paidOutside ||
+      JSON.stringify(original.receipts) !== JSON.stringify(item.receipts.slice(0, original.receipts.length)) ||
       JSON.stringify(original.batch) !== JSON.stringify(item.batch) ||
       JSON.stringify(original.snapshot) !== JSON.stringify({ ...item.snapshot, supersededBy: null })) {
     throw new Error('Payout does not match its recorded preparation')
@@ -381,7 +396,8 @@ export function planReceipt(book: Book, input: Data, ctx: Context) {
     return { item, earlier, now, receipt, record: null }
   }
   if (recorded) throw new Error('Receipt record is missing its event')
-  if (book.receipts.some(row => row.evidence === evidence && row.batchId !== batchId)) {
+  if (book.receipts.some(row => row.evidence === evidence && row.batchId !== batchId) ||
+      book.batches.some(row => row.paidOutside?.evidence === evidence && row.id !== batchId)) {
     throw new Error('Transfer evidence already belongs to another payout')
   }
   if (item.snapshot.supersededBy) {

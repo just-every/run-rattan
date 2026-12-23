@@ -1019,6 +1019,21 @@ independently verify the result before continuing.
    Record verified late evidence against that batch. The next batch applies
    adjustments against what actually settled.
 
+#### Record money that already left
+
+A partner who leaves can hold a balance under the minimum or still in its waiting time, and
+the owner often pays it by hand at once. Record that payment in one call with
+`rattan.payout.prepare` and `data: {id, partnerId, mode: "live", paid: {cents, evidence, occurredAt}}`.
+Leave out `cutoff`, which is then the time of the payment. It covers everything earned up to
+that time and settles it together with its statement, so nobody can pay the batch again.
+
+- A smaller payment leaves the rest owed for the next batch, under the usual minimum and waiting time.
+- A payment above what the partner is owed is refused with both amounts. Refunds count first, and commission earned later is not included.
+- After a move, a balance left at the old tool is covered next. `paidAtOldTool` says how much and what is still open there.
+- An open batch for the partner still has to be paid or closed first. Record a payment for it with `payout.record_receipts`.
+
+If the bank returns the transfer, record `returned` on this batch as usual. The part that went to a balance at the old tool stays recorded as paid.
+
 The [signed receipt journeys](../tests/receipt-policy.test.mjs) run locally
 after a build with `RATTAN_BUILT_WORKER=1 node --test tests/receipt-policy.test.mjs`.
 For an offline rollback rehearsal, set `RATTAN_BASE_WORKER` to the absolute

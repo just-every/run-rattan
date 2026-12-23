@@ -211,6 +211,31 @@ test('a transfer that left before its statement was written keeps its real date'
   exportEvidence(book, { id: 'late' }, written, posted)
 })
 
+test('a last payment by hand to a partner who left closes a small and a waiting balance, once and never for too much', () => {
+  const book = setup(), left = '2026-07-02T10:00:00.000Z', utcNow = '2026-07-04T12:00:00.000Z'
+  book.terms[0].minimum = 5000
+  line(book, 'small', 3000)
+  line(book, 'waiting', 1000, { maturesAt: '2026-07-30T00:00:00Z' })
+  line(book, 'later', 700, { occurredAt: '2026-07-03T00:00:00Z' })
+  book.partners[0].endedAt = '2026-07-01T00:00:00.000Z'
+  const paid = { cents: 4000, evidence: 'bank/77', occurredAt: left }
+  const byHand = (id, change) => prepare(book, id, { cutoff: undefined, paid: { ...paid, ...change } })
+  assert.equal(prepare(book, 'usual', { cutoff: left }).cents, 0)
+  assert.throws(() => byHand('much', { cents: 4001 }), /USD 40\.01 is more than this partner is owed\. USD 40\.00 was earned here/)
+  // A part closes its own batch and leaves the rest to the next one.
+  const part = byHand('part', { cents: 2500, evidence: 'bank/76' })
+  assert.deepEqual([part.status, part.settledCents, part.outstandingCents, part.availableToSubmitCents], ['failed', 2500, 1500, 0])
+  const whole = byHand('last', { cents: 1500 })
+  assert.deepEqual([whole.status, whole.settledCents, whole.outstandingCents, whole.availableToSubmitCents, whole.stale], ['settled', 1500, 0, 0, false])
+  assert.throws(() => byHand('again', { cents: 100 }), /already recorded/)
+  assert.throws(() => byHand('more', { cents: 100, evidence: 'bank/78' }), /more than this partner is owed\. USD 0\.00/)
+  assert.deepEqual(byHand('last', { cents: 1500 }).receipts, whole.receipts)
+  assert.equal(statement(book, 'last', finance).settledCents, 1500)
+  exportEvidence(book, { id: 'last' }, owner, { book: structuredClone(book), preparedBy: owner.actor, preparedAt: utcNow })
+  // What was earned after the payment is still owed, under the usual rules.
+  assert.deepEqual(prepare(book, 'next', { cutoff: now }).withheld.map(row => [row.saleId, row.hold]), [['later', 'below-minimum']])
+})
+
 test('a return noticed after the next batch leaves that batch intact and can go on the one after', () => {
   const book = setup(), at = day => ({ ...owner, now: `2026-${day}T12:00:00Z` })
   line(book, 'june', 1000)

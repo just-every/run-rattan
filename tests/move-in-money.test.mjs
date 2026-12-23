@@ -154,8 +154,14 @@ test('A balance the old tool pays is reserved whole or the move stops, and a sma
   const left = live.owedAtSource.find(row => row.partnerId === found.partnerId)
   assert.ok(left.dueCents > 0)
   whole.now = '2031-11-03T17:00:00Z'
-  assert.deepEqual((await whole.rollback()).sinceCutover.owed.find(row => row.partnerId === found.partnerId),
-    { partnerId: found.partnerId, partnerName: whole.rows.partners.find(row => row.id === found.partnerId).name, owedCents: 0, leftThereCents: left.dueCents + left.pendingCents })
+  // The owner pays all but one cent of it by hand. The way back names that payment and the cent.
+  const there = left.dueCents + left.pendingCents, at = '2031-11-03T16:00:00.000Z', name = whole.rows.partners.find(row => row.id === found.partnerId).name
+  const byHand = cents => whole.run('payout.prepare', { id: 'by-hand', partnerId: found.partnerId, mode: 'live', paid: { cents, evidence: 'bank/by-hand', occurredAt: at } })
+  await assert.rejects(async () => byHand(there + 1), /more than this partner is owed\. USD 0\.00 was earned here and open on that day and USD .* is open at the old tool/)
+  assert.deepEqual((await byHand(there - 1)).paidAtOldTool, { cents: there - 1, stillOpenCents: 1 })
+  const { owed, paidByHand } = (await whole.rollback()).sinceCutover
+  assert.deepEqual(paidByHand, [{ batchId: 'by-hand', partnerId: found.partnerId, partnerName: name, cents: there - 1, occurredAt: at }])
+  assert.deepEqual(owed.find(row => row.partnerId === found.partnerId), { partnerId: found.partnerId, partnerName: name, owedCents: 0, leftThereCents: 1 })
 })
 
 test('A move whose links could not last stops before anything is live', async () => {

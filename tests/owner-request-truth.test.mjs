@@ -68,6 +68,23 @@ test('the owner reads who else claims a sale before it is credited and before it
   assert.doesNotMatch(alone.shown.lines.join('\n') + alone.shown.text, /also claimed/i)
 })
 
+test('a payment made by hand to a partner who left closes the balance, and the owner reads that it already went out', async t => {
+  const lab = await asking(t), { agreed } = lab, day = new Date(Date.now() - 5 * 86_400_000).toISOString()
+  await agreed('programme.publish', { ...terms, minimum: 5000, holdDays: 30 })
+  await agreed('partner.set_membership', { id: 'stella', name: 'Stella', termsId: terms.id, acceptedAt: '2026-01-05T00:00:00Z', evidence, contacts: [{ email: 'stella@example.test', role: 'sales' }] })
+  await agreed('claim.record', { id: 'intro', partnerId: 'stella', actor: 'stella@example.test', customer: 'Alder & Voss', offering: 'Annual', kind: 'introduction', occurredAt: day, evidence: 'crm/1' })
+  await agreed('source.reconcile', { facts: [{ ...more, occurredAt: day, id: 'x1', saleId: 'x1', cents: 40000, evidence: 'bank/x1' }] })
+  await agreed('claim.resolve', { saleId: 'x1' })
+  await agreed('commission.reconcile', {})
+  const paid = { cents: 4000, evidence: 'bank/77', occurredAt: new Date(Date.now() - 86_400_000).toISOString() }
+  const { shown } = await agreed('payout.prepare', { id: 'last', partnerId: 'stella', mode: 'live', paid })
+  assert.equal(shown.lines[0], 'Record a payment that already went out. No funds move.')
+  assert.match(shown.lines[1], /^Paid: USD 40\.00 on .*, reference bank\/77$/)
+  assert.equal(shown.lines[2], 'Owed here: USD 40.00 for 1 commission, also what was still in its waiting time or under the smallest payout')
+  const { result: { balances, exceptions } } = await agreed('report.run', undefined, { data: { mode: 'live' } })
+  assert.deepEqual([balances.settledCents, balances.pendingCents, exceptions], [4000, 0, []])
+})
+
 test('the owner reads long terms to the end', async t => {
   const lab = await asking(t), last = 'You must also pay us a USD 500 listing fee.'
   const { lines, text } = (await lab.agreed('programme.publish', { ...terms, disclosure: 'We may earn a commission. '.repeat(50) + last })).shown

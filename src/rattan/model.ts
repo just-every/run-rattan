@@ -33,7 +33,10 @@ export interface Batch {
   id: string; partnerId: string; mode: Fact['mode']; lineIds: string[]; cents: number; cutoff: string
   /** The tool a programme came from makes this payment, so the payout minimum here does not hold it back. */
   paidBySource?: true
+  /** The payment had already left when this was prepared. Neither the minimum nor the waiting time holds it back. */
+  paidOutside?: PaidOutside
 }
+export interface PaidOutside { cents: number; evidence: string; occurredAt: string }
 export interface Receipt {
   id: string; batchId: string; status: 'submitted' | 'settled' | 'failed' | 'returned' | 'unknown'
   cents: number; evidence: string; occurredAt: string

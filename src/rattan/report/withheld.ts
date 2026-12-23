@@ -92,7 +92,7 @@ function supportsAllocation(batch: Batch, snapshot: Snapshot, lines: Map<string,
       const line = lines.get(row.lineId)
       return row.lineId === batch.lineIds[i] && line?.partnerId === batch.partnerId
         && line.saleId === row.saleId && line.factId === row.factId && line.termsId === row.termsId
-        && line.cents === row.cents && line.basis === row.basis && utc(line.maturesAt)! <= batch.cutoff
+        && line.cents === row.cents && line.basis === row.basis && (batch.paidOutside || utc(line.maturesAt)! <= batch.cutoff)
         && Number.isSafeInteger(row.payableCents) && row.payableCents >= 0
     })
 }
