@@ -154,6 +154,15 @@ test('Sign-in access never returns to someone turned off, and a closed or confli
   // A cancelled invitation stays cancelled when an old Partners page is sent again.
   const unused=await token(await give())
   const {id}=await person()
+
+  // A link nobody used in time reads as sent and unused, so the owner does not take the first press for a failed one.
+  const {expires_at:end}=await s.env.DB.prepare('SELECT expires_at FROM oa_tokens WHERE operator_id=?').bind(id).first()
+  const expire=at=>s.env.DB.prepare('UPDATE oa_tokens SET expires_at=? WHERE operator_id=?').bind(at,id).run()
+  await expire(1)
+  assert.equal((await access()).status,'lapsed')
+  assert.match(await (await page('/app/partners')).text(),/The link was not used in time<.*Make a new sign-in link/s)
+  await expire(end)
+  assert.equal((await access()).status,'invited')
   assert.equal((await s.account('invite/cancel',{operatorId:id},{cookie:s.cookie})).status,200)
   assert.equal((await access()).status,'inactive')
   const cancelled=await person()

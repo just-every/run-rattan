@@ -2,11 +2,11 @@ import { localAddress } from '../membership/records.ts'
 import type { SignIn } from '../membership/sign-in.ts'
 import { esc, row } from './frame.ts'
 
-const labels:Record<SignIn,string>={active:'Can sign in',invited:'Link not used yet',inactive:'Turned off',none:'No access yet'}
+const labels:Record<SignIn,string>={active:'Can sign in',invited:'Link not used yet',lapsed:'The link was not used in time',inactive:'Turned off',none:'No access yet'}
 
 export function signIn(id:string,status?:SignIn){
   if(!status)return ''
-  const label=status==='none'?'Give sign-in access':status==='invited'?'Make a new sign-in link':null
+  const label=status==='none'?'Give sign-in access':status==='invited'||status==='lapsed'?'Make a new sign-in link':null
   return row('Sign-in',labels[status])+(label?`<form method="post" action="/app/partners/access">
     <input type="hidden" name="inviteId" value="${esc(id)}"><p>Lets this person sign in to read the offer. They see partner records only after they accept.</p>
     <br><button>${label}</button></form>`:'')
