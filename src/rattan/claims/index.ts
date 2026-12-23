@@ -142,6 +142,10 @@ function submit(book: Book, input: Data, ctx: Context, draft: boolean): Data {
   if (value(input, 'termsId') !== undefined && text(input, 'termsId') !== termsId) {
     throw new Error('termsId does not match the membership terms')
   }
+  // The credit rule pays affiliate terms for links and codes only, so such a claim would be approved and earn nothing.
+  if (!existing && book.terms.find(row => row.id === termsId)?.track === 'affiliate') {
+    throw new Error('Affiliate terms pay for links and codes, so a named claim under them would earn nothing. If the link or code of a sale got lost, record it with tracking.observe kind checkout and the evidence you have')
+  }
   const identity = { id, partnerId, actor, customer, offering, kind }
   const sameDetails = (saved: Data): boolean =>
     detailFields.every(key => Object.is(value(saved, key), value(extra, key)))
