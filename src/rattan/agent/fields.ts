@@ -7,7 +7,7 @@ type Fields = Record<string, JsonSchema>
 const names = (list: string): Fields => Object.fromEntries(list.split(' ').map(name => [name, {}]))
 const only = (properties: Fields): JsonSchema => ({ type: 'object', properties, additionalProperties: false })
 const rows = (list: string): JsonSchema => ({ type: 'array', items: only(names(list)) })
-const tables = names('terms partners claims facts entries settlements routes')
+const tables = names('terms partners claims facts entries settlements routes levels')
 
 // These commands read their fields one by one, so a misspelled one would be
 // lost without a word. A new call is refused and the field named before anything

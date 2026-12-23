@@ -1,0 +1,65 @@
+// An agency programme with levels moves in. One agency was promoted while it had paying customers.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { commands } from '../src/rattan/commands.ts'
+import { emptyBook } from '../src/rattan/model.ts'
+
+const cutoff = '2026-12-31T23:59:59Z', id = 'move'
+const plan = { track: 'agency', offering: 'payroll', effectiveAt: '2025-01-01T00:00:00Z', windowDays: 180, holdDays: 30, renewalDays: 364, bounty: 0, minimum: 500,
+  precedence: 'introduction', bountyRefund: 'full', disclosure: 'We are paid for introductions.' }
+
+function programme() {
+  const terms = [['silver', 1500], ['gold', 2000]].map(([level, rateBps]) => ({ offer_version_key: 'grp_' + level, id: level, evidence: 'agreement/2025', programme: 'agencies-' + level, ...plan, rateBps }))
+  const claims = [['c1', 'cus_1', '2026-07-01T00:00:00Z', 'silver'], ['c2', 'cus_2', '2026-09-20T00:00:00Z', 'gold']]
+    .map(([key, customer, occurredAt, termsId]) => ({ customer_credit_key: key, id: key, evidence: 'deals/' + key, partnerId: 'marlow', customer, offering: 'payroll', kind: 'registration', occurredAt, actor: 'dev@example.com', termsId, status: 'approved' }))
+  const paid = [['p1', 'c1', '2026-07-27T10:00:00Z', 5985], ['p2', 'c1', '2026-08-27T10:00:00Z', 5985], ['p3', 'c1', '2026-09-27T10:00:00Z', 7980], ['p4', 'c2', '2026-10-05T10:00:00Z', 7980]]
+  const first = { c1: 'p1', c2: 'p4' }
+  const facts = paid.map(([key, claimId, occurredAt]) => ({ transaction_event_key: key, id: key, evidence: 'billing/' + key, claimId, saleId: key, kind: 'sale', sourceMode: 'live', customer: claims.find(row => row.id === claimId).customer,
+    offering: 'payroll', occurredAt, cents: 39900, ...(first[claimId] === key ? { saleType: 'first' } : { saleType: 'renewal', originalSaleId: first[claimId] }) }))
+  const entries = paid.map(([key, , occurredAt, cents]) => ({ commission_key: 'rwd_' + key, id: 'rwd_' + key, evidence: 'rewards/' + key, partnerId: 'marlow', factId: key, occurredAt, cents, status: 'due' }))
+  const s = { book: emptyBook(), now: '2027-01-04T09:00:00Z', rows: { terms, claims, facts, entries, settlements: [], routes: [],
+    partners: [{ partner_key: 'part_1', id: 'marlow', evidence: 'agreement/marlow', name: 'Marlow', termsId: 'gold', acceptedAt: '2025-05-02T09:00:00Z' }],
+    levels: [{ level_change_key: 'lvl_1', id: 'lvl_1', evidence: 'letter/2026-09-01', partnerId: 'marlow', previousTermsId: 'silver', termsId: 'gold', changedAt: '2026-09-01T00:00:00Z' }] } }
+  s.run = async (name, data) => {
+    const next = structuredClone(s.book)
+    const result = await commands[name](next, structuredClone(data), { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test' })
+    s.book = next
+    return result
+  }
+  s.preview = rows => s.run('migration.preview', { migrationId: id, source: 'partnerstack', sourceAccount: 'payroll', snapshotId: 'one', cutoff, currency: 'USD', environment: 'live',
+    snapshotEvidence: 'archive/one', authorityEvidence: 'owner/yes', rows: rows ?? s.rows, brief: true })
+  return s
+}
+
+test('A promoted agency moves in once, keeps what each payment earned and goes on at its present level', async () => {
+  const s = programme(), look = await s.preview()
+  assert.deepEqual([look.issues, look.carry.problems, look.counts.levels], [[], [], 1])
+  const [{ close }] = s.book.extra.migration
+  await s.run('migration.reconcile', { migrationId: id, reconciliationId: 'one', closeEvidence: 'invoices/2026', ...close, routeChecks: [] })
+  await s.run('migration.apply', { migrationId: id, reconciliationId: 'one' })
+  for (const { offer_version_key: _, evidence: _evidence, ...terms } of s.rows.terms) {
+    await s.run('programme.publish', { ...terms, eligibleCustomers: 'new', qualification: 'paid-sale', payoutSchedule: 'monthly', adjustmentRule: 'carry-forward', promotion: 'Facts only.' })
+  }
+  const { live } = await s.run('migration.activate', { migrationId: id, reconciliationId: 'one', cutoff, observedAt: s.now, cutoffEvidence: 'old/off', futureFundingEvidence: 'owner/here',
+    funding: [{ partnerId: 'marlow', dueCents: 27930, owner: 'incumbent', evidence: 'old/last-run' }], carry: { evidence: 'owner/off', linksExpireAt: '2030-01-01T00:00:00Z' } })
+  assert.equal(live.carried.dueCents, 27930)
+  assert.equal(s.book.partners.length, 1)
+  s.now = '2027-01-28T09:00:00Z'
+  await s.run('source.reconcile', { facts: [{ id: 'p5', saleId: 'p5', kind: 'sale', customer: 'cus_1', offering: 'payroll', occurredAt: '2027-01-27T10:00:00Z', cents: 39900, mode: 'live', evidence: 'billing/p5' }] })
+  await s.run('claim.resolve', { saleId: 'p5' })
+  assert.deepEqual((await s.run('commission.reconcile', {})).lines.map(line => [line.termsId, line.cents]), [['gold', 7980]])
+  assert.deepEqual((await s.run('report.run', { mode: 'live' })).exceptions, [])
+})
+
+test('A level the records contradict is named before anything moves', async () => {
+  const s = programme(), { rows } = s
+  const reasons = async change => (await s.preview({ ...rows, ...change })).issues.map(row => row.reason).join(' ')
+  assert.match(await reasons({ partners: [{ ...rows.partners[0], termsId: 'silver' }] }), /level at the cutoff/)
+  assert.match(await reasons({ claims: [{ ...rows.claims[0], termsId: 'gold' }, rows.claims[1]] }), /was on silver when this customer was introduced/)
+  assert.match(await reasons({ levels: [{ ...rows.levels[0], changedAt: '2027-01-02T00:00:00Z' }] }), /outside the membership or snapshot dates/)
+  // Without the change the old payments do not add up, and the preview says so.
+  const { levels: _, ...unlevelled } = rows
+  const flat = await s.preview({ ...unlevelled, claims: rows.claims.map(row => ({ ...row, termsId: 'gold' })) })
+  assert.equal(flat.carry.ready, false)
+  assert.match(flat.carry.problems.join(' '), /sale p1 earned 5985 cents at the source and 7980 cents under its terms/)
+})

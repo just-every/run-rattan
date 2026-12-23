@@ -35,6 +35,8 @@ export type Route = Row & {
   disposition: 'transfer' | 'retain'
   reason?: 'vendor-hosted' | 'expired-credentials' | 'owner-retained'
 }
+/** The partner moved from one level of the agreement to another before the cutoff. */
+export type Level = Row & { partnerId: string; previousTermsId: string; termsId: string; changedAt: string }
 export interface Rows {
   terms: (Row & Terms)[]
   // noContact keeps the evidence that a partner asked not to be contacted.
@@ -45,9 +47,11 @@ export interface Rows {
   entries: Entry[]
   settlements: Settlement[]
   routes: Route[]
+  // Absent in a snapshot saved before levels could move.
+  levels?: Level[]
 }
 export type Table = keyof Rows
-export const tables: Table[] = ['terms', 'partners', 'claims', 'facts', 'entries', 'settlements', 'routes']
+export const tables: Table[] = ['terms', 'partners', 'claims', 'facts', 'entries', 'settlements', 'routes', 'levels']
 export type Issue = { table: Table; row?: number; sourceId?: string; reason: string }
 const limit = 10_000
 const owns = Object.hasOwn
@@ -232,20 +236,27 @@ function parseRoute(f: Fields): Route {
   }
 }
 
+function parseLevel(f: Fields): Level {
+  return {
+    ...common(f), partnerId: f.text('partnerId'), previousTermsId: f.text('previousTermsId'),
+    termsId: f.text('termsId'), changedAt: f.date('changedAt'),
+  }
+}
+
 // Profiles describe prepared exports. The ID column identifies the original row.
 // The canonical ID and foreign keys come from the exporter's evidenced crosswalk.
 const profile: Record<Exclude<Source, 'custom'>, Record<Table, string>> = {
   rewardful: {
     terms: 'campaign_version_id', partners: 'affiliate_id', claims: 'referral_id',
-    facts: 'payment_event_id', entries: 'commission_id', settlements: 'payout_allocation_id', routes: 'route_id',
+    facts: 'payment_event_id', entries: 'commission_id', settlements: 'payout_allocation_id', routes: 'route_id', levels: 'level_change_id',
   },
   firstpromoter: {
     terms: 'campaign_version_id', partners: 'promoter_id', claims: 'referral_id',
-    facts: 'payment_event_id', entries: 'reward_id', settlements: 'payout_allocation_id', routes: 'route_id',
+    facts: 'payment_event_id', entries: 'reward_id', settlements: 'payout_allocation_id', routes: 'route_id', levels: 'level_change_id',
   },
   partnerstack: {
     terms: 'offer_version_key', partners: 'partner_key', claims: 'customer_credit_key',
-    facts: 'transaction_event_key', entries: 'commission_key', settlements: 'payout_allocation_key', routes: 'route_key',
+    facts: 'transaction_event_key', entries: 'commission_key', settlements: 'payout_allocation_key', routes: 'route_key', levels: 'level_change_key',
   },
 }
 
@@ -352,6 +363,7 @@ export function parseRows(input: Data, source: Source): { rows: Rows; issues: Is
     entries: tableRows(raw, mapping, source, 'entries', parseEntry, issues, dropped),
     settlements: tableRows(raw, mapping, source, 'settlements', parseSettlement, issues, dropped),
     routes: tableRows(raw, mapping, source, 'routes', parseRoute, issues, dropped),
+    ...(owns(raw, 'levels') ? { levels: tableRows(raw, mapping, source, 'levels', parseLevel, issues, dropped) } : {}),
   }
   return { rows, issues, dropped }
 }

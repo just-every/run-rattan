@@ -12,6 +12,7 @@ The export must fit in one call of 1 MB. CSV strings take less room than lists o
 
 - Set `noContact` and `email` on a partner who asked to be left alone. They keep earning, and `rattan.partner.invite` refuses that person under any ID.
 - Set `endedAt` on a disabled partner and list their claims in `leave`. Set their links and codes to `retain`. `carry.endedButEarning` names ended partners whose customers would still earn. `owedAtSource` names money those claims already earned. Rattan will not pay it, so settle it with the partner before the old tool closes.
+- List a partner’s move from one level to another in `levels`. Past payments keep the rate they earned, and later ones earn the present level, also on customers the partner already had. After the move record a new change with `rattan.partner.set_membership`.
 - What stays behind is listed in `left` with its reason and is absent from Rattan’s reports. Keep the old export. A payment that earned nothing under a first-payment plan needs no row.
 - Add a rival partner’s claim as `pending` when a dispute is open. Date it when the buyer used that partner’s link or code. A date after the first payment earns no credit.
 

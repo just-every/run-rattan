@@ -1,9 +1,10 @@
 import type { Data, Terms } from '../model.ts'
+import { claimLevelProblem, heldTerms, validateLevels } from './levels.ts'
 import { add, byId, integer, list, object, string } from './rows.ts'
 import type { ImportedFact, Issue, Rows, Table } from './rows.ts'
 
 export function validate(rows: Rows, cutoff: string): Issue[] {
-  const issues: Issue[] = []
+  const issues: Issue[] = validateLevels(rows, cutoff)
   const issue = (table: Table, sourceId: string, reason: string) => issues.push({ table, sourceId, reason })
   const terms = byId(rows.terms)
   const partners = byId(rows.partners)
@@ -22,8 +23,11 @@ export function validate(rows: Rows, cutoff: string): Issue[] {
     const partner = partners.get(row.partnerId)
     const rule = terms.get(row.termsId)
     const membership = partner && terms.get(partner.termsId)
-    if (!partner || !rule || !membership || !sameTrack(membership, rule) || rule.offering !== row.offering) {
+    const level = claimLevelProblem(rows, row)
+    if (!partner || !rule || !membership || !(sameTrack(membership, rule) || heldTerms(rows, partner, rule.id)) || rule.offering !== row.offering) {
       issue('claims', row.sourceId, 'missing or inconsistent claim membership or terms')
+    } else if (level) {
+      issue('claims', row.sourceId, level)
     } else if (row.occurredAt > cutoff || row.occurredAt < partner.acceptedAt ||
                row.occurredAt < rule.effectiveAt || (partner.endedAt && row.occurredAt >= partner.endedAt)) {
       issue('claims', row.sourceId, 'claim outside evidenced membership or terms')
@@ -113,7 +117,7 @@ export function validate(rows: Rows, cutoff: string): Issue[] {
     const key = JSON.stringify([row.kind === 'checkout-code' ? 'code' : 'link', row.key])
     if (routeKeys.has(key)) issue('routes', row.sourceId, 'duplicate legacy route')
     routeKeys.add(key)
-    if (!partner || !rule || !membership || !sameTrack(membership, rule)) {
+    if (!partner || !rule || !membership || !(sameTrack(membership, rule) || heldTerms(rows, partner, rule.id))) {
       issue('routes', row.sourceId, 'route lacks matching membership and terms')
     } else if (row.disposition === 'transfer' && (partner.endedAt || rule.effectiveAt > cutoff)) {
       issue('routes', row.sourceId, 'membership or terms unavailable for transfer. For a disabled partner use disposition retain with reason owner-retained')

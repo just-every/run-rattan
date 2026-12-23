@@ -11,7 +11,8 @@
  *       holdDays: 30, renewalDays: 365, rateBps: 2000, bounty: 0, minimum: 0,
  *       disclosure: "Affiliate disclosure v1", precedence: "code", bountyRefund: "full" }] } }
  *
- * Tables are terms, partners, claims, facts, entries, settlements, routes.
+ * Tables are terms, partners, claims, facts, entries, settlements, routes and,
+ * for a partner who changed level before the cutoff, levels.
  * Provide JSON objects or a headered CSV string per table. These are prepared
  * export profiles. See rows.ts for the vendor-specific sourceId columns. Named
  * profiles use canonical field names for other columns. Override columns with
@@ -135,8 +136,8 @@ function previous(book: Book, manifest: Snapshot, ignore?: string): Stage | unde
 function changeSummary(prior: Rows | undefined, current: Rows) {
   return tables.flatMap(table => {
     const old = new Map((prior?.[table] ?? []).map(row => [row.sourceId, row]))
-    const seen = new Set(current[table].map(row => row.sourceId))
-    const revised = current[table].flatMap(row => {
+    const seen = new Set((current[table] ?? []).map(row => row.sourceId))
+    const revised = (current[table] ?? []).flatMap(row => {
       const earlier = old.get(row.sourceId)
       if (same(earlier, row)) return []
       return [{ table, sourceId: row.sourceId, kind: earlier ? 'changed' : 'added' }]
@@ -174,7 +175,7 @@ function preview(book: Book, input: Data, ctx: Context) {
   const mapped = parseRows(input, manifest.source)
   const { rows } = mapped
   const issues = [...mapped.issues, ...validate(rows, manifest.cutoff)]
-  if (!issues.length && tables.every(table => rows[table].length === 0)) throw new Error('no mapped migration rows')
+  if (!issues.length && tables.every(table => !rows[table]?.length)) throw new Error('no mapped migration rows')
   const close = issues.length ? null : summarize(rows)
   const existing = stages(book).find(row => row.id === id ||
     (inScope(row.manifest, manifest) && row.manifest.snapshotId === manifest.snapshotId))
@@ -200,7 +201,7 @@ function preview(book: Book, input: Data, ctx: Context) {
     migrationId: id, manifest, issues, previousMigrationId: prior?.id ?? null,
     // The caller already holds a large export. Its own rows would fill the reply.
     ...(!input.brief && { rows, close, routeContinuity, changes: changeSummary(prior?.rows, rows) }),
-    counts: Object.fromEntries(tables.map(table => [table, rows[table].length])),
+    counts: Object.fromEntries(tables.flatMap(table => rows[table] ? [[table, rows[table].length]] : [])),
     droppedColumns: mapped.dropped,
     ...(close && { carry: rehearse(book, { id, rows, cutoff: manifest.cutoff, close }, leave, ctx) }),
     portalClaimsRequired: rows.partners.filter(row => !row.endedAt && !row.noContact).map(row => row.id),
@@ -269,9 +270,9 @@ function reconciled(stage: Stage, value: unknown) {
 
 function checkReplacement(prior: Rows, current: Rows) {
   for (const table of tables) {
-    const ids = new Map(current[table].map(row => [row.id, row.sourceId]))
-    const sourceIds = new Map(current[table].map(row => [row.sourceId, row.id]))
-    for (const { id, sourceId } of prior[table]) {
+    const ids = new Map((current[table] ?? []).map(row => [row.id, row.sourceId]))
+    const sourceIds = new Map((current[table] ?? []).map(row => [row.sourceId, row.id]))
+    for (const { id, sourceId } of prior[table] ?? []) {
       if ((ids.has(id) && ids.get(id) !== sourceId) || (sourceIds.has(sourceId) && sourceIds.get(sourceId) !== id)) {
         throw new Error(`source crosswalk changed for ${table} row ${sourceId}`)
       }

@@ -15,6 +15,7 @@ import { plan as ledger } from '../commission/ledger.ts'
 import { append } from '../membership/records.ts'
 import type { Book, Claim, Context, Data, Fact, Partner, Terms } from '../model.ts'
 import type { Close } from './close.ts'
+import { addLevels } from './levels.ts'
 import { reserveIncumbent, settlePaid, type Opening } from './opening.ts'
 import { byId, date, list, object, onlyFields, string, type ImportedFact, type Rows } from './rows.ts'
 
@@ -82,6 +83,7 @@ function addPartners(book: Book, rows: Rows, ctx: Context, problems: string[]) {
       const partner: Partner = structuredClone(row)
       book.partners.push(partner)
       append(book, { kind: 'import', partnerId: row.id, partner: structuredClone(partner), ownerEmail: ctx.actor, actor: ctx.actor, at: ctx.now })
+      addLevels(book, rows, row.id, ctx)
     }
     if (noContact !== undefined) {
       (book.extra['partner.no_contact'] ??= []).push({ partnerId: row.id, email, evidence: noContact, actor: ctx.actor, recordedAt: ctx.now })
