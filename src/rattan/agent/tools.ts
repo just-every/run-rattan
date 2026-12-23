@@ -9,6 +9,7 @@ import { exportRevision, membershipRevision, offerRevision, payoutRevision } fro
 import { changeSelector, changeUri } from './changes.ts'
 import { recipientSignIn } from '../membership/sign-in.ts'
 import { stale } from './answers.ts'
+import { requestWords } from './request-words.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
 import { pipelineRead } from './pipeline.ts'
 import { recruitmentRead } from './recruitment.ts'
@@ -59,13 +60,13 @@ const descriptions:Record<string,string>={
   'portal.read_partner_view':'See what a partner contact sees. The company supplies data.partnerId and role (sales or finance). In links, url is only the destination. To recover the address the partner shares, repeat tracking.issue with its original fields and read href.',
   'tracking.issue':'Issue a partner’s referral link with data.partnerId, url, future expiresAt (UTC) and your own requestId. First record that exact HTTPS url with tracking.observe kind "destination". Give the partner result.href, never result.url. The redirect adds nothing to the destination, so use a url your site can recognise for each partner (such as your own query value) or map a checkout code.',
   'tracking.map_code':'Map a checkout code to an issued link with data.id (the link ID) and code. First record the code with tracking.observe kind "code". The code shares the link’s expiry.',
-  'tracking.inspect':'Match data.saleId to its recorded checkout and record the claim it gives. This is a write.Record the collection with source.reconcile, then the checkout with tracking.observe, before this. On status "attributed" run claim.resolve and commission.reconcile, in that order. No credit or reward is posted here.',
+  'tracking.inspect':'Match data.saleId to its recorded checkout and record the claim it gives. This is a write. For 1 to 100 sales in one approval send only data.saleIds. The answer has each outcome in sales and each sale it left out, with the reason, in refused. Record the collection with source.reconcile, then the checkout with tracking.observe, before this.On status "attributed" run claim.resolve and commission.reconcile, in that order. No credit or reward is posted here.',
   'tracking.observe':'Record verified destination, code, click or checkout evidence in data. For a product page use kind "destination", url (HTTPS) and evidence. For a checkout code use kind "code", code and evidence. For a consented click use kind "click", stable id, linkId, mode, occurredAt (UTC), consent true and evidence. For a checkout click use kind "checkout", id, saleId, linkId, linkSource "click", clickedAt, consent true, occurredAt and evidence, then run tracking.inspect. For a code used at checkout supply code in place of the link fields. For a link reference your checkout itself verified use linkSource "checkout" without clickedAt.',
   'claim.read_crm':'Company access. Supply data.claimId for current CRM link or null, status and chronological evidence history. No contact packet.',
   'claim.link_crm':'Company access. Supply claimId to prepare once qualified or inspect existing status. Record externalRef, matching readBackRef, distinct deliveryEvidence and readBackEvidence, readBackAt (UTC). To withdraw use action "withdraw", expectedRef and reason with claimId. To replace a withdrawn link use action "correct", expectedRef, reason and fresh proof after withdrawal. The host must independently verify the account, offering and upstream identity. Read claim.read_crm before acting and after each write. A replay is historical.',
   'claim.draft':'Prepare an account-only claim in data with id, partnerId, actor (verified sales contact email), customer, offering, kind (introduction or registration) and optional occurredAt (UTC). A draft sends nothing and establishes no credit.',
   'claim.record':'Record prior evidence in data with id, partnerId, actor (e-mail of the partner’s contact who introduced the customer; a partner’s own agent needs a sales contact), customer, offering, kind (introduction or registration), occurredAt (UTC) and evidence. The sponsor is recorded separately. Omit contact details for account-only claims. To qualify a recorded enquiry with company access, supply a new event id, claimId, status "qualified", occurredAt (UTC) and evidence. Status "declined" alone leaves credit unchanged. To refuse credit for a partner’s own business or a customer the company was already selling to, send status "declined" with exclusion ("self_referral" or "existing_opportunity") and since (UTC, when that began, at or before the claim). To undo it, send status "acknowledged" with reinstates set to that event id. After either, run claim.resolve for every sale to that customer for the offering, renewals included, then commission.reconcile.',
-  'claim.resolve':'Apply the rule to data.saleId and record who earns credit. Record an introduction (claim.record) or inspect the checkout (tracking.inspect) first. Without a claim the decision withholds credit. To correct the first sale include claimId and evidenceId, both the ID of the claim that should earn it.Reconcile commissions after a change.',
+  'claim.resolve':'Apply the rule to data.saleId and record who earns credit. For 1 to 100 sales in one approval send only data.saleIds. The answer has each outcome in sales and each sale it left out, with the reason, in refused. Record an introduction (claim.record) or inspect the checkout (tracking.inspect) first. Without a claim the decision withholds credit. To correct the first sale include claimId and evidenceId, both the ID of the claim that should earn it. Reconcile commissions after a change.',
   'claim.record_dispute':'A partner submits its own evidence with data.partnerId, saleId, claimId and evidence, using its membership revision.',
   'claim.explain':'Inspect a decision by data.saleId. Company access includes disputes and competing claims. A company may instead pass only data.disputeRef from rattan.claim.disputes. Partners include their own partnerId.',
   'commission.explain':'Trace the basis and adjustments by data.saleId or lineId. Partner finance supplies its own partnerId and lineId.',
@@ -113,6 +114,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
   // The door passes the same arguments from classification through execution.
   // Keep concurrent calls separate, even when they share a batch or retry key.
   const payoutBooks=new WeakMap<Data,{digest:string;summary:PayoutSummary;preparation?:Admission}>()
+  const requested=new WeakMap<Data,string[]>()
   return Object.keys(commands).sort().map((name):ToolDefinition=>{
     const {readOnly,area,classes,clauses}=describe(name)
     const delegation=companyScope(name)
@@ -250,6 +252,16 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
               {next:'Supply the saved ID or, with events:read, {eventUri} in data.id.'})
           }
         }
+        // Names, customers and amounts come from company records, so a partner's own request keeps its plain IDs.
+        if(!readOnly&&isCompany(context)){
+          try {
+            requested.set(args,requestWords(book,name,data))
+          } catch(error) {
+            // Refuse a malformed list before a person is asked about it.
+            const reason=error instanceof Error?error.message:'Check the sale IDs.'
+            throw new ToolRefusal('invalid_arguments',`${reason} Nothing was saved.`,{reason})
+          }
+        }
         if(!requiresPayoutEvidence)return facts(classes,data,book,context)
         try {
           if(args.revision!==revision)throw stale(revision)
@@ -292,7 +304,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         // Only a new call reaches this without approvers. One an approval already holds runs as it was approved.
         if(!ctx.approvers.length)checkFields(tool,name,args)
         const payout=payoutBooks.get(args)?.summary
-        const shown=operationSummary(name,title,(args.data??{}) as Data,payout)
+        const shown=operationSummary(name,title,(args.data??{}) as Data,requested.get(args)??[],payout)
         // Company limits compare the whole programme. A person would read that figure as the price of this one action.
         return payout||!isCompanyAmount(classes)?shown:{...shown,items:[...shown.items,
           'The policy amount above adds up every sale and commission on record. It is not what this action costs.']}
@@ -384,7 +396,7 @@ const isCompanyAmount=(classes:string[])=>classes.includes('money')||classes.inc
 
 // Payout amounts come from the validated batch. Other fields describe the submitted arguments.
 type PayoutSummary={id:string;label:string;cents:number}
-function operationSummary(name:string,title:string,data:Data,payout?:PayoutSummary){
+function operationSummary(name:string,title:string,data:Data,words:string[],payout?:PayoutSummary){
   // Distinguish the effect from the policy classes. Omit contact and evidence fields.
   const target={id:String(data.id??'programme')}
   if(name==='partner.invite')return {target,items:[data.deliveryStatus===undefined
@@ -395,12 +407,15 @@ function operationSummary(name:string,title:string,data:Data,payout?:PayoutSumma
   if(name==='partner.set_membership'&&data.applicationId===undefined&&data.termsId!==undefined)
     return {target,items:['Import an existing agreement and set partner access. No new assent.',String(data.termsId)]}
   if(name==='claim.record')return {target:{id:String(data.claimId??data.id)},items:[
-    'Record referral evidence under existing terms. No new commitment or contact.',
+    'Record referral evidence under existing terms. No new commitment or contact.',...words,
     String(data.status??data.kind),String(data.id),
     ...data.exclusion?['Exclude from credit: '+String(data.exclusion)]:[],
     ...data.reinstates?['Withdraw the exclusion '+String(data.reinstates)]:[]]}
   if(name==='source.reconcile')return {target,items:['Reconcile billing evidence. No charge or refund is issued.',
     ...Array.isArray(data.corrections)&&data.corrections.length?['Correct or withdraw recorded amounts: '+data.corrections.length]:[]]}
+  if(name==='tracking.inspect')return {...data.saleIds?{}:{target:{id:String(data.saleId)}},items:[
+    'Match sales to their recorded checkouts and record who referred them. No credit or reward is posted.',...words]}
+  if(name==='claim.resolve'&&data.saleIds)return {items:['Resolve referral credit for these sales under existing terms.',...words]}
   if(name==='claim.resolve')return {target:{id:String(data.saleId)},items:[
     'Resolve referral credit under existing terms.',data.claimId===null?'Withhold credit':String(data.claimId??'Apply the programme rule')]}
   if(name==='commission.reconcile')return {target,items:['Post earned commissions and adjustments. No funds move.']}

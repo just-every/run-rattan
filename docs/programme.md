@@ -287,6 +287,9 @@ Each write takes the latest `revision` and a fresh `idempotency_key` beside `dat
 5. **Checkout.** Record it with `rattan.tracking.observe`, kind `checkout`, using the
    link or code your site verified. Its time is at or before the payment. Then
    call `rattan.tracking.inspect({saleId})` and expect `attributed`. If not, read `reason`.
+   For several sales send `{saleIds:[...]}` (1 to 100) here and in step 6. A policy
+   that asks the owner then asks once, and the request shows each sale with its
+   amount. `sales` holds each outcome and `refused` names a sale that was left out and why.
 6. **Reward.** Call `rattan.claim.resolve({saleId})`, then
    `rattan.commission.reconcile({})`. Read `issues`. If the claim arrived after
    the decision, an issue asks you to resolve the sale again.

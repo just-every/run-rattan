@@ -116,7 +116,7 @@ test('the approver sees an exclusion and its withdrawal, and a competing partner
     return answer.structuredContent.result
   }
   await call('programme.publish',terms)
-  await call('partner.set_membership',member('sage','sage@example.test'))
+  await call('partner.set_membership',{...member('sage','sage@example.test'),name:'Sage Studio'})
   await call('partner.set_membership',member('briar','briar@example.test'))
   await call('claim.record',claim('intro','sage','sage@example.test',10))
   await call('claim.record',claim('rival','briar','briar@example.test',12))
@@ -139,6 +139,8 @@ test('the approver sees an exclusion and its withdrawal, and a competing partner
     assert.equal(pending.resultType,'input_required',JSON.stringify(pending))
     const path='/agents/api/approvals/'+pending._meta['com.runeditrun/approval'].id
     const {approval}=await (await s.send(path,undefined,{cookie:s.cookie})).json()
-    for(const page of await approvalViews(s,approval))assert.ok(page.includes(shown)&&page.includes('intro'),page)
+    // The request names the partner and customer, so the owner need not look the IDs up.
+    for(const page of await approvalViews(s,approval))for(const text of [shown,'intro','Partner: Sage Studio','Customer: ash'])
+      assert.ok(page.includes(text),page)
   }
 })

@@ -2,11 +2,13 @@ import { invalidArguments } from '../../modules/agent-door/arguments.ts'
 import { ToolRefusal } from '../../modules/agent-door/errors.ts'
 import { validateSchema } from '../../modules/agent-door/json-schema.ts'
 import type { JsonSchema, ToolDefinition } from '../../modules/agent-door/types.ts'
+import { mostSales } from '../many-sales.ts'
 
 type Fields = Record<string, JsonSchema>
 const names = (list: string): Fields => Object.fromEntries(list.split(' ').map(name => [name, {}]))
 const only = (properties: Fields): JsonSchema => ({ type: 'object', properties, additionalProperties: false })
 const rows = (list: string): JsonSchema => ({ type: 'array', items: only(names(list)) })
+const saleIds: JsonSchema = { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: mostSales, uniqueItems: true }
 const tables = names('terms partners claims facts entries settlements routes levels')
 
 // These commands read their fields one by one, so a misspelled one would be
@@ -22,7 +24,8 @@ const dataFields: Record<string, Fields> = {
   'tracking.observe': names('kind url evidence code id linkId linkSource clickedAt occurredAt mode consent saleId'),
   'tracking.issue': names('partnerId url expiresAt requestId'),
   'tracking.map_code': names('id code'),
-  'tracking.inspect': names('saleId'),
+  'tracking.inspect': { ...names('saleId'), saleIds },
+  'claim.resolve': { ...names('saleId claimId evidenceId'), saleIds },
   'handoff.sync': names('caseId'),
   'claim.reconcile_shadow': names('programme offering terms accepted rate window customer agency intro introduced affiliate code sale sold amount refund returned offset'),
   'migration.preview': {

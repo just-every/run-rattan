@@ -1,5 +1,6 @@
 import { isCompany, requireCompany } from './access.ts'
 import { drafts } from './programme/drafts.ts'
+import { manySales } from './many-sales.ts'
 import { shadow } from './shadow.ts'
 import { prepare, receipt, exportStatement } from './settlement.ts'
 import { observe } from './tracking/evidence.ts'
@@ -23,6 +24,8 @@ export const commands:Commands={
   'payout.prepare':prepare,'payout.export':exportStatement,'payout.record_receipts':receipt,
   'claim.reconcile_shadow':shadow,
   'tracking.observe':observe,
+  'tracking.inspect':manySales(tracking['tracking.inspect']!),
+  'claim.resolve':manySales(decision['claim.resolve']!),
   // The storage envelope supplies the revision from the same snapshot.
   'workspace.revision':(_book,input,ctx)=>{
     if(!isCompany(ctx)||Object.keys(input).length)throw Error('Company revision check requires no filters')
