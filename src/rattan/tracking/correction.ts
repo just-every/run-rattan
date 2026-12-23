@@ -54,6 +54,10 @@ export function correctCheckout(book: Book, kept: Data | undefined, checkout: Da
 const withdrawn = 'tracking.withdrawn'
 export const withdrawnClaims = (book: Book): Set<unknown> => new Set(book.extra[withdrawn]?.map(row => row.claimId))
 
+export function withdrawClaim(book: Book, claimId: string, saleId: unknown, ctx: Context): void {
+  ;(book.extra[withdrawn] ??= []).push({ claimId, saleId, actor: ctx.actor, recordedAt: ctx.now })
+}
+
 /** Claims an earlier look at this checkout gave, by a code or a link that no longer stands on it. */
 export function withdrawClaims(book: Book, checkout: Data, outcomes: Data[], current: string | null, ctx: Context): void {
   const already = withdrawnClaims(book)
@@ -65,6 +69,6 @@ export function withdrawClaims(book: Book, checkout: Data, outcomes: Data[], cur
       : checkout.linkId === by?.identifier && claim.occurredAt === (checkout.linkSource === 'click' ? checkout.clickedAt : checkout.occurredAt)
     if (stands) continue
     already.add(claim.id)
-    ;(book.extra[withdrawn] ??= []).push({ claimId: claim.id, saleId: checkout.saleId, actor: ctx.actor, recordedAt: ctx.now })
+    withdrawClaim(book, claim.id, checkout.saleId, ctx)
   }
 }

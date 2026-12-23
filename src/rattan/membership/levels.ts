@@ -14,12 +14,35 @@ export function termsChanges(book: Book, partnerId: string): TermsChange[] {
   return records(book).filter((entry): entry is TermsChange => entry.kind === 'terms' && entry.partnerId === partnerId)
 }
 
-/** The terms a membership had at one instant. Later acceptance of other terms starts a new history. */
-export function termsInForce(book: Book, partner: Partner, at: string): string {
-  const changes = termsChanges(book, partner.id).filter(change => time(change.changedAt) > time(partner.acceptedAt))
-  return changes.filter(change => time(change.changedAt) <= time(at)).at(-1)?.termsId
-    ?? changes[0]?.previousTermsId ?? partner.termsId
+interface Agreed { termsId: string; at: string; from: number }
+
+/** Every version this membership had, in the order recorded. One accepted before it takes effect leaves the version before it in force until then. */
+function agreements(book: Book, partner: Partner): Agreed[] {
+  const agreed: Agreed[] = []
+  const add = (termsId: string, at: string) => agreed.push({ termsId, at, from: Math.max(time(at), time(book.terms.find(row => row.id === termsId)?.effectiveAt ?? at)) })
+  for (const entry of records(book)) {
+    if (!('partnerId' in entry) || entry.partnerId !== partner.id) continue
+    if (entry.kind === 'import') add(entry.partner.termsId, entry.partner.acceptedAt)
+    // A second contact who accepts the version already in place changes nothing.
+    if (entry.kind === 'acceptance' && entry.termsId !== agreed.at(-1)?.termsId) add(entry.termsId, entry.at)
+    if (entry.kind === 'terms') {
+      // A moved partner's record names the level it had at the cutoff, so its changes say what came before.
+      add(entry.previousTermsId, agreed.pop()?.at ?? partner.acceptedAt)
+      add(entry.termsId, entry.changedAt)
+    }
+  }
+  if (!agreed.length) add(partner.termsId, partner.acceptedAt)
+  return agreed
 }
+
+/** The terms a membership had at one instant. */
+export function termsInForce(book: Book, partner: Partner, at: string): string {
+  const agreed = agreements(book, partner)
+  return (agreed.filter(row => row.from <= time(at)).at(-1) ?? agreed[0]!).termsId
+}
+
+/** When the partner joined. Accepting another version later keeps that day. */
+export const joinedAt = (book: Book, partner: Partner): string => agreements(book, partner)[0]!.at
 
 /** The terms a customer was introduced under. A change recorded later than it applied names the customers introduced in between. */
 export function claimTermsId(changes: TermsChange[], claim: Claim): string {
@@ -36,10 +59,17 @@ export function rateTermsId(changes: TermsChange[], claim: Claim, paidAt: string
   }).at(-1)?.termsId ?? own
 }
 
-/** A link or code shared before a change of level goes on under the partner's level when it was used. */
+/** A link or code shared under earlier terms goes on under the ones the partner has when it is used. Terms for something else keep their own links. */
 export function linkTermsId(book: Book, partner: Partner, termsId: string, usedAt: string): string {
-  const levels = termsChanges(book, partner.id).flatMap(change => [change.previousTermsId, change.termsId])
-  return levels.includes(termsId) ? termsInForce(book, partner, usedAt) : termsId
+  if (!agreements(book, partner).some(row => row.termsId === termsId)) return termsId
+  const own = book.terms.find(row => row.id === termsId), inForce = book.terms.find(row => row.id === termsInForce(book, partner, usedAt))
+  return own && inForce && own.track === inForce.track && own.offering === inForce.offering ? inForce.id : termsId
+}
+
+/** Whether a link or code claim names terms its partner no longer had when the link or code was used. */
+export function replacedTerms(book: Book, claim: Claim): boolean {
+  const partner = book.partners.find(row => row.id === claim.partnerId), own = claimTermsId(termsChanges(book, claim.partnerId), claim)
+  return partner !== undefined && linkTermsId(book, partner, own, claim.occurredAt) !== own
 }
 
 /** Levels differ in what they pay. Another product, track or a fixed bounty needs its own agreement. */

@@ -40,7 +40,7 @@
  */
 import { isCompany, requireCompany, withinLimit } from '../access.ts'
 import { countsFrom, recordExclusion, withdrawExclusion } from '../decision/policy.ts'
-import { termsInForce } from '../membership/levels.ts'
+import { joinedAt, termsInForce } from '../membership/levels.ts'
 import type { Book, Claim, Commands, Context, Data } from '../model.ts'
 import { choice, email, fields, observedAt, sameFields, text, utc, value } from './input.ts'
 
@@ -123,7 +123,7 @@ function submit(book: Book, input: Data, ctx: Context, draft: boolean): Data {
   )) throw new Error('Verified sales contact for this membership required, or any of its contacts when the company records the evidence')
   const endedAt = partner.endedAt === undefined ? Infinity : Date.parse(partner.endedAt)
   const submittedAt = Date.parse(occurredAt ?? ctx.now)
-  if (!(submittedAt >= Date.parse(partner.acceptedAt) && submittedAt < endedAt) ||
+  if (!(submittedAt >= Date.parse(joinedAt(book, partner)) && submittedAt < endedAt) ||
       (scopedSales && !(Date.parse(ctx.now) < endedAt))) {
     throw new Error('Membership was not active for this submission')
   }

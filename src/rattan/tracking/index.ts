@@ -30,9 +30,9 @@
  * Use that association when consuming these claims, including the canonical sale's mode.
  */
 import { requireCompany } from '../access.ts'
-import { linkTermsId } from '../membership/levels.ts'
+import { joinedAt, linkTermsId, replacedTerms, termsInForce } from '../membership/levels.ts'
 import { precedences, type Book, type Claim, type Commands, type Context, type Data, type Fact, type Partner, type Terms } from '../model.ts'
-import { withdrawClaims } from './correction.ts'
+import { withdrawClaim, withdrawClaims } from './correction.ts'
 
 const dayMs = 86_400_000
 
@@ -103,8 +103,8 @@ function requireOperator(ctx: Context): void {
   required(ctx.actor, 'actor')
 }
 
-function active(partner: Partner, time: number): boolean {
-  return instant(partner.acceptedAt, 'partner acceptance') <= time &&
+function active(book: Book, partner: Partner, time: number): boolean {
+  return instant(joinedAt(book, partner), 'partner acceptance') <= time &&
     (partner.endedAt === undefined || time < instant(partner.endedAt, 'membership ending'))
 }
 
@@ -119,7 +119,7 @@ export function activeLink(book: Book, id: string, now: string) {
   if (!link) throw new Error('Unknown tracking link')
   if (!insideLinkWindow(link, time)) throw new Error('Tracking link is inactive or expired')
   const partner = book.partners.find(entry => entry.id === link.partnerId)
-  if (!partner || !active(partner, time)) throw new Error('Inactive partner membership')
+  if (!partner || !active(book, partner, time)) throw new Error('Inactive partner membership')
   return { url: allowedUrl(book, link.url), partnerId: partner.id, termsId: linkTermsId(book, partner, required(link.termsId, 'link terms'), now) }
 }
 
@@ -145,8 +145,9 @@ const issue: Commands[string] = (book, input, ctx) => {
   }
   if (expiry <= now) throw new Error('expiresAt must follow issuance')
   const partner = book.partners.find(entry => entry.id === partnerId)
-  if (!partner || !active(partner, now)) throw new Error('Inactive partner membership')
-  const terms = book.terms.find(entry => entry.id === partner.termsId)
+  if (!partner || !active(book, partner, now)) throw new Error('Inactive partner membership')
+  // Terms accepted ahead of their first day leave the ones before in force until then.
+  const terms = book.terms.find(entry => entry.id === termsInForce(book, partner, ctx.now))
   if (!terms || instant(terms.effectiveAt, 'terms effective date') > now) {
     throw new Error('Partner has no effective terms')
   }
@@ -281,7 +282,10 @@ const inspect: Commands[string] = (book, input, ctx) => {
   const answered = previous && (previous.additions ?? 0) === additions.length && (previous.corrections ?? 0) === corrections ? previous : undefined
   // A version that did not know the order of credit in these terms left the sale without a partner. That is looked at again.
   const unknownTerms = answered?.claimId === null && (answered.candidates as Candidate[]).some(row => row.status === 'excluded' && row.reason === 'missing-effective-terms')
-  if (answered && !unknownTerms) return structuredClone(answered)
+  // So is a claim an earlier version recorded under terms its partner had already replaced, unless the company credited it by hand.
+  const outdated = answered?.claimId ? book.claims.find(claim => claim.id === answered.claimId && replacedTerms(book, claim) &&
+    !book.decisions.some(row => row.claimId === claim.id)) : undefined
+  if (answered && !unknownTerms && !outdated) return structuredClone(answered)
 
   const sale = book.facts.find(fact => fact.id === saleId && fact.saleId === saleId && fact.kind === 'sale')
   if (!sale || !Number.isSafeInteger(sale.cents) || sale.cents <= 0 || !nonempty(sale.evidence)) {
@@ -323,6 +327,7 @@ const inspect: Commands[string] = (book, input, ctx) => {
     ...corrections && { corrections },
   }
   if (corrections) withdrawClaims(book, checkout, outcomes.filter(row => row.saleId === saleId), outcome.claimId, ctx)
+  if (outdated && outcome.claimId !== outdated.id) withdrawClaim(book, outdated.id, saleId, ctx)
 
   if (winner && outcome.claimId && !standing) {
     if (book.claims.some(claim => claim.id === outcome.claimId)) throw new Error('Duplicate claim ID')

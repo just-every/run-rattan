@@ -115,6 +115,54 @@ test('A link shared before the change goes on earning, at the level its partner 
   assert.deepEqual(['before', 'after'].map(s.earned), [2000, 4000])
 })
 
+test('Partners who accept new terms keep their links and codes, and only new customers earn the new share', async () => {
+  const s = await agency()
+  const links = { ...rule, programme: 'links', track: 'affiliate', precedence: 'code' }
+  await s.run('programme.publish', { ...links, id: 'share-25', rateBps: 2500 })
+  await s.run('partner.set_membership', { id: 'ada', name: 'Ada', termsId: 'share-25', acceptedAt: '2026-01-05T00:00:00Z', evidence: 'agreement/ada', contacts: [{ email: 'ada@example.com', role: 'finance' }] })
+  await s.run('tracking.observe', { kind: 'destination', url: 'https://company.example/', evidence: 'site/home' })
+  await s.run('tracking.observe', { kind: 'code', code: 'ADA15', evidence: 'billing/ADA15' })
+  const link = await s.run('tracking.issue', { partnerId: 'ada', url: 'https://company.example/', expiresAt: '2027-06-01T00:00:00Z', requestId: 'ada-1' })
+  await s.run('tracking.map_code', { id: link.id, code: 'ADA15' })
+  const buy = async (id, customer, occurredAt, by) => {
+    await s.run('source.reconcile', { facts: [s.sale(id, customer, occurredAt)] })
+    if (by) {
+      await s.run('tracking.observe', { kind: 'checkout', id: 'cs_' + id, saleId: id, occurredAt, evidence: 'billing/cs_' + id, ...by })
+      assert.equal((await s.run('tracking.inspect', { saleId: id })).status, 'attributed')
+    }
+    await s.run('claim.resolve', { saleId: id })
+    assert.deepEqual((await s.run('commission.reconcile', {})).issues, [])
+  }
+  const click = clickedAt => ({ linkId: link.id, linkSource: 'click', consent: true, clickedAt })
+  s.now = '2026-06-16T09:00:00Z'
+  await buy('old', 'cus_old', '2026-06-16T08:00:00Z', { code: 'ADA15' })
+  // Agreed ten days before it takes effect.
+  s.now = '2026-06-20T09:00:00Z'
+  await s.run('programme.publish', { ...links, id: 'share-20', rateBps: 2000, effectiveAt: '2026-07-01T00:00:00Z' })
+  await s.run('partner.invite', { id: 'offer', partnerId: 'ada', name: 'Ada', email: 'ada@example.com', role: 'finance', termsId: 'share-20', expiresAt: '2026-07-20T00:00:00Z' })
+  await s.run('partner.record_acceptance', { inviteId: 'offer', termsId: 'share-20', evidence: 'assent/ada' }, { actor: 'ada@example.com', role: 'finance', partnerId: 'ada' })
+  s.now = '2026-08-20T09:00:00Z'
+  await buy('early', 'cus_early', '2026-06-25T10:00:00Z', { code: 'ADA15' })
+  await buy('clicked', 'cus_clicked', '2026-07-05T10:00:00Z', click('2026-06-18T10:00:00Z'))
+  await buy('code', 'cus_code', '2026-07-10T10:00:00Z', { code: 'ADA15' })
+  await buy('link', 'cus_link', '2026-07-12T10:00:00Z', click('2026-07-11T10:00:00Z'))
+  await buy('renewed', 'cus_old', '2026-07-16T08:00:00Z')
+  assert.deepEqual(['old', 'early', 'clicked', 'code', 'link', 'renewed'].map(s.earned), [5000, 5000, 5000, 4000, 4000, 5000])
+  assert.deepEqual((await s.run('report.run', { mode: 'live' })).exceptions, [])
+
+  // An earlier version recorded this claim under the replaced terms, where it could not earn. A new look puts it right once.
+  await s.run('source.reconcile', { facts: [s.sale('stuck', 'cus_stuck', '2026-08-01T10:00:00Z')] })
+  await s.run('tracking.observe', { kind: 'checkout', id: 'cs_stuck', saleId: 'stuck', occurredAt: '2026-08-01T10:00:00Z', evidence: 'billing/cs_stuck', code: 'ADA15' })
+  const { claimId } = await s.run('tracking.inspect', { saleId: 'stuck' })
+  s.book.claims.find(claim => claim.id === claimId).termsId = 'share-25'
+  assert.equal((await s.run('claim.resolve', { saleId: 'stuck' })).claimId, null)
+  const again = await s.run('tracking.inspect', { saleId: 'stuck' })
+  assert.deepEqual(await s.run('tracking.inspect', { saleId: 'stuck' }), again)
+  assert.equal((await s.run('claim.resolve', { saleId: 'stuck' })).claimId, again.claimId)
+  await s.run('commission.reconcile', {})
+  assert.equal(s.earned('stuck'), 4000)
+})
+
 test('A change of level needs its evidence and order, and an offer of the old terms cannot undo it', async () => {
   const s = await agency()
   await s.run('partner.invite', { id: 'old-offer', partnerId: 'halden', name: 'Halden', email: 'new@example.com', role: 'finance', termsId: 'registered', expiresAt: '2026-07-15T00:00:00Z' })
