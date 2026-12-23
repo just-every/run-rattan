@@ -12,8 +12,11 @@ const offer = name => ({ id: 'offer-' + name.toLowerCase(), partnerId: name.toLo
 test('one press gives several people their sign-in link, and a withdrawn offer can no longer be accepted', async t => {
   const lab = await asking(t), { s, agreed } = lab
   const page = async (path, cookie = s.cookie) => (await s.request(new Request(new URL(path, origin), { headers: { cookie } }))).text()
-  const give = ids => s.request(new Request(origin + '/app/partners/access', { method: 'POST', body: new URLSearchParams(ids.map(id => ['inviteId', id])).toString(),
-    headers: { origin, cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded', 'content-length': '400', 'cf-connecting-ip': '192.0.2.1' } }))
+  const post = (path, fields, headers) => {
+    const body = new URLSearchParams(fields).toString()
+    return s.request(new Request(origin + path, { method: 'POST', body, headers: { origin, 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(body.length), ...headers } }))
+  }
+  const give = ids => post('/app/partners/access', ids.map(id => ['inviteId', id]), { cookie: s.cookie, 'cf-connecting-ip': '192.0.2.1' })
   await agreed('programme.publish', terms)
   await agreed('partner.invite', offer('Alma'))
   assert.doesNotMatch(await page('/app/partners'), /type="checkbox"/)
@@ -41,8 +44,7 @@ test('one press gives several people their sign-in link, and a withdrawn offer c
   const cookie = joined.headers.get('set-cookie').split(';')[0], address = '/partner/invitations?inviteId=offer-alma'
   const open = await page(address, cookie), revision = open.match(/name="revision" value="([^"]+)"/)[1]
   await agreed('partner.invite', { id: 'offer-alma', withdraw: true, evidence: 'note/changed-plan' })
-  const accept = await s.request(new Request(origin + address, { method: 'POST', body: new URLSearchParams({ termsId: terms.id, revision }).toString(),
-    headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded', 'content-length': '200' } }))
+  const accept = await post(address, { termsId: terms.id, revision }, { cookie })
   assert.equal(accept.status, 409)
   const closed = await page(address, cookie)
   assert.match(closed, /Partner invitation · withdrawn.*This offer cannot be accepted/s)

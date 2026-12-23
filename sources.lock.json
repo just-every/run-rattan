@@ -3128,7 +3128,7 @@
       "executable": false
     },
     "tests/offers.test.mjs": {
-      "sha256": "40b3d0c986fe2e961374b62452f073591da7d8a5838632be105782f8b8b5ff80",
+      "sha256": "9470dfa47b2142ab91b69302dd50ced677d0c7d5e7f75764ef3c5dcb3b50643a",
       "executable": false
     },
     "tests/open.mjs": {
