@@ -30,7 +30,7 @@ export function offerTerms(t:Terms&Partial<ProgrammeTerms>&{publishedAt?:string}
     row('What you must tell people',t.disclosure),
     t.promotion?row('How you may promote it',t.promotion):'',
     row('Terms',`${t.programme} · version ${t.id}`),
-    row('In force since',date(t.effectiveAt)),
+    row('Offered by the company since',date(t.effectiveAt)),
     t.publishedAt?row('Published',date(t.publishedAt)):'',
   ].join('')
 }
