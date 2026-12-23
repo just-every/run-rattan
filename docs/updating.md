@@ -12,7 +12,7 @@ The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a m
 
 ## Before you start
 
-1. **Ask the owner to answer the requests that wait** under **Agents**. Do it before you stop anything. On v0.1.33 or earlier a yes that records something ends the other requests, so the agent asks those again.
+1. **Ask the owner to answer the requests that wait** under **Agents**. Do it before you stop anything. On v0.1.34 or earlier a yes that records something ends the other requests, so the agent asks those again.
 2. [Back up the deployed database](../OPERATIONS.md#back-up-the-deployed-database) and note the restore point. On your own computer run `rer export`.
 3. Finish or note each payout that was sent to the bank and has no answer yet. It stays reserved.
 4. Close writes. Stop imports and the agent, and let running calls end. Stripe sends a payment notice again when it gets no answer, and a repeated notice counts once.
@@ -45,7 +45,9 @@ Then open a partner statement at `/app`, a partner’s link and one call of the 
 | v0.1.31 | A grant for `rattan.partner.set_membership` now also covers a change of a partner’s level, which changes what the partner earns. | Owner checks who holds it |
 | v0.1.32 | Under terms that put codes first, a code used at checkout now wins over another partner’s earlier link. Sales already decided stay. The report names those that would differ as `stale_credit_decision`. | Agent looks, owner decides |
 | v0.1.33 | A request for the owner’s yes reaches the owner’s Today when the agent passes `business_request` on to the Business. | Agent |
-| v0.1.34 | A request stays open while other entries are made, and ends only when a yes would do something else. An introduction recorded under affiliate terms and a checkout with a link nobody issued are refused. An existing grant for `rattan.partner.set_membership` now also covers whether a partner who left earns on later payments. | Agent, and the owner checks who holds that grant |
+| v0.1.34 | An introduction that a partner enters itself counts from when it was entered. Earlier decisions stand until they are made again. | Agent looks under **Look once, after the update** in the [changelog](../CHANGELOG.md#0134--2026-12-23), owner decides |
+| v0.1.34 | A payout waits while a refund or dispute of that partner is not counted. The reason names the call that clears it. | Agent |
+| v0.1.35 | A request stays open while other entries are made, and ends only when a yes would do something else. An introduction recorded under affiliate terms and a checkout with a link nobody issued are refused. An existing grant for `rattan.partner.set_membership` now also covers whether a partner who left earns on later payments. | Agent, and the owner checks who holds that grant |
 
 An update sends no message to partners or customers, pays nothing and posts no commission. Commission that comes out of its hold later does so on the agreed day, as before.
 
@@ -62,7 +64,8 @@ A version’s own undo note covers one step only. Over several versions do this,
 
 | Going back past | What the old version cannot do with work done since |
 | --- | --- |
-| [v0.1.34](../CHANGELOG.md#0134--2026-12-23) | Know that later payments earn a partner who left nothing, that a checkout was corrected, or the terms with an introduction, then a code, then a link. For those partners and sales do not run `rattan.claim.resolve`, `rattan.commission.reconcile` or `rattan.payout.prepare`. Export a payment that was recorded with `paid` before its waiting time was over. After you return to v0.1.34, run `rattan.tracking.inspect`, `rattan.claim.resolve` and `rattan.commission.reconcile` for the sales recorded meanwhile. |
+| [v0.1.35](../CHANGELOG.md#0135--2026-12-23) | Know that later payments earn a partner who left nothing, that a checkout was corrected, or the terms with an introduction, then a code, then a link. For those partners and sales do not run `rattan.claim.resolve`, `rattan.commission.reconcile` or `rattan.payout.prepare`. Export a payment that was recorded with `paid` before its waiting time was over. After you return to v0.1.35, run `rattan.tracking.inspect`, `rattan.claim.resolve` and `rattan.commission.reconcile` for the sales recorded meanwhile. |
+| [v0.1.34](../CHANGELOG.md#0134--2026-12-23) | Hold a payout for a refund or dispute that is not counted, name a payment recorded twice, or count a partner’s own introduction from when it was entered. Prepare no payout and do not run `rattan.claim.resolve`. |
 | [v0.1.33](../CHANGELOG.md#0133--2026-12-23) | Tell the owner about a new request. Look at **Agents** yourself. |
 | [v0.1.32](../CHANGELOG.md#0132--2026-12-23) | Keep a sale credited to a code over a link. Do not run `rattan.claim.resolve` for those customers. |
 | [v0.1.31](../CHANGELOG.md#0131--2026-12-23) | Know a partner’s change of level or a returned transfer. While such a partner has customers, do not resolve claims, reconcile commissions or prepare payouts. |

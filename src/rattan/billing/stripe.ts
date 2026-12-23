@@ -21,6 +21,8 @@ export type StripeReceipt = {
   receivedAt: string
   observations: Observation[]
   conflict?: true
+  /** What a conflicting delivery had said about money going back, before it stopped counting. */
+  withdrawn?: Extract<Observation, { kind: 'refund' | 'dispute' }>[]
   lineRead?: { lines: Allocation[]; observedAt: string }
 }
 

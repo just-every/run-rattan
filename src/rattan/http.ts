@@ -6,6 +6,7 @@ import { openInvite, signInStatus } from './membership/sign-in.ts'
 import { records } from './membership/records.ts'
 import { giveAccess } from './give-access.ts'
 import { accessGiven } from './view/access.ts'
+import { OwnEntry } from './model.ts'
 import { draftView } from './view/drafts.ts'
 import { guide } from './view/guide.ts'
 import { stripe } from './billing/route.ts'
@@ -124,7 +125,7 @@ export async function rattan(request:Request,env:Bindings) {
     }
     return deny(404)
   }catch(error){
-    const message=owner&&error instanceof Error?error.message:'The supplied evidence could not be recorded.'
+    const message=error instanceof OwnEntry||owner&&error instanceof Error?error.message:'The supplied evidence could not be recorded.'
     return frame(brand,`<h1>Check the evidence</h1><p class="note">${esc(message)}</p><a href="/app">Return to statements</a>`,owner,error instanceof Conflict?409:400)
   }
 }

@@ -179,7 +179,7 @@ function reservedCollections(book: Book, scope: Scope, lasting: boolean): Set<st
 }
 
 // A statement keeps the rules it was prepared under, so that it can still be checked. 'lasting-reserve' is the rule
-// up to v0.1.33: a reserve never ended, and held a share back without what was taken off it.
+// up to v0.1.34: a reserve never ended, and held a share back without what was taken off it.
 export const planRules = ['current', 'lasting-reserve', 'every-refund'] as const
 export type PlanRule = typeof planRules[number]
 
@@ -188,7 +188,7 @@ export type PlanRule = typeof planRules[number]
 function reserve(rows: Row[], reserved: Set<string>, heldBySale: Map<string, number>) {
   const net = new Map<string, number>(), open = rows.filter(row => row.hold === null && reserved.has(row.saleId))
   for (const row of open) net.set(row.saleId, sum([net.get(row.saleId) ?? 0, row.remainingCents]))
-  // A refund keeps the label it had up to v0.1.33, so that version can check such a statement too.
+  // A refund keeps the label it had up to v0.1.34, so that version can check such a statement too.
   for (const row of open) if (net.get(row.saleId)! >= 0) row.hold = row.remainingCents > 0 ? 'collection-reserved' : 'nonpositive-balance'
   for (const [saleId, cents] of net) if (cents >= 0) heldBySale.set(saleId, sum([heldBySale.get(saleId) ?? 0, cents]))
 }

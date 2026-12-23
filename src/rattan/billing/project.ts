@@ -10,6 +10,16 @@ export type Discrepancy = {
   saleId?: string
 }
 
+/** Money the provider says went back or is contested, with no amount this book can count yet. */
+export type Uncounted = {
+  id: string
+  kind: 'refund' | 'dispute'
+  /** Names the same payment can have on file, the provider's own sale first. */
+  saleIds: string[]
+  /** A record under any of these ids settles it. */
+  settledBy: string[]
+}
+
 type Observed<T extends Observation = Observation> = { receipt: StripeReceipt; observation: T }
 type Adjustment = Extract<Observation, { kind: 'refund' | 'dispute' }>
 type Collection = Extract<Observation, { kind: 'collection' }>
@@ -33,6 +43,8 @@ export function projectStripe(scope: StripeScope, receipts: StripeReceipt[]) {
     discrepancies.push({ sourceId: scope.sourceId, id, reason, ...(saleId ? { saleId } : {}) })
   }
 
+  const uncounted: Uncounted[] = []
+  const withdrawn: Observed<Adjustment>[] = []
   const rows: Observed[] = []
   const aliases = new Map<string, Set<string>>()
   const aliasKeys = (o: Observation) => [
@@ -42,6 +54,7 @@ export function projectStripe(scope: StripeScope, receipts: StripeReceipt[]) {
   for (const receipt of receipts) {
     if (receipt.conflict) {
       flag(receipt.id, 'event_id_conflict')
+      for (const observation of receipt.withdrawn ?? []) withdrawn.push({ receipt, observation })
       continue
     }
     for (const observation of receipt.observations) {
@@ -64,10 +77,17 @@ export function projectStripe(scope: StripeScope, receipts: StripeReceipt[]) {
     return found
   }
 
+  // A company that carried a payment itself filed it under the payment's own id.
+  const uncount = (id: string, kind: Uncounted['kind'], sources: Observation[], ...settledBy: string[]) => {
+    const saleIds = new Set(sources.flatMap(row => [...candidates(row)]).map(payment => scopeId(scope, 'payment', payment)))
+    for (const { payment, charge, invoice } of sources) for (const own of [payment, charge, invoice]) if (own) saleIds.add(own)
+    uncounted.push({ id, kind, saleIds: [...saleIds], settledBy: [id, ...settledBy] })
+  }
+
   const collections = new Map<string, Observed<Collection>[]>()
   const confirmations = new Map<string, Extract<Observation, { kind: 'payment' }>[]>()
   const adjustments = new Map<string, Observed<Adjustment>[]>()
-  const refundTotals: { receipt: StripeReceipt; charge: string; gross: number }[] = []
+  const refundTotals: { receipt: StripeReceipt; observation: Observation; charge: string; gross: number }[] = []
   for (const { receipt, observation } of rows) {
     const possible = candidates(observation)
     const payment = possible.size === 1 ? possible.values().next().value : undefined
@@ -96,7 +116,7 @@ export function projectStripe(scope: StripeScope, receipts: StripeReceipt[]) {
         add(adjustments, key(observation.kind, observation.id), { receipt, observation })
         break
       case 'refund-total':
-        if (observation.charge) refundTotals.push({ receipt, charge: observation.charge, gross: observation.gross })
+        if (observation.charge) refundTotals.push({ receipt, observation, charge: observation.charge, gross: observation.gross })
         break
     }
   }
@@ -183,11 +203,16 @@ export function projectStripe(scope: StripeScope, receipts: StripeReceipt[]) {
     }
     if (refund ? !successful : !active) continue
 
+    // A dispute the company won gives nothing back.
+    const leaveOut = () => {
+      if (refund || !won) uncount(ref, first.kind, observations.map(row => row.observation), first.id)
+    }
     const related = new Set(observations.flatMap(row => [...candidates(row.observation)]))
     const charges = new Set(observations.flatMap(({ observation }) => observation.charge ? [observation.charge] : []))
     if (related.size > 1 || charges.size > 1 ||
         observations.some(row => row.observation.gross !== first.gross || row.observation.at !== first.at)) {
       flag(ref, 'conflicting_adjustment')
+      leaveOut()
       continue
     }
     if (refund) {
@@ -199,12 +224,14 @@ export function projectStripe(scope: StripeScope, receipts: StripeReceipt[]) {
     const saleId = payment ? scopeId(scope, 'payment', payment) : undefined
     if (!sale || !payment) {
       flag(ref, payment ? 'adjustment_awaiting_eligible_sale' : 'adjustment_payment_reference_required', saleId)
+      leaveOut()
       continue
     }
     if (refund) refundGross.set(payment, (refundGross.get(payment) ?? 0) + first.gross)
     const full = first.gross === sale.gross
     if (first.gross > sale.gross || (!full && sale.gross !== sale.fact.cents)) {
       flag(ref, 'adjustment_allocation_required', saleId)
+      leaveOut()
       continue
     }
     const base = {
@@ -227,11 +254,20 @@ export function projectStripe(scope: StripeScope, receipts: StripeReceipt[]) {
   for (const [payment, gross] of refundGross) {
     const sale = sales.get(payment)!
     if (gross <= sale.gross) facts.push(...(eligibleRefunds.get(payment) ?? []))
-    else flag(sale.fact.id, 'refunds_exceed_collected_payment', sale.fact.id)
+    else {
+      flag(sale.fact.id, 'refunds_exceed_collected_payment', sale.fact.id)
+      for (const { id } of eligibleRefunds.get(payment) ?? []) uncounted.push({ id, kind: 'refund', saleIds: [sale.fact.id], settledBy: [id] })
+    }
   }
-  for (const { receipt, charge, gross } of refundTotals) {
-    if ((refundsByCharge.get(charge) ?? 0) < gross) flag(receipt.id, 'missing_individual_refund_evidence')
+  for (const { receipt, observation, charge, gross } of refundTotals) {
+    if ((refundsByCharge.get(charge) ?? 0) >= gross) continue
+    flag(receipt.id, 'missing_individual_refund_evidence')
+    uncount(receipt.id, 'refund', [observation])
+  }
+  for (const { receipt, observation } of withdrawn) {
+    if (!['succeeded', 'needs_response', 'under_review', 'lost'].includes(observation.status)) continue
+    uncount(receipt.id, observation.kind, [observation], scopeId(scope, observation.kind, observation.id), observation.id)
   }
 
-  return { facts, discrepancies, links }
+  return { facts, discrepancies, links, uncounted }
 }

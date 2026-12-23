@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { asking, askOwner, failure, recorded, sales, terms } from './owner-request.mjs'
+import { origin, post } from './close.mjs'
+import { member } from './recipient.mjs'
 import { savedBook } from './saved.mjs'
 
 const usd = cents => 'USD ' + (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })
@@ -108,8 +110,34 @@ test('a No reaches the agent with its reason and a Yes acts once, also pressed t
   const old = await s.tool('claim.resolve', { ...second.input, idempotency_key: 'asked-too-late' })
   assert.equal(failure(old).code, 'revision_conflict', 'A call that can no longer run never reaches the owner')
 
+  // What a partner enters meanwhile changes nothing the owner read, so the yes still counts.
+  const agency = await member(s, 'agency')
+  await lab.agreed('partner.set_membership', undefined, { revision: (await second.again()).structuredContent.revision, idempotency_key: 'contact',
+    data: { id: 'east', name: 'East Agency', termsId: terms.id, acceptedAt: '2026-01-05T00:00:00Z', evidence: 'agreement/east', contacts: [{ email: 'agency@example.test', role: 'sales' }] } })
+  await lab.agreed('claim.record', { id: 'intro-east', partnerId: 'east', actor: 'agency@example.test', customer: 'Alder & Voss', offering: 'Annual',
+    kind: 'introduction', occurredAt: '2026-01-25T00:00:00Z', evidence: 'crm/east' })
+  await lab.agreed('claim.resolve', { saleId: 'pay-1' })
+  const dispute = async evidence => {
+    const page = await (await s.request(new Request(origin + '/app?partner=east', { headers: { cookie: agency.cookie } }))).text()
+    const entered = await s.request(post('/app/dispute', agency.cookie, { partnerId: 'east', saleId: 'pay-1', claimId: 'intro-east',
+      evidence, revision: page.match(/name="revision" value="([^"]+)"/)[1] }))
+    assert.equal(entered.status, 200)
+  }
+  const { revision } = lab, posting = { data: {}, revision, idempotency_key: 'posting' }
+  // Only a first objection to a sale in this posting does, because the owner reads it beside the sum.
+  const unaware = await ask('commission.reconcile', undefined, posting)
+  await dispute('crm/east')
+  assert.equal((await unaware.today()).state, 'ended')
+  assert.match((await unaware.again()).content[0].text, /Now: .*East Agency.*Disputed on/)
+  const waiting = await ask('commission.reconcile', undefined, { ...posting, revision: revision + 1, idempotency_key: 'posting-again' })
+  await dispute('crm/east-more')
+  assert.equal((await waiting.today()).state, 'pending')
+  assert.equal((await waiting.yes()).approval.state, 'executed')
+  const { lines, extra } = await book()
+  assert.deepEqual([lines.length, extra['decision.disputes'].length], [sales.length + 1, 2], 'Every payment of both customers, with pay-101')
+
   // A decided request keeps no customer, partner or address.
-  assert.doesNotMatch(JSON.stringify([await first.view(), await declined.view()]), /Alder|Birch|North|South/)
+  assert.doesNotMatch(JSON.stringify([await first.view(), await declined.view()]), /Alder|Birch|North|South|East/)
 })
 
 test('Pause, unpairing, a limit and a stricter rule win over a waiting request, and nobody else reads it', async t => {

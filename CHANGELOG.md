@@ -1,6 +1,8 @@
 # Rattan changes
 
-## 0.1.34 · 2026-12-23
+## 0.1.35 · 2026-12-23
+
+This version has every mend of 0.1.34 and the new work below. Coming from 0.1.33 or earlier, do the three checks under **Look once, after the update** in 0.1.34 too.
 
 A company that leaves another partner tool can now pay every partner right, also the ones who left. When a partner goes, you choose whether customers who already paid keep earning for it. Money you paid by hand is recorded once and never paid again. When two partners claim one sale, you read the other name before anybody is paid. A request that waits for your yes stays open while other sales come in, and ends only when a yes would do something else than you read. On the Partners page you give several people sign-in access with one press.
 
@@ -14,7 +16,7 @@ For an agent:
 - rattan.claim.resolve names nearClaims, where a customer is only written another way.
 - The lists for going back to an old tool name each partner, those who joined here and what was paid by hand.
 
-An introduction recorded under affiliate terms is now refused, because it would never earn. So is a checkout with a link nobody issued. See [Terms, membership and referrals](https://github.com/just-every/run-rattan/blob/v0.1.34/docs/programme.md#terms-membership-and-referrals).
+An introduction recorded under affiliate terms is now refused, because it would never earn. So is a checkout with a link nobody issued. See [Terms, membership and referrals](https://github.com/just-every/run-rattan/blob/v0.1.35/docs/programme.md#terms-membership-and-referrals).
 
 A partner whose share was held because another was paid for the sale is now paid, once the wrong payment has come off that other partner's later payouts. Before, it was held for good.
 
@@ -26,7 +28,7 @@ No known fault of this version loses a record or money. These cases need care:
 
 - You correct a checkout after its commission was paid. The money stays out and comes off the first partner's later payouts. The right partner's share is held until that sum has come off, or the payment is recorded as failed or returned. If the first partner earns nothing more, that never happens, so settle it with both partners.
 - An introduction that is older than one already credited is recorded later. Nothing warns you. Run rattan.claim.resolve for that sale again, then rattan.commission.reconcile.
-- A request to post commissions still ends when another sale gets its credit first, and one to sync a case ends with any entry. Today shows only that it ended. The agent repeats the call to read why, and asks again.
+- A request to post commissions still ends when another sale gets its credit first, and one to sync a case ends with any other entry of the company. A partner's first objection to a sale in a posting or a payout ends that request too, because you read it beside the sum. Today shows only that it ended. The agent repeats the call to read why, and asks again.
 - A transfer larger than the statement cannot be recorded in full. Record the open amount with that bank line and keep the rest in your own list.
 - A batch was paid in part, its remainder moved to a later batch, and then the bank sends the first part back. Rattan refuses that return. Pay the same amount again in finance and keep the bank’s line. The transfer already recorded then stands for that payment.
 - The bank sends back a payment that also covered a balance left at the old tool. Rattan records the return for its own part only. Keep the bank’s line for the rest.
@@ -35,19 +37,54 @@ No known fault of this version loses a record or money. These cases need care:
 - A request reaches Today only when the owner alone can answer it and the agent acts for the owner. If one rule names the sponsor and another the owner for the same call, it stays on the tool’s own page. Name the same person in both.
 - The invitation mail names Rattan and not your company. Tell the partner to expect it.
 - A saved copy of a deployed database holds every record, but a large one cannot be put back with one command. The runbook shows how to check. Note the restore point first.
+- The cases listed under 0.1.34 below still apply. A payment you made by hand waits like any other payout while a refund or dispute of that partner is not counted, so clear that first and then record it.
 
-No new migration. Before the update, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.34/OPERATIONS.md#back-up-the-deployed-database) and answer the requests that wait. Close writes and drain old writers while you update. [Update and go back](https://github.com/just-every/run-rattan/blob/v0.1.34/docs/updating.md) has the steps from any version.
+No new migration. Before the update, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.35/OPERATIONS.md#back-up-the-deployed-database) and answer the requests that wait. Close writes and drain old writers while you update. [Update and go back](https://github.com/just-every/run-rattan/blob/v0.1.35/docs/updating.md) has the steps from any version.
 
-To undo, first answer waiting requests. Then restore signed v0.1.33 with matching source and keys on the same store. Nothing is converted, and v0.1.33 read the same programme on a local store. It does not know these new records, so there:
+To undo, first answer waiting requests. Then restore signed v0.1.34 with matching source and keys on the same store. Nothing is converted, and v0.1.34 read the same programme on a local store. It has the same mends and does not know the new records, so there:
 
 - It pays a partner who left for later payments, although you chose none. Do not run rattan.commission.reconcile or rattan.payout.prepare while such a partner has customers who pay.
 - It can give a corrected checkout back to the wrong partner. Do not resolve those customers' sales.
 - It credits nobody under introduction-code-link.
 - It cannot export a payment that was recorded with paid before its waiting time was over.
-- It cannot export a payout to the right partner of a corrected checkout, once you made it on v0.1.34 after the wrong payment had come off. The record stays, and v0.1.34 exports it again.
+- It cannot export a payout to the right partner of a corrected checkout, once you made it on v0.1.35 after the wrong payment had come off. The record stays, and v0.1.35 exports it again.
 - An offer you took back can still be accepted there when it came from an approved application. Tell that person before the undo.
 
-Any other offer you took back reads as expired there and cannot be accepted. After you return to v0.1.34, run rattan.tracking.inspect, rattan.claim.resolve and rattan.commission.reconcile for the sales recorded meanwhile. In our trial that put every credit right. If the agent stands still after the undo, the owner sends the company policy again. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+Any other offer you took back reads as expired there and cannot be accepted. After you return to v0.1.35, run rattan.tracking.inspect, rattan.claim.resolve and rattan.commission.reconcile for the sales recorded meanwhile. In our trial that put every credit right. If the agent stands still after the undo, the owner sends the company policy again. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+
+## 0.1.34 · 2026-12-23
+
+Update today. This version holds only mends and no new feature. It closes faults in who earns credit for a sale, in payouts after a refund or dispute, in payments recorded twice, in requests that wait for your yes and in how much a partner can store. Some of them could lead you to pay commission that was not earned. The review behind it looked at credit, refunds, payouts and billing messages. It did not cover the web pages, invitations, sign-in and access.
+
+There is no migration and nothing new to grant. No existing grant gains anything. List the tools again, because some descriptions changed.
+
+**Look once, after the update.** The update changes no record. A decision made before it stands until you make it again, so look at these three before the next payout:
+
+1. **Credit given earlier.** Call rattan.report.run with mode live, or open Reports, and look in exceptions for stale_credit_decision. Compare current and evaluated in rattan.claim.explain. countsFrom shows when a partner entered its claim. If you hold your own evidence of the earlier introduction, first record it with rattan.claim.record under a new ID. Then call rattan.claim.resolve with that saleId, resolve the customer’s later sales and run rattan.commission.reconcile. Until you do, that customer’s next payment can earn nobody commission.
+2. **Refunds and disputes.** Call rattan.commission.preview and read issues. Each names a sale, the refund or dispute that is not counted yet and how to clear it. Then read discrepancies in rattan.source.inspect. An event_id_conflict from before the update holds no payout, because its contents were not kept. Look that event up in your billing tool and record any refund it reported. Compare both lists, and any missing_individual_refund_evidence, adjustment_allocation_required and adjustment_sale_mismatch, with payouts already made. Once a refund is counted, the difference is carried to the partner’s next statement.
+3. **Payments recorded twice.** Read possibleDuplicates in rattan.source.inspect. Each entry names two payments of one customer within a day and how to take one off if they are the same. Separate payments need nothing.
+
+**What honest users notice.**
+
+- An introduction that a partner enters itself counts from when it was entered, whatever date it gives. If the payment is already on record it earns nothing, and the decision says why. You can credit an earlier introduction by recording it yourself under a new ID with your own evidence.
+- A partner’s payout waits while a refund or dispute of one of its sales is not counted. The reason names the sale, the ID and the call that clears it. A dispute you won holds nothing.
+- rattan.commission.preview, rattan.commission.reconcile and the request for your yes name payments that may be one payment recorded twice. Nothing is blocked.
+- A text that a partner enters can have 2,000 characters. One contact can enter 20 disputes about a sale until you decide it differently. The answer says so, and longer evidence can be kept elsewhere and named.
+- A request that waits for your yes no longer ends when a partner enters an introduction, a draft or a dispute, as long as you would still read the same request. A new record of the company still ends it.
+
+These cases need care:
+
+- An introduction entered after the payment, but before you recorded that payment, still earns. The decision says that it came after the payment, so read the reason before you pay. rattan.report.pipeline shows when each introduction was entered.
+- One open refund or dispute holds the whole payout of that partner, not only the sale.
+- If you entered a refund total by hand and your billing tool later sends the single refund, both count. Correct the entry made by hand to 0.
+- A payment that was moved in and arrives again from Stripe cannot be withdrawn. Take it off with a refund entry whose evidence names the other payment.
+- If a claim ID is already in use, record the introduction under another ID.
+- A name in a request can hold a character that looks like a space. If a name looks odd, compare the ID.
+- The other cases listed under 0.1.33 below still apply.
+
+Before upgrading, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.34/OPERATIONS.md#back-up-the-deployed-database) and answer the requests that wait. One left open can still be answered here, but if the request now says more than you read, a yes runs nothing and the agent has to ask again. Close writes and drain old writers while you update.
+
+To undo, restore signed v0.1.33 with matching source and keys on the same store. Nothing is converted. In a trial with invented records v0.1.33 read the same programme and balances, and so did this version on return. v0.1.33 does not know these mends: it offers payouts that are held here, names no payment recorded twice and decides credit by the earlier rule. So prepare no payout and do not run rattan.claim.resolve there. If you did, resolve those sales again after returning, then run rattan.commission.reconcile. A billing message that conflicts there keeps no contents. A request asked here can be answered there. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
 
 ## 0.1.33 · 2026-12-23
 

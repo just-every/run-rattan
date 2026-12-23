@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { commands as billing } from '../src/rattan/billing/index.ts'
 import { commands } from '../src/rattan/claims/index.ts'
+import { decide } from '../src/rattan/decision/index.ts'
 import { milestones } from '../src/rattan/view/timeline.ts'
 import { emptyBook } from '../src/rattan/model.ts'
 
@@ -88,6 +90,35 @@ test('submission authorship uses the authenticated, active sales contact and mem
   book.partners[0].endedAt = '2026-02-11T00:00:00Z'
   assert.throws(() => record(book, submission, sales), /not active/)
   assert.equal(record(book, submission, owner).actor, sales.actor)
+})
+
+test('a partner’s own entry counts from when it was entered and the company vouches for an earlier date', () => {
+  const book = bookWithMembership()
+  const at = (ctx, day) => ({ ...ctx, now: `2026-02-${day}T10:00:00Z` })
+  const other = { ...sales, actor: 'rep@other.test', partnerId: 'other-agency' }
+  const sale = { customer: 'Example Co', offering: 'Pro', id: 'pay', saleId: 'pay', kind: 'sale', mode: 'live',
+    cents: 10000, occurredAt: '2026-02-14T10:00:00Z', evidence: 'bank/1' }
+  record(book, { ...submission, id: 'first', occurredAt: '2026-02-09T10:00:00Z' }, at(sales, 11))
+  record(book, { ...submission, id: 'second', partnerId: other.partnerId, actor: other.actor, occurredAt: '2026-01-20T10:00:00Z' }, at(other, 12))
+  const reconcile = day => billing['source.reconcile'](book, { facts: [sale] }, at(owner, day))
+  reconcile(16)
+  assert.equal(decide(book, 'pay').claimId, 'first')
+
+  // A late entry still earns when the payment was not on file yet, and the ruling says it came late.
+  book.claims.length = 0
+  record(book, { ...submission, id: 'before-close' }, at(sales, 15))
+  assert.match(decide(book, 'pay').reason, /registration claim selected .* entered it after the first payment/)
+  book.claims.length = 0
+  record(book, { ...submission, id: 'after-close' }, at(sales, 17))
+  assert.equal(decide(book, 'pay').claimId, null)
+  assert.match(decide(book, 'pay').reason, /claim\.explain/)
+  record(book, { ...submission, id: 'confirmed', evidence: 'our-inbox/8' }, at(owner, 18))
+  assert.equal(decide(book, 'pay').claimId, 'confirmed')
+
+  // The company's own opportunity can predate the entry and still postdate the date the partner gave.
+  const opened = { id: 'crm', claimId: 'after-close', status: 'declined', exclusion: 'existing_opportunity',
+    since: '2026-02-12T10:00:00Z', occurredAt: '2026-02-18T10:00:00Z', evidence: 'crm/8' }
+  assert.equal(record(book, opened, at(owner, 18)).exclusion, 'existing_opportunity')
 })
 
 test('contact details require explicit evidenced consent and sharing alone cannot record delegated outreach', () => {

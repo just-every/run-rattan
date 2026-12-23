@@ -17,7 +17,8 @@ function rivals(result: Data) {
 }
 
 const post: Words = ({ book, result }) => {
-  const { lines, issues } = result as { lines: Line[]; issues: { saleId: string; reason: string }[] }, facts = recorded(book)
+  const { lines, issues, notices = [] } = result as { lines: Line[]; issues: { saleId: string; reason: string }[]; notices?: { factId: string; saleIds: string[] }[] }
+  const facts = recorded(book)
   const partners = [...new Set(lines.map(line => line.partnerId))], posted = new Set(lines.map(line => line.saleId))
   const left = issues.filter(issue => !posted.has(issue.saleId)), doubtful = issues.filter(issue => posted.has(issue.saleId))
   const sales = (rows: { saleId: string }[]) => count(new Set(rows.map(row => row.saleId)).size, 'sale')
@@ -30,9 +31,11 @@ const post: Words = ({ book, result }) => {
     ...partners.length > 20 ? [`and ${count(partners.length - 20, 'more partner')}, listed below by sale`] : [],
     ...doubtful.length ? [`Posted although something is open: ${sales(doubtful)}`] : [],
     ...left.length ? [`Left out until resolved: ${sales(left)}`] : [],
+    ...notices.length ? [`May be one payment recorded twice: ${count(notices.length, 'sale')}`] : [],
     ...claimed.items,
   ], ...listed([
     ...claimed.lines,
+    ...notices.map(({ factId, saleIds }) => `Check first: sale ${plain(factId)} and ${saleIds.slice(0, 5).map(id => plain(id)).join(', ')} are from the same customer within a day. They may be one payment.`),
     ...doubtful.map(issue => `Check first: sale ${plain(issue.saleId)}. ${plain(issue.reason, 1000)}`),
     ...lines.map(line => {
       const fact = facts.get(line.factId), what = fact && fact.kind !== 'sale' ? `, ${line.reason.toLowerCase()} on` : ' on'

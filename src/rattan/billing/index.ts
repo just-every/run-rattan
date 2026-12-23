@@ -30,9 +30,10 @@ import { isCompany } from '../access.ts'
 import { nearClaims, nearNext } from '../decision/near.ts'
 import type { Book, Commands, Context, Data, Fact } from '../model.ts'
 import type { Correction } from './corrections.ts'
+import { deliveredBeside, sameDaySales } from './duplicates.ts'
 import { fields, key, money, required, utc } from './input.ts'
 import { projectStripe } from './project.ts'
-import type { Discrepancy } from './project.ts'
+import type { Discrepancy, Uncounted } from './project.ts'
 import { allocation, observe } from './stripe.ts'
 import type { StripeReceipt } from './stripe.ts'
 import { verify } from './webhook.ts'
@@ -59,6 +60,7 @@ type Reference = {
   occurredAt: string
   evidence: string
 }
+type Issue = { saleId: string; reason: string }
 type LinkedReference = Authority & { reference: Reference }
 type Failure = { sourceId: string; reason: string; count: number; lastAt: string }
 type State = {
@@ -116,6 +118,8 @@ function project(book: Book, data: State) {
   const existing = new Map(base.map(fact => [fact.id, fact]))
   const candidates = new Map<string, { fact: Fact; sourceId: string | null }[]>()
   const discrepancies: Discrepancy[] = []
+  const reported: (Uncounted & Pick<Fact, 'mode'>)[] = []
+  const uncounted: Issue[] = []
   const links = new Map<string, Set<string>>()
   const register = (fact: Fact, sourceId: string | null) => {
     const list = candidates.get(fact.id)
@@ -134,6 +138,7 @@ function project(book: Book, data: State) {
     const result = projectStripe(source, receipts.get(source.sourceId) ?? [])
     for (const fact of result.facts) register(fact, source.sourceId)
     for (const issue of result.discrepancies) discrepancies.push(issue)
+    for (const row of result.uncounted) reported.push({ ...row, mode: source.mode })
     for (const [id, sales] of result.links) links.set(key(source.sourceId, id), sales)
   }
   const mapped = [...data.mapped].sort((a, b) => order(a.sourceId ?? '', b.sourceId ?? ''))
@@ -154,6 +159,8 @@ function project(book: Book, data: State) {
       for (const { fact, sourceId } of rows) {
         discrepancies.push({ sourceId, id, saleId: fact.saleId, reason: 'fact_identity_conflict' })
       }
+      // The provider's own later word on money that went back replaces what was entered for it by hand.
+      if (!previous && exemplar.kind !== 'sale') accepted.set(id, rows[0])
     } else if (!previous) {
       accepted.set(id, rows[0])
     }
@@ -188,7 +195,26 @@ function project(book: Book, data: State) {
   generated.sort((a, b) => Number(b.kind === 'sale') - Number(a.kind === 'sale') ||
     order(a.occurredAt, b.occurredAt) || order(a.id, b.id))
   const origins = new Map([...candidates].map(([id, rows]) => [id, rows.map(row => row.sourceId)]))
-  return { facts: [...base, ...generated], owned: generated.map(fact => fact.id), discrepancies, links, origins }
+  const facts = [...base, ...generated], settled = new Set([...settledBefore, ...facts.map(fact => fact.id)])
+  for (const { id, kind, saleIds, settledBy, mode } of reported) {
+    const saleId = saleIds.find(name => { const sale = saleFor(name); return sale?.kind === 'sale' && sale.mode === mode })
+    if (!saleId || settledBy.some(name => settled.has(name) || candidates.has(name))) continue
+    uncounted.push({ saleId, reason: `The billing source reported a ${kind} that is not counted yet, ${id}. `
+      + `Record it with source.reconcile: kind "${kind}", exactly that id, this saleId and the cents without tax that are not on file yet, or 0 if there are none. Then run commission.reconcile`
+      + (kind === 'dispute' ? '. Record how it ends the same way, as kind "won" or "lost" with its own id' : '') })
+  }
+  for (const { fact } of accepted.values()) {
+    if (fact.kind === 'sale' || fact.kind === 'won' || !fact.cents || settled.has(fact.id) || saleFor(fact.saleId)?.kind !== 'sale') continue
+    uncounted.push({ saleId: fact.saleId, reason: `The recorded ${fact.kind} ${fact.id} does not fit this sale, so it is not counted. `
+      + 'Send data.corrections to source.reconcile with its right cents, or 0 to withdraw it. Then record it under a new id with the customer, offering and mode of the sale' })
+  }
+  return { facts, owned: generated.map(fact => fact.id), discrepancies, links, origins, uncounted }
+}
+
+/** Refunds and disputes that were received for a sale on file and do not lower its commission yet. */
+export function uncountedReturns(book: Book): Issue[] {
+  const current = state(book)
+  return current.stripe.length || current.mapped.length ? project(book, current).uncounted : []
 }
 
 function save(book: Book, next: State) {
@@ -265,7 +291,9 @@ function mappedFact(value: unknown, receivedAt: string, source?: Source): Fact {
   const cents = money(input.cents)
   const occurredAt = date(input.occurredAt)
   const factMode = mode(input.mode)
-  if (!cents || occurredAt > receivedAt || (source && factMode !== source.mode)) throw new Error('Invalid billing fact amount, time or scope')
+  // A refund or dispute of tax alone returns nothing that earned commission.
+  const nothing = cents === 0 && (kind === 'refund' || kind === 'dispute')
+  if (!cents && !nothing || occurredAt > receivedAt || (source && factMode !== source.mode)) throw new Error('Invalid billing fact amount, time or scope')
   return {
     id, saleId, kind, cents, occurredAt, mode: factMode,
     customer: required(input.customer, 'customer'), offering: required(input.offering, 'offering'),
@@ -328,17 +356,14 @@ function correct(book: Book, current: State, rows: unknown[], ctx: Context) {
 
 // Things a valid record can still get wrong. They inform the agent and block nothing.
 function notices(book: Book, added: Fact[]) {
-  const day = 86_400_000
   const offerings = [...new Set(book.terms.map(terms => terms.offering))]
   const sales = book.facts.filter(fact => fact.kind === 'sale' && fact.cents > 0)
   return added.filter(fact => fact.kind === 'sale').flatMap(sale => {
-    const near = sales.filter(other => other.id !== sale.id && other.customer === sale.customer && other.mode === sale.mode &&
-      Math.abs(Date.parse(other.occurredAt) - Date.parse(sale.occurredAt)) < day)
-    const claims = nearClaims(book, sale)
+    const near = sameDaySales(sales, sale), claims = nearClaims(book, sale)
     return [
       ...(claims.length ? [{ factId: sale.id, code: 'claim_written_differently', nearClaims: claims, next: nearNext }] : []),
       ...(near.length ? [{ factId: sale.id, code: 'possible_duplicate', saleIds: near.map(other => other.id),
-        next: 'This customer has another sale within a day. If both are one payment, withdraw one with data.corrections at 0 cents before commission.reconcile. Separate payments need no action.' }] : []),
+        next: 'This customer has another sale within a day. If both are one payment, withdraw this one with data.corrections at 0 cents before commission.reconcile. Separate payments need no action.' }] : []),
       ...(offerings.length && !offerings.includes(sale.offering) ? [{ factId: sale.id, code: 'offering_without_terms', offerings,
         next: 'No published terms name this offering, so it earns nothing. If the payment belongs to a listed offering, withdraw this sale and record it under a new id with that offering. Otherwise no action is needed.' }] : []),
     ]
@@ -454,6 +479,7 @@ function inspect(book: Book, input: Data, ctx: Context) {
       .sort((a, b) => sort(a.reference, b.reference))),
     discrepancies: page(result.discrepancies.filter(inScope).sort((a, b) =>
       order(a.sourceId ?? '', b.sourceId ?? '') || order(a.id, b.id) || order(a.reason, b.reason))),
+    possibleDuplicates: page(deliveredBeside(book).filter(row => sourceId === undefined || result.origins.get(row.factId)?.includes(sourceId))),
     webhookFailures: page(current.failures.filter(inScope)),
     coverage: expected ? { status: 'manifest_checked', missingEventIds: [...expected].filter(id => !received.has(id)) }
       : { status: 'unknown' },
@@ -509,7 +535,8 @@ export async function ingestStripeWebhook(book: Book, request: StripeWebhook) {
         JSON.stringify(previous.observations) === JSON.stringify(observations)) {
       return { ok: true as const, id, duplicate: true }
     }
-    const conflict: StripeReceipt = { ...previous, observations: [], lineRead: undefined, conflict: true }
+    const withdrawn = previous.observations.flatMap(row => row.kind === 'refund' || row.kind === 'dispute' ? [row] : [])
+    const conflict: StripeReceipt = { ...previous, observations: [], lineRead: undefined, conflict: true, ...(withdrawn.length && { withdrawn }) }
     save(book, { ...current, stripe: current.stripe.map(row => row === previous ? conflict : row) })
     return { ok: false as const, reason: 'event_id_conflict', id }
   }

@@ -12,8 +12,8 @@ function available(book:Book,partnerId:unknown,mode:unknown) {
     'Do not send this again. The old tool pays this partner. If a transfer had already left from here, record what became of it as settled or failed with rattan.payout.record_receipts.')
   const changes=plan(book)
   const affected=new Set(book.lines.filter(line=>line.partnerId===partnerId&&line.mode===mode).map(line=>line.saleId))
-  if(changes.issues.some(issue=>affected.has(issue.saleId)))
-    throw Error('Resolve the source discrepancy before releasing this balance.')
+  const open=changes.issues.find(issue=>affected.has(issue.saleId))
+  if(open)throw Error(`Resolve the source discrepancy before releasing this balance. Sale ${open.saleId}: ${open.reason}.`)
   if(changes.lines.some(l=>l.partnerId===partnerId&&l.mode===mode))
     throw Error('Reconcile the pending commission changes first.')
   if(mode!=='live')return

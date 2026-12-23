@@ -3,11 +3,13 @@ import { ToolRefusal, type ClassAndFacts, type ClassId, type ToolContext } from 
 import { decide } from '../../modules/agent-door/policy/decide.ts'
 import type { PolicyDocument } from '../../modules/agent-door/policy/document.ts'
 import type { Principal, Runtime } from '../../modules/agent-door/types.ts'
+import { commands } from '../commands.ts'
 import type { Book, Context, Data } from '../model.ts'
 import { current, type Snapshot } from '../store.ts'
 import { differing } from './request/effect.ts'
-import { outcome } from './request/index.ts'
+import { outcome, requestWords } from './request/index.ts'
 import { plain, type Asked } from './request/words.ts'
+import { onlyPartnerEntries } from './standing-call.ts'
 
 /** A call that waits for a person can meet newer records than it was asked on. It stands while it still does the same. */
 export type Verdict = { stands: true; classes: ClassAndFacts[]; words: Awaited<ReturnType<typeof outcome>>['words'] } | { stands: false; change: string }
@@ -54,6 +56,10 @@ export async function judge({ name, title, ctx, context, data, asked, now, runni
   try {
     const { book, revision } = await current(ctx.db, undefined, Number(asked))
     if (revision !== asked) return { stands: false, change: 'The records it was asked on are no longer here.' }
+    // A call that reads another service cannot be tried on a copy. What partners enter does not concern it.
+    if (!Object.hasOwn(commands, name)) return await onlyPartnerEntries(book, now.book)
+      ? { stands: true, classes: measure(book), words: await requestWords(name, title, { book, data, ctx: context }) }
+      : { stands: false, change: 'The company’s records changed since.' }
     then = await at(book, revision)
   } catch { return { stands: false, change: 'What it did when it was asked can no longer be worked out.' } }
   let today

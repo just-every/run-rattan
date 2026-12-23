@@ -136,7 +136,8 @@ another sum than the one they saw. Repeating the call then answers
 `approval_evidence_changed`, with what it was when you asked and what it is now.
 Tell the owner, and ask again with the current `revision` and a new
 `idempotency_key` if it is still right. A posting covers every open sale, so a
-newly credited sale changes it. `rattan.handoff.sync` ends with any other entry.
+newly credited sale changes it. `rattan.handoff.sync` ends with any other entry of
+the company. What a partner enters leaves it alone.
 
 A new call with an old `revision` is refused at once and reaches nobody.
 
@@ -202,7 +203,9 @@ Business person and native operator have distinct IDs.
   requesting management access. Keep the pair together on renewal. A held
   request waits for its person for 30 days, or the wait company policy sets,
   and does not end with the key that asked. The yes is decided again under the
-  policy then in force and acts once. A held page of the cohort report is the
+  policy then in force and acts once. Newer records, of the company or of a
+  partner, end a held write only [when a yes would do something
+  else](#bring-a-request-to-the-owner) than the person read. A held page of the cohort report is the
   exception: any newer company policy before the yes refuses it, and a further
   page of an opened report also needs its yes before UTC midnight of the day it
   was opened. The agent then asks again. Call the same tool with the same
@@ -617,7 +620,7 @@ reposting is needed.
    When the agreement moves a partner to another level, call `partner.set_membership` with `{id, termsId, changedAt, evidence}`, then `commission.reconcile`. Give each level its own programme and terms version, with the same track and offering. Payments from `changedAt` on earn the new rate and use its hold and minimum, also from customers the partner already has. Earlier payments keep theirs, and each customer still earns for as long as the terms it came in under. A change recorded late also reaches customers introduced since `changedAt`. Customers under another agreement or offering keep their own terms. If only new customers should earn the new rate, invite the partner to the new terms instead.
 
    When a partner leaves, call `partner.set_membership` with `{id, endedAt, evidence}` once that time has passed. A date still ahead is refused. Its contacts lose access, new customers earn it nothing and what it has earned stays owed. Customers it brought who first paid before `endedAt` still earn for it until their last month under its terms. One who had not paid by then earns it nothing. If the agreement ends that too, add `laterPayments: "none"`. Payments from `endedAt` on then earn it nothing, and an earlier payment still earns, however late you record it. What was already posted stays owed. Check with the partner first which of the two you agreed. For a partner who already left, send its same `endedAt` with `laterPayments`, and `"earn"` to undo it. Then run `commission.reconcile`. The report names such payments as `after_partner_left`.
-3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. With separate signed sponsorship a named sales contact could submit through its own `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. A company agent can record prior evidence with the original submitter, who can be any contact of that partner, and add evidenced milestones. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
+3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. With separate signed sponsorship a named sales contact could submit through its own `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. A company agent can record prior evidence with the original submitter, who can be any contact of that partner, and add evidenced milestones. A partner's own entry counts from when it was entered, whatever date it gives. It earns nothing on a sale that was already on file, and a rival's claim that was entered or evidenced sooner ranks ahead. `claim.explain` shows that time as `countsFrom`. When the company holds evidence of the earlier introduction, it records the introduction itself under a new ID and runs `claim.resolve` again. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
 4. After qualification, deliver to the authorised CRM. Use `claim.link_crm` with the matching external and read-back references and distinct delivery and read-back evidence. A win is a milestone. A collected payment is separate.
 5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue` and share its `href`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. When a buyer came by one partner's link and used another's code, send both in one record, because the terms decide which earns. If only one was recorded, observe the sale again with the other and the same `occurredAt`, then repeat `tracking.inspect`, `claim.resolve` and `commission.reconcile`. The credit moves and money already posted to the first partner is taken back. If a recorded code or link is wrong, send the whole right checkout with the same `saleId` and `occurredAt`, new evidence and a `reason`, then repeat the same three calls. The record keeps what stood there before. `alreadyInPayouts` names what of that sale is already listed or paid. Money that went out stays out and comes off the first partner's later payouts. The right partner's share is withheld as `collection-reserved` until that sum has come off, or the payment is recorded as failed or returned, so tell the owner. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
 
@@ -894,7 +897,7 @@ credited claim is left out of `totals` and listed in `exceptions`.
 1. Publish both tracks for the same offering with `programme.publish`, both with `precedence: 'introduction-code-link'`, or `'introduction'` if no link competes with a code. Record each membership with `partner.set_membership`. To give partners the sale reference, basis and reason on their statements, publish `portal.publish_material` with kind `settings` and `statementSharing: 'detail'`.
 2. Record the agency's introduction with `claim.record` (kind `introduction`, original actor, time and evidence). The affiliate claim comes from checkout evidence. Issue the link and map the provider code before the sale. Record the collection with `source.reconcile`. Then call `tracking.observe` with kind `checkout` and the code, followed by `tracking.inspect`. The returned `claimId` is the affiliate's claim.
 3. Call `claim.resolve`, then `claim.explain`. Each entry in `candidates` has the claim's time, `termsId`, evidence, `outcome` and `reason`. The losing claim's reason names the precedence rule and the claim that was credited. `history` records when the ruling was made and who made it.
-4. `commission.reconcile` posts the earned entry. A refund recorded later through `source.reconcile` gets its own entry on the same `saleId` and `claimId` after the next `commission.reconcile`. Evidence that repeats or arrives out of order produces the same final entries.
+4. `commission.reconcile` posts the earned entry. A refund recorded later through `source.reconcile` gets its own entry on the same `saleId` and `claimId` after the next `commission.reconcile`. Evidence that repeats or arrives out of order produces the same final entries. A refund or dispute that was received for a sale and cannot be counted yet, for example because it covers part of a taxed payment, stands in `issues` with its id. The partner's payout waits until you record the cents without tax under that id, or 0 if nothing is missing.
 5. `payout.prepare` opens one batch for the payable balance. A second ID for the same balance is refused with `already reserves this balance`. When nothing is payable, the batch carries no entries and offers zero, and `withheld` lists what is held back, such as a refund after settlement.
 6. Use `portal.read_partner_view` with `{partnerId, role: 'finance'}` to see exactly what that partner sees. `finance.balance` gives commission, adjustments, settled and outstanding amounts. Each item's `adjusts` names the entry it reduces. `unstatedItemIds` lists entries that are not yet on a statement, such as a refund after settlement. A negative outstanding amount is carried forward under the terms' adjustment rule. Rattan never moves money.
 
@@ -1189,7 +1192,9 @@ Steps 1 and 2 require separate signed partner sponsorship. With current Business
 2. Call `claim.explain({partnerId, saleId})` for the relevant sale. Check the
    outcome for your claim and use this read's opaque revision for
    `claim.record_dispute({partnerId, saleId, claimId, evidence})`. Supply a
-   nonblank evidence reference. Read back your submission in `disputes`.
+   nonblank evidence reference of at most 2,000 characters, the limit for every
+   text a partner enters. One contact can enter 20 disputes about a sale until
+   the company decides it differently. Read back your submission in `disputes`.
    These steps use `rattan:portal:read`, `rattan:claim:read` and
    `rattan:claim:manage`. The last scope is shared. A partner cannot adjudicate.
 3. **Company agent** reads `claim.explain({saleId})` for both candidates, the dispute
@@ -1368,7 +1373,10 @@ itself. Neither tool needs a connection to the other.
    customer or offering another way, such as `Alder Ltd` beside `ALDER LTD.`, so
    the sale earns nobody anything. `claim.resolve` repeats it in `nearClaims`, and
    the owner reads it in the request. If it is the same customer, withdraw the
-   sale and record it as the claim writes it. None of these blocks the record.
+   sale and record it as the claim writes it. None of these blocks the record. A payment that Stripe
+   delivers after you recorded it by hand is named by `commission.preview` and
+   `commission.reconcile` under `notices`, and by `source.inspect` under
+   `possibleDuplicates`.
 2. Run `claim.resolve` for every sale, renewals included, so that `report.run`
    counts its collection as well as its commission. Then run `commission.reconcile`.
 3. To fix an amount recorded in error, send
