@@ -374,7 +374,8 @@ this sequence with disposable Business authority and synthetic identities.
    opens the offer and chooses **Give sign-in access**. Rattan mails the recipient a
    single-use link to the offer. The subject is “You're invited to Rattan”, so name that one if you
    announce the mail. If mail is off, the owner sees that link once and passes it on.
-   Call `rattan.partner.read` with `data.inviteId` to check again. An agent
+   Call `rattan.partner.read` with `data.inviteId` to check again. `lapsed` means a link was
+   sent and not used in time, so ask the person before the owner makes a new one. An agent
    cannot give this access.
    Access follows only from an open offer. It never changes the role of an
    existing account or restores one that was turned off. The link lasts up to
