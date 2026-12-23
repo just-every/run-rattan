@@ -1167,7 +1167,10 @@ Steps 1 and 2 require separate signed partner sponsorship. With current Business
    existing batch. The original receipt stays on that statement. A reversal
    links to the original item through `adjusts`.
 5. **Company agent** checks `payout.prepare({id, partnerId, mode: "live", cutoff})`
-   only when authorised to prepare a batch. A collection already settled to
+   only when authorised to prepare a batch. If another partner with an eligible claim or
+   an open dispute wants one of its sales, `alsoClaimed` names them, their claim and why it
+   does not earn. `commission.preview` and `commission.reconcile` say the same earlier, and the
+   owner reads it in the request. It stops nothing. A collection already settled to
    another partner is withheld as `collection-reserved`. In this case the new
    credit is outstanding and unstated. The partner can verify the amount in
    `finance.items` but cannot inspect the other settlement or release the hold.

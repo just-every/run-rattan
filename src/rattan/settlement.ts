@@ -1,4 +1,5 @@
 import { plan } from './commission/ledger.ts'
+import { contested } from './decision/rivals.ts'
 import { commands as payout, planReceipt } from './payout/index.ts'
 import { wentBack } from './migration/went-back.ts'
 import { Closed, type Book, type Command, type Context, type Data } from './model.ts'
@@ -46,7 +47,9 @@ export const exportStatement:Command=(book,input,ctx)=>
 
 export const prepare:Command=(book,input,ctx)=>{
   available(book,input.partnerId,input.mode)
-  return statement(book,payout['payout.prepare'](book,input,ctx) as Data)
+  const result=statement(book,payout['payout.prepare'](book,input,ctx) as Data)
+  return {...result,...contested(book,(result.lines as {saleId:string;remainingCents:number}[])
+    .map(row=>({saleId:row.saleId,partnerId:String(result.partnerId),cents:row.remainingCents})))}
 }
 
 function checkSubmission(book:Book,input:Data){

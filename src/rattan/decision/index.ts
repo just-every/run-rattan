@@ -76,7 +76,7 @@ function corrected(decision: Decision, correction: Correction): Decision {
   }
 }
 
-function evaluate(book: Book, sale: Fact) {
+export function evaluate(book: Book, sale: Fact) {
   const policy = evaluatePolicy(book, sale)
   const anchor = policy.firstSale.id
   const current = book.decisions.find(row => row.saleId === anchor)

@@ -251,7 +251,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Preview entries and issues for data.saleId or omit it for the whole programme. Only a separately signed, eligible roster admin needs both rattan:commission:read and rattan:company:commission.preview on one bearer. The extra alone fails."
+      "description": "Preview entries and issues for data.saleId or omit it for the whole programme. alsoClaimed names every other partner who claims one of these sales and why they do not earn it. Only a separately signed, eligible roster admin needs both rattan:commission:read and rattan:company:commission.preview on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.commission.reconcile",
@@ -614,7 +614,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Stage a statement with data.id, partnerId, mode and cutoff (UTC, not in the future). Entries in withheld carry the hold that stops them, such as immature or below-minimum. No transfer is made or authorised. Only a separately signed, eligible roster admin needs both rattan:payout:manage and rattan:company:payout.prepare on one bearer. The extra alone fails."
+      "description": "Stage a statement with data.id, partnerId, mode and cutoff (UTC, not in the future). Entries in withheld carry the hold that stops them, such as immature or below-minimum. If another partner claims a sale in it, alsoClaimed names them and why they do not earn it. Tell the owner before anybody pays. No transfer is made or authorised. Only a separately signed, eligible roster admin needs both rattan:payout:manage and rattan:company:payout.prepare on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.payout.record_receipts",

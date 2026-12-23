@@ -1,12 +1,26 @@
-import type { Book, Fact, Line } from '../../model.ts'
+import type { Contested } from '../../decision/rivals.ts'
+import type { Book, Data, Fact, Line } from '../../model.ts'
 import { progress, type Row } from '../../payout/ledger.ts'
 import { byMode, count, day, listed, modeNote, partnerName, plain, recorded, sum, usd, type Words } from './words.ts'
+
+/** Who else claims these sales, and why they do not earn, before the yes that credits or pays one partner. */
+function rivals(result: Data) {
+  const rows = (result.alsoClaimed ?? []) as Contested[]
+  const sales = new Set(rows.flatMap(row => row.saleIds)).size, others = [...new Set(rows.flatMap(row => row.alsoClaimedBy.map(rival => plain(rival.partnerName))))]
+  return {
+    items: rows.length ? [`Look first: ${others.length > 3 ? count(others.length, 'other partner') : others.join(', ')} also claimed ${count(sales, 'sale')} in here`] : [],
+    lines: rows.flatMap(row => row.alsoClaimedBy.map(rival => `Also claimed: ${plain(rival.partnerName)}, ${rival.kind} on ${day(rival.occurredAt)}, for ${plain(row.customer)}, ` +
+      `sale ${row.saleIds.slice(0, 5).map(id => plain(id)).join(', ')}${row.saleIds.length > 5 ? ` and ${row.saleIds.length - 5} more` : ''}. ` +
+      `Credited to ${plain(row.partnerName)}. ${rival.reason}${rival.disputedAt ? ` Disputed on ${day(rival.disputedAt)}, no ruling since.` : ''}`)),
+  }
+}
 
 const post: Words = ({ book, result }) => {
   const { lines, issues } = result as { lines: Line[]; issues: { saleId: string; reason: string }[] }, facts = recorded(book)
   const partners = [...new Set(lines.map(line => line.partnerId))], posted = new Set(lines.map(line => line.saleId))
   const left = issues.filter(issue => !posted.has(issue.saleId)), doubtful = issues.filter(issue => posted.has(issue.saleId))
   const sales = (rows: { saleId: string }[]) => count(new Set(rows.map(row => row.saleId)).size, 'sale')
+  const claimed = rivals(result)
   return { target: { id: 'programme' }, items: [
     'Post earned commissions and adjustments. No funds move.',
     ...lines.length ? byMode(lines, rows => `${usd(sum(rows))} for ${sales(rows)}`) : ['Nothing new to post'],
@@ -15,7 +29,9 @@ const post: Words = ({ book, result }) => {
     ...partners.length > 20 ? [`and ${count(partners.length - 20, 'more partner')}, listed below by sale`] : [],
     ...doubtful.length ? [`Posted although something is open: ${sales(doubtful)}`] : [],
     ...left.length ? [`Left out until resolved: ${sales(left)}`] : [],
+    ...claimed.items,
   ], ...listed([
+    ...claimed.lines,
     ...doubtful.map(issue => `Check first: sale ${plain(issue.saleId)}. ${plain(issue.reason, 1000)}`),
     ...lines.map(line => {
       const fact = facts.get(line.factId), what = fact && fact.kind !== 'sale' ? `, ${line.reason.toLowerCase()} on` : ' on'
@@ -43,14 +59,15 @@ const payoutName = (book: Book, { partnerId, mode, cents }: { partnerId: string;
 type Prepared = { partnerId: string; mode: Fact['mode']; cents: number; cutoff: string; offsetCents: number; lines: Row[]; withheld: Row[] }
 const prepare: Words = ({ book, data, result: prepared }) => {
   const result = prepared as Prepared
-  const held = result.withheld.reduce((total, row) => total + row.remainingCents, 0)
+  const held = result.withheld.reduce((total, row) => total + row.remainingCents, 0), claimed = rivals(prepared)
   return { target: { id: String(data.id), name: payoutName(book, result) }, items: [
     'Stage a batch without submitting a payment.',
     `${usd(result.cents)} for ${count(result.lines.filter(row => row.remainingCents > 0).length, 'commission')}`,
     `Earned and payable up to ${day(result.cutoff)}`,
     ...result.offsetCents ? [`Refunds already taken off: ${usd(result.offsetCents)}`] : [],
     ...result.withheld.length ? [`Not in this payout: ${usd(held)} in ${count(result.withheld.length, 'commission')}`] : [],
-  ], ...listed([...result.lines, ...result.withheld].map(row => rowWords(book, row))) }
+    ...claimed.items,
+  ], ...listed([...claimed.lines, ...[...result.lines, ...result.withheld].map(row => rowWords(book, row))]) }
 }
 
 const outcomes: Record<string, string> = {

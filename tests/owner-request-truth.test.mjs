@@ -45,6 +45,29 @@ test('the sums and warnings in a request are those of its outcome', async t => {
   assert.match(owner[1], /^Looked after by boss@example\.test, until now by /)
 })
 
+test('the owner reads who else claims a sale before it is credited and before it is paid', async t => {
+  const lab = await asking(t), { agreed } = lab
+  await recorded(lab)
+  await agreed('claim.record', { id: 'late-south', partnerId: 'south', actor: 'sales@south.example', customer: 'Alder & Voss', offering: 'Annual',
+    kind: 'introduction', occurredAt: '2026-01-25T00:00:00Z', evidence: 'crm/late' })
+  await agreed('claim.resolve', { saleIds: ['pay-1', 'pay-2'] })
+  // The customer's 50 payments are one line, not fifty. Every one of them inherits the credit of the first.
+  const look = 'Look first: South Studio also claimed 50 sales in here'
+  const why = 'Also claimed: South Studio, introduction on Jan 25, 2026, for Alder & Voss, sale pay-1, pay-3, pay-5, pay-7, pay-9 and 45 more. ' +
+    'Credited to North Agency. An earlier eligible claim ranks ahead under these terms.\n'
+  const payout = id => ({ id, partnerId: id, mode: 'live', cutoff: '2026-06-30T00:00:00Z' })
+  for (const [name, data] of [['commission.reconcile', {}], ['payout.prepare', payout('north')]]) {
+    const { shown, result } = await agreed(name, data)
+    assert.ok(shown.lines.includes(look), name)
+    assert.ok(shown.text.startsWith(why), name)
+    assert.deepEqual(result.alsoClaimed.map(row => [row.saleIds.length, row.alsoClaimedBy.map(rival => rival.partnerName)]), [[50, ['South Studio']]], name)
+  }
+  // Nobody else claims the customer of the other partner.
+  const alone = await agreed('payout.prepare', payout('south'))
+  assert.equal(alone.result.alsoClaimed, undefined)
+  assert.doesNotMatch(alone.shown.lines.join('\n') + alone.shown.text, /also claimed/i)
+})
+
 test('the owner reads long terms to the end', async t => {
   const lab = await asking(t), last = 'You must also pay us a USD 500 listing fee.'
   const { lines, text } = (await lab.agreed('programme.publish', { ...terms, disclosure: 'We may earn a commission. '.repeat(50) + last })).shown
