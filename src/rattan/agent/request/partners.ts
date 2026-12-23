@@ -38,7 +38,8 @@ const membership: Words = ({ book, data, after }) => {
     'Import an existing agreement and set partner access. No new assent.', `Terms: ${plain(data.termsId)}`, `Agreed on ${day(data.acceptedAt)}`,
     ...data.endedAt === undefined ? [] : [`Ended on ${day(data.endedAt)}`]], ...contactList(data.contacts) }
   if (data.endedAt !== undefined) return { target, items: [
-    'End this partner’s membership. Its contacts lose access. Commission already earned stays owed.', `Ended on ${day(data.endedAt)}`] }
+    'End this partner’s membership. Its contacts lose access. Commission already earned stays owed.', `Ended on ${day(data.endedAt)}`,
+    'New customers no longer earn for it. Customers it brought before that day go on earning for it under its terms.'] }
   const [owner, next] = [ownerEmail(book, id), ownerEmail(after, id)]
   return { target: { ...target, name: partnerName(book, id) }, items: [
     data.contacts === undefined ? 'Change the details of this partner. Who has access stays the same.'

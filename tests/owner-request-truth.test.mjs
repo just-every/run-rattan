@@ -43,6 +43,10 @@ test('the sums and warnings in a request are those of its outcome', async t => {
   const owner = (await about({ ownerEmail: 'boss@example.test' })).shown.lines
   assert.equal(owner[0], same)
   assert.match(owner[1], /^Looked after by boss@example\.test, until now by /)
+
+  // A partner who leaves keeps earning on customers it brought. The owner reads that before the yes.
+  assert.ok((await about({ endedAt: '2026-06-06T00:00:00Z' })).shown.lines.includes(
+    'New customers no longer earn for it. Customers it brought before that day go on earning for it under its terms.'))
 })
 
 test('the owner reads long terms to the end', async t => {
