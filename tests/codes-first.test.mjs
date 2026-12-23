@@ -71,6 +71,9 @@ test('a sale an earlier version credited to the link stays, and its next payment
     const {run,pay,earned}=older()
     const {current,evaluated}=run('claim.explain',{saleId:'pay-1'})
     assert.deepEqual([current.claimId,evaluated.claimId],['click','code'])
+    // One read finds every such sale, also when no later payment has come.
+    const flagged=()=>run('report.run',{mode:'live'}).exceptions.filter(row=>row.code==='stale_credit_decision').map(row=>row.recordId)
+    assert.deepEqual(flagged(),['pay-1'])
     pay('pay-2',40)
     run('claim.resolve',{saleId:'pay-2'})
     const {lines,issues}=run('commission.reconcile')
@@ -82,5 +85,6 @@ test('a sale an earlier version credited to the link stays, and its next payment
     assert.deepEqual(run('commission.reconcile').issues,[])
     assert.deepEqual(earned(),after)
     assert.deepEqual(run('commission.reconcile'),{lines:[],issues:[]})
+    assert.deepEqual(run('report.run',{mode:'live'}).exceptions,[])
   }
 })

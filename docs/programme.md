@@ -729,6 +729,16 @@ Check exceptions and outstanding adjustments before treating a zero as final.
 A `stale_credit_decision` means the stored winner disagrees with the decision
 history or current evaluation. The cohort withholds that credit until resolved.
 
+Under terms with `precedence: "code"`, a code used at checkout ranks ahead of
+another partner's earlier link since v0.1.32. Before, the earlier of the two won.
+A sale decided before keeps its credit and commission, but shows this code when
+the two rules differ. Compare `current` and `evaluated` in `claim.explain` for its
+first sale. To credit the code, call `claim.resolve` with that `saleId`. To keep
+the link, add `claimId` and `evidenceId`, both the ID of the claim under
+`current`. Then resolve the customer's later sales and run `commission.reconcile`.
+Settle it before the customer pays again, because that next payment earns nobody
+commission until you do.
+
 **Reconcile the evidence.** Follow `payments[].saleId`, `firstSaleId` and
 `adjustments[].factId`. For example, the owner can use these calls privately
 with `rattan:commission:read` and `rattan:claim:read`, respectively. Each
