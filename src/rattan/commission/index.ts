@@ -23,6 +23,7 @@
  */
 
 import { isCompany } from '../access.ts'
+import { duplicateNotices } from '../billing/duplicates.ts'
 import { decide } from '../decision/index.ts'
 import { creditExcluded, reconsidered } from '../decision/policy.ts'
 import type { Book, Commands, Data, Line } from '../model.ts'
@@ -143,11 +144,9 @@ export const commands: Commands = {
   'commission.preview'(book, input, ctx) {
     if (!isCompany(ctx)) throw new Error('Commission preview requires company access')
     const id = selector(input, ['saleId'])?.[1]
-    const { lines, issues } = planned(book)
-    return id === undefined ? { lines, issues } : {
-      lines: lines.filter(line => line.saleId === id),
-      issues: issues.filter(issue => issue.saleId === id),
-    }
+    const plan = planned(book)
+    const lines = plan.lines.filter(line => id === undefined || line.saleId === id)
+    return { lines, issues: plan.issues.filter(issue => id === undefined || issue.saleId === id), ...duplicateNotices(book, lines) }
   },
 
   'commission.reconcile'(book, input, ctx) {
@@ -160,6 +159,6 @@ export const commands: Commands = {
       book.extra['commission'] = records
       for (const line of lines) book.lines.push(line)
     }
-    return { lines, issues }
+    return { lines, issues, ...duplicateNotices(book, lines) }
   },
 }

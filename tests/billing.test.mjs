@@ -284,6 +284,13 @@ test('money that went back holds its sale until the amount is counted', async ()
   assert.deepEqual(uncountedReturns(book), [])
   await deliver(book, event('hand', 'refund.created', { ...refund('re_hand', 'ch_hand', 2500), payment_intent: 'pi_hand' }, time - 9))
   assert.deepEqual(uncountedReturns(book).map(row => row.saleId), ['pi_hand'])
+
+  // Stripe delivers a payment that was recorded by hand. Following the notice leaves one of them.
+  await deliver(book, event('twin', 'checkout.session.completed', checkout('pi_twin'), Date.parse(sale.occurredAt) / 1000 + 60))
+  const named = () => inspect(book).possibleDuplicates.items.map(row => row.saleIds)
+  assert.deepEqual(named(), [['pi_hand']])
+  reconcile(book, { corrections: [{ id: 'pi_hand', cents: 0, reason: 'Same payment as pi_twin', evidence: 'note' }] })
+  assert.deepEqual(named(), [])
 })
 
 test('The installed billing route scopes and authenticates a collection before saving it once', async t => {

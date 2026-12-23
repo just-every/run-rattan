@@ -271,7 +271,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Post commission entries under existing terms with empty data. Run claim.resolve for the sale first. If issues name a sale to resolve, run claim.resolve for it and reconcile again. If issues name a refund or dispute that is not counted, follow its reason first, because that partner’s payout waits for it. Read back the resulting balances. An entry stays held until maturesAt. This makes no payment. Only a separately signed, eligible roster admin needs both rattan:commission:manage and rattan:company:commission.reconcile on one bearer. The extra alone fails."
+      "description": "Post commission entries under existing terms with empty data. Run claim.resolve for the sale first. If issues name a sale to resolve, run claim.resolve for it and reconcile again. If issues name a refund or dispute that is not counted, follow its reason first, because that partner’s payout waits for it. notices name sales that may be one payment recorded twice. They block nothing. Read back the resulting balances. An entry stays held until maturesAt. This makes no payment. Only a separately signed, eligible roster admin needs both rattan:commission:manage and rattan:company:commission.reconcile on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.draft.read",
@@ -854,7 +854,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Match recorded billing evidence to the billing tool. Optional from (inclusive) and to (exclusive) in UTC, sourceId, offset and limit. totals counts and adds the accepted sales, refunds and disputes in the period by mode, in USD cents without tax, credited to a partner or not. mappedReceipts lists each record with any corrections. Compare each payment id with the billing tool, because a total cannot name a missing one. Check discrepancies. Only a separately signed, eligible roster admin needs both rattan:source:read and rattan:company:source.inspect on one bearer. The extra alone fails."
+      "description": "Match recorded billing evidence to the billing tool. Optional from (inclusive) and to (exclusive) in UTC, sourceId, offset and limit. totals counts and adds the accepted sales, refunds and disputes in the period by mode, in USD cents without tax, credited to a partner or not. mappedReceipts lists each record with any corrections. Compare each payment id with the billing tool, because a total cannot name a missing one. Check discrepancies. possibleDuplicates names payments that may have arrived both by hand and from the billing source. Only a separately signed, eligible roster admin needs both rattan:source:read and rattan:company:source.inspect on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.source.reconcile",

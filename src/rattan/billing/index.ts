@@ -29,6 +29,7 @@
 import { isCompany } from '../access.ts'
 import type { Book, Commands, Context, Data, Fact } from '../model.ts'
 import type { Correction } from './corrections.ts'
+import { deliveredBeside, sameDaySales } from './duplicates.ts'
 import { fields, key, money, required, utc } from './input.ts'
 import { projectStripe } from './project.ts'
 import type { Discrepancy, Uncounted } from './project.ts'
@@ -354,15 +355,13 @@ function correct(book: Book, current: State, rows: unknown[], ctx: Context) {
 
 // Things a valid record can still get wrong. They inform the agent and block nothing.
 function notices(book: Book, added: Fact[]) {
-  const day = 86_400_000
   const offerings = [...new Set(book.terms.map(terms => terms.offering))]
   const sales = book.facts.filter(fact => fact.kind === 'sale' && fact.cents > 0)
   return added.filter(fact => fact.kind === 'sale').flatMap(sale => {
-    const near = sales.filter(other => other.id !== sale.id && other.customer === sale.customer && other.mode === sale.mode &&
-      Math.abs(Date.parse(other.occurredAt) - Date.parse(sale.occurredAt)) < day)
+    const near = sameDaySales(sales, sale)
     return [
       ...(near.length ? [{ factId: sale.id, code: 'possible_duplicate', saleIds: near.map(other => other.id),
-        next: 'This customer has another sale within a day. If both are one payment, withdraw one with data.corrections at 0 cents before commission.reconcile. Separate payments need no action.' }] : []),
+        next: 'This customer has another sale within a day. If both are one payment, withdraw this one with data.corrections at 0 cents before commission.reconcile. Separate payments need no action.' }] : []),
       ...(offerings.length && !offerings.includes(sale.offering) ? [{ factId: sale.id, code: 'offering_without_terms', offerings,
         next: 'No published terms name this offering, so it earns nothing. If the payment belongs to a listed offering, withdraw this sale and record it under a new id with that offering. Otherwise no action is needed.' }] : []),
     ]
@@ -479,6 +478,7 @@ function inspect(book: Book, input: Data, ctx: Context) {
       .sort((a, b) => sort(a.reference, b.reference))),
     discrepancies: page(result.discrepancies.filter(inScope).sort((a, b) =>
       order(a.sourceId ?? '', b.sourceId ?? '') || order(a.id, b.id) || order(a.reason, b.reason))),
+    possibleDuplicates: page(deliveredBeside(book).filter(row => sourceId === undefined || result.origins.get(row.factId)?.includes(sourceId))),
     webhookFailures: page(current.failures.filter(inScope)),
     coverage: expected ? { status: 'manifest_checked', missingEventIds: [...expected].filter(id => !received.has(id)) }
       : { status: 'unknown' },

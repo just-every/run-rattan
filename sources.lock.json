@@ -64,7 +64,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "90a09a9a0ddbb9a0c74821b2f5531267b83788a0ce878f10352b2b22956b61df",
+      "sha256": "d03a2b1b14096ce70f4f21d146c10e63a5b272b4f6e1eeb08229da56e42dcf06",
       "executable": false
     },
     "AGENTS.md": {
@@ -120,7 +120,7 @@
       "executable": false
     },
     "docs/programme.md": {
-      "sha256": "0164be3b8ca39d3680e4ca94a9da07b539d0ae0602b568871c43cc3c660a73dc",
+      "sha256": "22ab241b4230418c15a18838e966bc26aa8cb88852f2aee8904a19a1da09e4fb",
       "executable": false
     },
     "docs/site.json": {
@@ -2432,7 +2432,7 @@
       "executable": false
     },
     "src/rattan/agent/request/money.ts": {
-      "sha256": "0ae47894abcbae06c01356d9e82c8e19206cc6340dca315837dc7a0c9cde5182",
+      "sha256": "c3e4a82a80fde24f45c90675fb2d83ceef2749fc79828e8a7c6821ef2bb966d3",
       "executable": false
     },
     "src/rattan/agent/request/move.ts": {
@@ -2460,15 +2460,19 @@
       "executable": false
     },
     "src/rattan/agent/tools.ts": {
-      "sha256": "d3f67f05ff211cd25fad0eea34041ac7135d33cc800fedff77ad85743e763afc",
+      "sha256": "cdc59db20dedc451cc0ac638b90c1730caacc0bd9c43f26a114374e25cc50b5a",
       "executable": false
     },
     "src/rattan/billing/corrections.ts": {
       "sha256": "dcc61f2972ebc58f7498aa5491aced673d6fcfa7beb9b44b06293a56ed7e9e0f",
       "executable": false
     },
+    "src/rattan/billing/duplicates.ts": {
+      "sha256": "9e98e6710a55d91eaddb2c1a0ac3165e46a09aa66c35d03eedeffbc983093ddd",
+      "executable": false
+    },
     "src/rattan/billing/index.ts": {
-      "sha256": "5a78738443235dfad63a6609c66847387a183688de8d18d3cd18157820e7e97a",
+      "sha256": "b42b4ce84797f51f6da167b186be0dfed1c9f3b729b407f9aa85e8ea1062ee2b",
       "executable": false
     },
     "src/rattan/billing/input.ts": {
@@ -2516,7 +2520,7 @@
       "executable": false
     },
     "src/rattan/commission/index.ts": {
-      "sha256": "d0f4a70ce9253a75f2fbe05f31a543de8e623aa83f5e6545e9074d732ac1b8ef",
+      "sha256": "cea43ac68633ddc72cb4dc56b1250d3d07b04bcb26ae42ae0e0280f751addf3e",
       "executable": false
     },
     "src/rattan/commission/ledger.ts": {
@@ -2912,7 +2916,7 @@
       "executable": false
     },
     "tests/billing.test.mjs": {
-      "sha256": "3b0e9d7f82524435eec6665607a8e368d59004d2492ac4b47f8cf085509659e0",
+      "sha256": "5031621fe938e4e9590003280e8d2384fe9c82f1b31caa0464badc6cbf8c6dd4",
       "executable": false
     },
     "tests/carried-billing.test.mjs": {

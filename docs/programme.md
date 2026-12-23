@@ -1320,7 +1320,10 @@ itself. Neither tool needs a connection to the other.
 
 1. Read `notices` after each `source.reconcile`. `possible_duplicate` names other
    sales to the same customer within a day. `offering_without_terms` means the
-   sale can earn nothing. Neither blocks the record.
+   sale can earn nothing. Neither blocks the record. A payment that Stripe
+   delivers after you recorded it by hand is named by `commission.preview` and
+   `commission.reconcile` under `notices`, and by `source.inspect` under
+   `possibleDuplicates`.
 2. Run `claim.resolve` for every sale, renewals included, so that `report.run`
    counts its collection as well as its commission. Then run `commission.reconcile`.
 3. To fix an amount recorded in error, send
