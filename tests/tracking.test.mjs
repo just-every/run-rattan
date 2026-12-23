@@ -73,6 +73,13 @@ test('issues an idempotent first-party link and resolves only currently allowed 
   assert.throws(() => resolve(book, original.id, issuedAt), /not configured/)
 })
 
+test('refuses a link under agency terms, where it would look attributed and earn nothing', () => {
+  const book = fixture()
+  book.terms[0].track = 'agency'
+  assert.throws(() => issue(book), /Agency terms pay for introductions, so a link under them would earn nothing/)
+  assert.ok(issue(book, 'b').id)
+})
+
 test('maps an observed code and produces one matching claim from verified code-only checkout', () => {
   const book = fixture()
   const link = issue(book)

@@ -146,6 +146,10 @@ const issue: Commands[string] = (book, input, ctx) => {
   if (!terms || instant(terms.effectiveAt, 'terms effective date') > now) {
     throw new Error('Partner has no effective terms')
   }
+  // The credit rule pays agency terms for named introductions only, so such a link would look attributed and earn nothing.
+  if (terms.track !== 'affiliate') {
+    throw new Error('Agency terms pay for introductions, so a link under them would earn nothing. Record each introduction with claim.record, or give the partner affiliate terms for links')
+  }
 
   const id = crypto.randomUUID()
   if (links.some(link => link.id === id)) throw new Error('Duplicate tracking ID')
