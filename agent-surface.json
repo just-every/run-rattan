@@ -524,7 +524,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Finance sees earnings and statements. Sales submits referrals. Preparation sends nothing. Read recipientSignIn beside the result before delivering, because the offer opens only for a recipient who can sign in. Record the observed delivery with the same id, deliveryStatus (sent, failed or unknown) and evidence. Respect delivery restrictions. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.invite on one bearer. The extra alone fails."
+      "description": "Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Finance sees earnings and statements. Sales submits referrals. Preparation sends nothing. Read recipientSignIn beside the result before delivering, because the offer opens only for a recipient who can sign in. Never deliver a link that comes with a warning. Record the observed delivery with the same id, deliveryStatus (sent, failed or unknown) and evidence. Respect delivery restrictions. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.invite on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.partner.read",

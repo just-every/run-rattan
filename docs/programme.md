@@ -330,7 +330,10 @@ this sequence with disposable Business authority and synthetic identities.
    seven days, even if the offer closes first. Someone who uses it then can sign in and
    read their closed offer, but cannot accept it or see partner records. `inactive` means the owner turned
    sign-in off. The owner can [turn access off](#turn-partner-sign-in-off).
-   The result's `delivery.url` opens the named offer. For a permitted delivery,
+   The result's `delivery.url` opens the named offer. If `delivery.warning` is
+   there, the address works only on the computer Rattan runs on, so do not
+   deliver it. Once Rattan has its own web address, record that invitation as
+   `failed` and prepare a new one with `resendOf`. For a permitted delivery,
    use the authorised channel and record the observed result by calling
    `rattan.partner.invite` with the original `id`, `deliveryStatus` and
    `evidence`. In an isolated trial open the URL in the recipient's own session
@@ -555,7 +558,7 @@ reposting is needed.
 1. Use `programme.preview` and `programme.publish` for dated terms. The two tracks can share a programme ID. Retain the exact accepted version for each partner. A fixed bounty with the full reversal rule reverses entirely on any reduction in eligible revenue. A prorated bounty follows the remaining share. Percentage fees round half up to USD cents on the remaining eligible basis. Distinguish a proposed change from an agreed amendment.
 2. Use `partner.set_membership` for historical membership with acceptance evidence or to reconcile an authorised application with its verified identity evidence. A named applicant uses an active installation session to read an approved application. An agent would need separate applicant sponsorship for `partner.read` with `data.applicationId`. The application URL uses `/partner/invitations?applicationId=…`. It follows the same native assent and receipt path as an invitation. Never infer contact permission from a registration. To record a judgement use `{applicationId, formId, partnerId, name, email, role, termsId, outcome, evidence}` with `outcome` of `pending`, `approved` or `declined`. Approval also needs `identityEvidence` and gives no membership. Then call `partner.invite` with the same `partnerId`, `name`, `email`, `role`, `termsId` and `applicationId`, its own `id` and an `expiresAt`.
 
-   When the agreement moves a partner to another level, call `partner.set_membership` with `{id, termsId, changedAt, evidence}`, then `commission.reconcile`. Give each level its own programme and terms version, with the same track and offering. Payments from `changedAt` on earn the new rate and use its hold and minimum, also from customers the partner already has. Earlier payments keep theirs, and each customer still earns for as long as the terms it came in under. If only new customers should earn the new rate, invite the partner to the new terms instead.
+   When the agreement moves a partner to another level, call `partner.set_membership` with `{id, termsId, changedAt, evidence}`, then `commission.reconcile`. Give each level its own programme and terms version, with the same track and offering. Payments from `changedAt` on earn the new rate and use its hold and minimum, also from customers the partner already has. Earlier payments keep theirs, and each customer still earns for as long as the terms it came in under. A change recorded late also reaches customers introduced since `changedAt`. Customers under another agreement or offering keep their own terms. If only new customers should earn the new rate, invite the partner to the new terms instead.
 3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. With separate signed sponsorship a named sales contact could submit through its own `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. A company agent can record prior evidence with the original submitter, who can be any contact of that partner, and add evidenced milestones. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
 4. After qualification, deliver to the authorised CRM. Use `claim.link_crm` with the matching external and read-back references and distinct delivery and read-back evidence. A win is a milestone. A collected payment is separate.
 5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue` and share its `href`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
@@ -946,7 +949,9 @@ independently verify the result before continuing.
    came back and `returnEvidence`, the bank’s own line for the return. The
    batch owes that amount again and the partner sees the return. Record the
    repeated transfer on the same batch with its own reference. To leave the amount to the next batch, record `failed` with zero
-   cents on the returned reference.
+   cents on the returned reference. A batch whose unpaid remainder already moved to a later
+   one takes no return. Pay the same amount again in finance and keep the
+   bank’s line. The transfer already recorded then stands for that payment.
 4. The money rule measures the **whole prepared batch** in USD cents on each
    fresh call, including partial and zero-amount status updates. A USD 15
    batch measures 1500 against a USD 50 maximum of 5000. Sales in any book

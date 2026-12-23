@@ -28,7 +28,7 @@
  * status before calling these commands.
  */
 import { isCompany } from '../access.ts'
-import type { Batch, Book, Commands, Context, Data, Receipt } from '../model.ts'
+import { Closed, type Batch, type Book, type Commands, type Context, type Data, type Receipt } from '../model.ts'
 import { requireUSD, verifyBatch } from './evidence.ts'
 import type { History, Row, Scope, Snapshot } from './ledger.ts'
 import { earliest } from './received.ts'
@@ -381,7 +381,11 @@ export function planReceipt(book: Book, input: Data, ctx: Context) {
   if (book.receipts.some(row => row.evidence === evidence && row.batchId !== batchId)) {
     throw new Error('Transfer evidence already belongs to another payout')
   }
-  if (item.snapshot.supersededBy) throw new Error('Payout is closed to additional receipts')
+  if (item.snapshot.supersededBy) {
+    if (status === 'returned') throw new Closed('This payout’s unpaid remainder already moved to a later payout, so it cannot take a return.',
+      'Do not send this again. Pay the same amount again in finance and keep the bank’s line. The transfer recorded here then stands for that payment. Do not record it on another payout.')
+    throw new Error('Payout is closed to additional receipts')
+  }
   checkTransition(item, receipt)
   if (status === 'submitted' && hasPayableChanges(changes(item.snapshot.rows, plan(book, batch, earlier)))) {
     throw new Error('Payout is stale. Export it to inspect the changed lines.')

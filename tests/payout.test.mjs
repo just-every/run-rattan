@@ -269,6 +269,9 @@ test('a stale batch reserves the original balance until the observed outcome is 
   assert.equal(prepare(book, 'replacement').cents, 450)
   assert.equal(record(book, paid).settledCents, 700)
   assert.equal(statement(book).supersededBy, 'replacement')
+  // The bank sends the first part back too late. The refusal says how to put it right without a second debt.
+  assert.throws(() => record(book, event('came back', 700, { status: 'returned', evidence: paid.evidence, returnEvidence: 'bank:line' })),
+    error => /cannot take a return/.test(error.message) && /Pay the same amount again in finance/.test(error.next))
 })
 
 test('holds balances below the terms minimum and rejects malformed or untracked financial records', () => {
