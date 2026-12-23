@@ -64,7 +64,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "b4d09c87744e7ff2510058d32b1fca97ff689a6986b8f9be6f2d04e11bfab158",
+      "sha256": "d9ee8f433ffae0e8f86545c08c1f78708fc76118895187c3446cf4a589a509f1",
       "executable": false
     },
     "AGENTS.md": {
@@ -120,7 +120,7 @@
       "executable": false
     },
     "docs/programme.md": {
-      "sha256": "0591f5a792d94c418c1d155c579a0dd382761d8fafc03d12dcbb1d43c5bc581d",
+      "sha256": "4fe9a3d9c2e02f422c89c15a14de8e2051e9d6b06430b340de22c49801121467",
       "executable": false
     },
     "docs/site.json": {
@@ -2456,7 +2456,7 @@
       "executable": false
     },
     "src/rattan/agent/tools.ts": {
-      "sha256": "afd64a52ad937994749471fb733d06428b93d1bfef7c8a64c3d28a018beb353e",
+      "sha256": "9ed009a67e853ed1969c1be883490d4a7d486e77d40f5b993ced1d5df6a351f4",
       "executable": false
     },
     "src/rattan/billing/corrections.ts": {
@@ -2473,6 +2473,10 @@
     },
     "src/rattan/billing/project.ts": {
       "sha256": "d1a702c266f3a130ba2dded64e2d242c50e497973df8125bea834b5d43868b2a",
+      "executable": false
+    },
+    "src/rattan/billing/recorded.ts": {
+      "sha256": "59c2137c2a9b8dd904c1f683e495c167c01171fe16b7b62793984e1d9a9c5139",
       "executable": false
     },
     "src/rattan/billing/route.ts": {
@@ -2492,7 +2496,7 @@
       "executable": false
     },
     "src/rattan/claims/index.ts": {
-      "sha256": "3cfed6e387f90b66a9a641f7e551e030b8b936394c9f822e14565fefb8ef1a75",
+      "sha256": "725aacaa8e1c47662a63fbf4dbc7c81aabf2c2c6239e7468096800a9e11bdd6e",
       "executable": false
     },
     "src/rattan/claims/input.ts": {
@@ -2524,7 +2528,7 @@
       "executable": false
     },
     "src/rattan/decision/policy.ts": {
-      "sha256": "aea8920df2ec682e1f44142d8c13dc5c830a247810de1fbead4bcbe75fdde32d",
+      "sha256": "7e08eb16454f90ff213e02c64339796330dd5a570f73a974e27a08ee474eba67",
       "executable": false
     },
     "src/rattan/http.ts": {
@@ -2932,7 +2936,7 @@
       "executable": false
     },
     "tests/claims.test.mjs": {
-      "sha256": "9f2cb9b7a278eddf82023dbfb1bac393145c21d1f30caf2211c90f75809db0a6",
+      "sha256": "556dac3f80b9b08cbf44e61cf2c555522cb1f5c2c67ab0d708784b08e0a008ac",
       "executable": false
     },
     "tests/clock.mjs": {

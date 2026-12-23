@@ -1,4 +1,5 @@
 import { correctedAmounts } from '../billing/corrections.ts'
+import { paymentRecordedAt } from '../billing/recorded.ts'
 import { claimTermsId, termsChanges, termsInForce } from '../membership/levels.ts'
 import type { Book, Claim, Data, Decision, Fact, Terms } from '../model.ts'
 
@@ -9,6 +10,8 @@ type Check =
 export interface Candidate {
   claim: Claim
   check: Check
+  /** Only on a partner's own entry with an earlier date: when it was entered, which is when it starts to count. */
+  countsFrom?: string
 }
 
 type Eligible = Candidate & { check: { status: 'eligible'; terms: Terms } }
@@ -21,6 +24,12 @@ export function hasEvidence(value: unknown): value is string {
 
 function time(value: unknown): number {
   return typeof value === 'string' ? Date.parse(value) : NaN
+}
+
+// The company vouches for the date of what it records. A partner's own entry counts from when it was entered.
+export function countsFrom(book: Book, claim: Claim): string {
+  const own = (book.extra['claims.submissions'] ?? []).find(row => row.id === claim.id && row.recordedBy === claim.actor)
+  return own && typeof own.recordedAt === 'string' && time(own.recordedAt) > time(claim.occurredAt) ? own.recordedAt : claim.occurredAt
 }
 
 function order(a: { occurredAt: string; id: string }, b: typeof a): number {
@@ -101,12 +110,18 @@ function isNamed(claim: Claim): boolean {
 function assess(
   book: Book,
   claim: Claim,
+  counted: number,
   saleTime: number,
+  onFile: number,
   flags: ReturnType<typeof eligibilityFlags>,
 ): Check {
   const claimTime = time(claim.occurredAt)
   if (claimTime > saleTime) {
     return { status: 'excluded', reason: 'The claim occurred after the first collected sale.' }
+  }
+  if (counted > onFile) {
+    return { status: 'excluded', reason: 'The partner entered this claim after the first collected sale was on file. '
+      + 'The company can credit an earlier introduction by recording it with its own evidence under a new claim ID.' }
   }
   if (!Number.isFinite(claimTime) || !hasEvidence(claim.evidence)) {
     return { status: 'unresolved', reason: 'The claim is missing dated source evidence.' }
@@ -114,7 +129,7 @@ function assess(
   if (flags.some(flag => flag.kind === 'self_referral' && flag.partnerId === claim.partnerId)) {
     return { status: 'excluded', reason: 'Verified eligibility evidence identifies a self-referral.' }
   }
-  if (flags.some(flag => flag.kind === 'existing_opportunity' && time(flag.occurredAt) <= claimTime)) {
+  if (flags.some(flag => flag.kind === 'existing_opportunity' && time(flag.occurredAt) <= counted)) {
     return { status: 'excluded', reason: 'A verified CRM opportunity already existed when the claim occurred.' }
   }
 
@@ -169,8 +184,8 @@ function select(eligible: Eligible[], precedence: Terms['precedence']): Eligible
   const best = Math.min(...eligible.map(({ claim }) => rank(claim, precedence)))
   const ranked = eligible.filter(({ claim }) => rank(claim, precedence) === best)
   const first = ranked[0]
-  const firstTime = time(first.claim.occurredAt)
-  if (ranked.some(row => time(row.claim.occurredAt) === firstTime && !sameEntitlement(row, first))) {
+  const from = (row: Candidate) => time(row.countsFrom ?? row.claim.occurredAt)
+  if (ranked.some(row => from(row) === from(first) && !sameEntitlement(row, first))) {
     return undefined
   }
   return first
@@ -187,10 +202,16 @@ export function evaluatePolicy(book: Book, sale: Fact) {
   }
 
   const flags = collectedSale ? eligibilityFlags(book, firstSale) : []
-  const candidates: Candidate[] = collectedSale ? book.claims
+  const matching = collectedSale ? book.claims
     .filter(claim => claim.customer === sale.customer && claim.offering === sale.offering)
-    .sort(order)
-    .map(claim => ({ claim, check: assess(book, claim, time(firstSale.occurredAt), flags) })) : []
+    .map(claim => ({ claim, from: countsFrom(book, claim) }))
+    .sort((a, b) => order({ id: a.claim.id, occurredAt: a.from }, { id: b.claim.id, occurredAt: b.from })) : []
+  const saleTime = time(firstSale.occurredAt)
+  const onFile = matching.some(({ claim, from }) => from !== claim.occurredAt && time(from) > saleTime)
+    ? time(paymentRecordedAt(book, firstSale.id) ?? firstSale.occurredAt) : saleTime
+  const candidates: Candidate[] = matching.map(({ claim, from }) => ({
+    claim, check: assess(book, claim, time(from), saleTime, onFile, flags), ...(from === claim.occurredAt ? {} : { countsFrom: from }),
+  }))
   const decision: Decision = {
     saleId: sale.id, claimId: null, considered: candidates.map(({ claim }) => claim.id),
     reason: collectedSale ? 'No matching claim qualifies under the assigned terms.'
@@ -203,7 +224,12 @@ export function evaluatePolicy(book: Book, sale: Fact) {
     return result
   }
   const eligible = candidates.filter((item): item is Eligible => item.check.status === 'eligible')
-  if (!eligible.length) return result
+  if (!eligible.length) {
+    if (candidates.some(({ claim, countsFrom }) => time(claim.occurredAt) <= saleTime && time(countsFrom) > onFile)) {
+      decision.reason += ' A partner entered a claim once the sale was on file. Read claim.explain.'
+    }
+    return result
+  }
 
   const rules = [...new Set(eligible.map(({ check }) => check.terms.precedence))]
   const selections = rules.map(rule => select(eligible, rule))
@@ -215,6 +241,7 @@ export function evaluatePolicy(book: Book, sale: Fact) {
   } else {
     decision.claimId = first.claim.id
     decision.reason = `Eligible ${first.claim.kind} claim selected under ${rules.join(' and ')} precedence.`
+      + (time(first.countsFrom) > saleTime ? ' The partner entered it after the first payment.' : '')
   }
   return result
 }
