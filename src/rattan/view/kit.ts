@@ -22,7 +22,9 @@ export function memberHome(book:Book,ctx:Context,revision:string){
   return chooser+paper(view)+`    <div class="bar"><h2>Referrals</h2></div>${claims.join('')||'<p>No referrals yet.</p>'}
     <div class="bar"><h2>Links and materials</h2></div>
     <div class="panel"><h3>Required disclosure</h3><p>${esc(view.terms?.disclosure??'Terms unavailable')}</p>
-    ${view.links.map(link=>row(link.code??'Referral link',ctx.origin+'/r/'+encodeURIComponent(link.id))).join('')}
+    ${view.links.map(link=>row(link.code??'Referral link',
+      // A moved link earns only under the address the company's website knows it by.
+      link.sharedUrl??ctx.origin+'/r/'+encodeURIComponent(link.id))).join('')}
     ${view.materials.map(m=>`<h3>${esc(m.title)}</h3><p>${esc(m.issues.length?m.issues.join(', '):'text' in m?m.text:m.url)}</p><small>${esc(m.source)}</small>`).join('')}
     ${view.dispute?row('Questions',view.dispute.email):''}</div>`
 }
