@@ -8,6 +8,7 @@ import { wholeSql } from '../scripts/whole-programme.mjs'
 import { cutoff, inbox } from './moving-company/company.mjs'
 import { byId, migrationId, moveIn, offering } from './moving-company/move.mjs'
 import { savedBook } from './saved.mjs'
+import { memberHome } from '../src/rattan/view/kit.ts'
 
 const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0)
 
@@ -102,6 +103,10 @@ test('A company moves its running programme in one sitting and its next week pay
   const view = await call('portal.read_partner_view', { partnerId: zoe.id, role: 'finance' })
   assert.ok(view.links.some(link => link.sharedUrl === 'https://quillnest.example/?via=zoe'))
   assert.equal(view.membership.acceptedAt, zoe.created)
+  // Their page offers the link the company's website knows, not one that would lose the partner on the way.
+  const page = memberHome(await savedBook(store.env.DB), { actor: zoe.email, role: 'finance', partnerId: zoe.id, now: '2031-11-06T10:00:00Z', origin: 'https://partners.quillnest.example' }, '1')
+  assert.ok(page.includes('https://quillnest.example/?via=zoe'))
+  for (const link of view.links.filter(link => link.sharedUrl)) assert.ok(!page.includes('/r/' + encodeURIComponent(link.id)))
 
   // Friday. Everything the week owes, prepared once. The returned payment is payable here and nobody else's October is.
   await day('2031-11-07T17:00:00Z')
