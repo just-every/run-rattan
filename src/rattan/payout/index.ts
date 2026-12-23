@@ -31,6 +31,7 @@ import { isCompany } from '../access.ts'
 import type { Batch, Book, Commands, Context, Data, Receipt } from '../model.ts'
 import { requireUSD, verifyBatch } from './evidence.ts'
 import type { History, Row, Scope, Snapshot } from './ledger.ts'
+import { earliest } from './received.ts'
 import { allocations, cents, changes, hasPayableChanges, plan, progress, receiptTotal, snapshotsKey, sum, utc } from './ledger.ts'
 
 const RECEIPTS = 'payout.receipts'
@@ -344,7 +345,7 @@ function verifyReceipts(book: Book, item: History, now: string) {
     const { currency, ...fields } = row as Receipt & { currency?: string }
     const { receipt } = parseReceipt(record.feeCents === null ? fields : { ...fields, feeCents: record.feeCents })
     const recordedAt = utc(record.recordedAt, 'Recording')
-    if (receipt.occurredAt !== row.occurredAt || receipt.occurredAt < item.snapshot.preparedAt ||
+    if (receipt.occurredAt !== row.occurredAt || receipt.occurredAt < earliest(receipt.status, item.batch.cutoff, item.snapshot.preparedAt) ||
         receipt.occurredAt > recordedAt || recordedAt > now) throw new Error('Invalid receipt history timeline')
     checkTransition(prior, receipt)
     prior.receipts.push(receipt)
@@ -361,7 +362,12 @@ export function planReceipt(book: Book, input: Data, ctx: Context) {
   const { item, earlier } = selectHistory(book, batch)
   verifyBatch(book, item, earlier)
   verifyReceipts(book, item, now)
-  if (occurredAt < item.snapshot.preparedAt || occurredAt > now) throw new Error('Receipt occurrence is outside the batch timeline')
+  if (occurredAt > now) throw new Error('Receipt occurrence is in the future')
+  if (occurredAt < earliest(status, batch.cutoff, item.snapshot.preparedAt)) {
+    throw new Error(status === 'settled' || status === 'returned'
+      ? 'The transfer went out before this payout’s cutoff. Record it on a payout with a cutoff no later than the transfer'
+      : 'Receipt occurrence is before the payout was prepared')
+  }
   const previous = book.receipts.find(row => row.id === id)
   const recorded = (book.extra[RECEIPTS] as ReceiptRecord[] | undefined)?.find(row => row.receiptId === id)
   if (previous) {

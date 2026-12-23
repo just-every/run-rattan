@@ -1,6 +1,6 @@
 import type { Batch, Book, Context, Data, Line, Receipt } from '../model.ts'
 import { changes, plan, snapshotsKey, type History, type Snapshot } from '../payout/ledger.ts'
-import { receivedCents } from '../payout/received.ts'
+import { earliest, receivedCents } from '../payout/received.ts'
 import { nonblank, sum, utc } from './filters.ts'
 
 interface Preparation {
@@ -121,7 +121,7 @@ function verify(book: Book, batch: Batch, lines: Map<string, Line>, ctx: ReportC
     for (const event of events) {
       const recorded = posted.records.get(event.id)
       const occurred = utc(event.occurredAt)
-      if (!recorded || !occurred || occurred < saved.preparedAt || occurred > recorded || recorded > posted.at
+      if (!recorded || !occurred || occurred < earliest(event.status, prior.cutoff, saved.preparedAt) || occurred > recorded || recorded > posted.at
         || !nonblank(event.evidence) || !Number.isSafeInteger(event.cents) || event.cents < 0) return false
     }
     const supersededBy = earlier.some(next => next.id === saved.supersededBy) ? saved.supersededBy : null

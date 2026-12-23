@@ -176,6 +176,18 @@ test('a transfer the bank sent back is owed again and paid once more on the same
   assert.deepEqual(view().statements[0].receipts.map(row => row.status), ['settled', 'returned', 'settled'])
 })
 
+test('a transfer that left before its statement was written keeps its real date', () => {
+  const book = setup(), written = { ...owner, now: '2026-07-04T12:00:00Z' }
+  line(book, 'sale', 8970)
+  prepare(book, 'late', { cutoff: '2026-07-01T09:00:00Z' }, written)
+  const posted = { book: structuredClone(book), preparedBy: owner.actor, preparedAt: '2026-07-04T12:00:00.000Z' }
+  const paid = event('paid', 8970, { batchId: 'late', evidence: 'bank:18', occurredAt: '2026-07-01T09:10:00Z' })
+  assert.throws(() => record(book, { ...paid, occurredAt: '2026-07-01T08:00:00Z' }, written), /before this payout’s cutoff/)
+  assert.throws(() => record(book, { ...paid, status: 'submitted' }, written), /before the payout was prepared/)
+  assert.deepEqual([record(book, paid, written).outstandingCents, book.receipts[0].occurredAt], [0, '2026-07-01T09:10:00.000Z'])
+  exportEvidence(book, { id: 'late' }, written, posted)
+})
+
 test('a return noticed after the next batch leaves that batch intact and can go on the one after', () => {
   const book = setup(), at = day => ({ ...owner, now: `2026-${day}T12:00:00Z` })
   line(book, 'june', 1000)

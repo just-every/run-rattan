@@ -632,7 +632,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. If the bank sends a settled transfer back, record status \"returned\" with that transfer’s same evidence, its whole settled amount and returnEvidence, the bank’s own line for the return. The same batch then owes it again. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment. Only a separately signed, eligible roster admin needs both rattan:payout:manage and rattan:company:payout.record_receipts on one bearer. The extra alone fails."
+      "description": "Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. If the bank sends a settled transfer back, record status \"returned\" with that transfer’s same evidence, its whole settled amount and returnEvidence, the bank’s own line for the return. The same batch then owes it again. If money went out before you prepared its statement, prepare it with a cutoff no later than the transfer and record the real date. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment. Only a separately signed, eligible roster admin needs both rattan:payout:manage and rattan:company:payout.record_receipts on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.portal.preview",
