@@ -75,7 +75,16 @@ test('Going back names what each payment earned here and who changed level', asy
   await s.run('source.reconcile', { facts: [sale('in', '2027-02-10'), sale('over', '2027-07-27'), { ...sale('unknown', '2027-07-28'), customer: 'cus_new' }] })
   await s.run('claim.resolve', { saleId: 'in' })
   await s.run('claim.resolve', { saleId: 'over' })
+  await s.run('partner.set_membership', { id: 'wren', name: 'Wren', termsId: 'silver', acceptedAt: '2027-04-01T00:00:00Z', evidence: 'agreement/wren', contacts: [{ email: 'wren@example.com', role: 'sales' }] })
+  await s.run('claim.record', { id: 'wren-1', partnerId: 'wren', customer: 'cus_wren', offering: 'payroll', kind: 'introduction', occurredAt: '2027-04-10T00:00:00Z', actor: 'wren@example.com', evidence: 'mail/wren' })
+  await s.run('source.reconcile', { facts: [{ ...sale('hers', '2027-04-15'), customer: 'cus_wren' }] })
+  await s.run('claim.resolve', { saleId: 'hers' })
   const { sinceCutover } = await s.run('migration.rollback', { migrationId: 'move', rollbackCutoff: '2027-08-01T09:00:00Z', rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' })
+  // The old tool has no account for a partner who joined here, so she is named apart and is still paid here.
+  const [{ payments: [hers], ...wren }, ...others] = sinceCutover.joinedHere
+  assert.deepEqual([wren, hers.id, hers.commissionCents, others], [{ partnerId: 'wren', partnerName: 'Wren', termsId: 'silver', acceptedAt: '2027-04-01T00:00:00Z', owedCents: 1500 }, 'hers', 1500, []])
+  await s.run('commission.reconcile', {})
+  assert.equal((await s.run('payout.prepare', { id: 'wren-paid-here', partnerId: 'wren', mode: 'live', cutoff: '2027-08-01T00:00:00Z' })).cents, 1500)
   assert.deepEqual(sinceCutover.payments.map(row => [row.id, row.partnerId, row.commissionCents]), [['in', 'marlow', 1500], ['over', 'marlow', 0], ['unknown', null, null]])
   assert.deepEqual(sinceCutover.levels, [{ partnerId: 'marlow', partnerName: 'Marlow', previousTermsId: 'gold', termsId: 'silver', changedAt: '2027-02-01T00:00:00Z' }])
   // What was unpaid at the move and the one payment that earned since.

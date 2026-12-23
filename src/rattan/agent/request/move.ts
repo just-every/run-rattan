@@ -50,11 +50,18 @@ const activate: Words = ({ book, data }) => {
     from(move), 'Old tool stops at ' + day(data.cutoff), ...items], ...listed(lines) }
 }
 
+/** The old tool cannot pay a partner it has no account for. */
+function joinedHere(book: Book, move: Stage) {
+  const known = new Set(move.rows?.partners?.map(row => row.id)), sold = new Set(move.rows?.terms?.map(row => row.offering))
+  const names = book.partners.filter(row => !known.has(row.id) && sold.has(book.terms.find(terms => terms.id === row.termsId)?.offering ?? '')).map(row => plain(row.name))
+  return names.length ? [`Joined here, so the old tool does not know them and they stay here: ${names.join(', ')}`] : []
+}
+
 const rollback: Words = ({ book, data }) => {
   const move = stage(book, data.migrationId), { items, lines } = shares(book, move, move.activation?.plan.funding ?? [])
   return { target: { id: move.id }, items: [
     'Go back to the old tool. Moved links and codes stop earning here and payouts stop for the moved partners. This account cannot be moved in again.',
-    'From ' + day(data.rollbackCutoff), 'At the switch it was agreed:', ...items], ...listed(lines) }
+    'From ' + day(data.rollbackCutoff), ...joinedHere(book, move), 'At the switch it was agreed:', ...items], ...listed(lines) }
 }
 
 export const moves: Record<string, Words> = { 'migration.apply': apply, 'migration.activate': activate, 'migration.rollback': rollback }
