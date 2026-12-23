@@ -37,6 +37,7 @@ Call `rattan.migration.activate` with `carry` and the same `leave` list. If one 
 
 - A row in `left` with `payment` true stays out if a billing feed sends it again. The old tool already dealt with it.
 - Record each payment after the cutoff with `rattan.source.reconcile`, then `rattan.claim.resolve` and `rattan.commission.reconcile`. Renewals keep their partner and their original end date.
+- When an open lead from the move pays, send its payments with the `customer` its claim already has, not the new billing ID. Its introduction then earns. Recording the introduction again would show the partner one customer twice.
 - For a checkout from an old link, call `rattan.tracking.observe` with `linkId` set to the route ID. For an old code, send the `code`. Clicks from before the move count.
 - When the old tool has paid, record each `awaitingIncumbent` row with `rattan.payout.record_receipts` and its exact `evidence`. Use `settled`, or `failed` if the money came back. A failed payment is then payable here.
 - Invite partners when the owner is ready. They accept once and see their history.

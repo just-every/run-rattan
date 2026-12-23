@@ -54,6 +54,18 @@ test('A promoted agency moves in once, keeps what each payment earned and goes o
   assert.deepEqual((await s.run('report.run', { mode: 'live' })).exceptions, [])
 })
 
+test('An open lead from the move earns when its payment keeps the customer the lead has', async () => {
+  const s = programme()
+  s.rows.claims.push({ ...s.rows.claims[1], customer_credit_key: 'deal_1', id: 'deal_1', evidence: 'deals/deal_1', customer: 'deal_1', occurredAt: '2026-11-26T10:00:00Z', status: 'pending' })
+  await s.goLive(await s.preview())
+  s.now = '2027-02-28T09:00:00Z'
+  const facts = ['2027-01-19', '2027-02-19'].map(day => ({ id: day, saleId: day, kind: 'sale', customer: 'deal_1', offering: 'payroll', occurredAt: day + 'T10:00:00Z', cents: 10000, mode: 'live', evidence: 'billing/' + day }))
+  await s.run('source.reconcile', { facts })
+  for (const { id: saleId } of facts) assert.equal((await s.run('claim.resolve', { saleId })).claimId, 'deal_1')
+  assert.deepEqual((await s.run('commission.reconcile', {})).lines.map(line => line.cents), [2000, 2000])
+  assert.equal((await s.run('portal.read_partner_view', { partnerId: 'marlow', role: 'finance' })).claims.length, 3)
+})
+
 test('A small balance on the old tool’s last run is reserved and cannot be paid here as well', async () => {
   const s = programme()
   for (const terms of s.rows.terms) terms.minimum = 50000
