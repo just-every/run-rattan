@@ -117,7 +117,12 @@ test('Going back names a payment made here with its partner, whatever its receip
   await s.run('payout.prepare', { id: 'here', partnerId: first.partnerId, mode: 'live', cutoff })
   await s.run('payout.record_receipts', { id: id + '/bank-1', batchId: 'here', status: 'settled', cents: first.cents, evidence: 'bank/1', occurredAt: '2031-11-02T17:00:00Z' })
   s.now = '2031-11-03T17:00:00Z'
-  assert.deepEqual((await s.rollback()).sinceCutover.receipts.map(({ id: receipt, partnerId, cents }) => [receipt, partnerId, cents]), [[id + '/bank-1', first.partnerId, first.cents]])
+  const { receipts } = (await s.rollback()).sinceCutover
+  assert.deepEqual(receipts.map(({ id: receipt, partnerId, cents }) => [receipt, partnerId, cents]), [[id + '/bank-1', first.partnerId, first.cents]])
+  // The old tool marks single commissions as paid, so the list says which payments this money was for.
+  const covered = receipts[0].covers
+  assert.equal(covered.reduce((sum, row) => sum + row.commissionCents, 0), first.cents)
+  assert.ok(covered.every(row => s.rows.facts.some(fact => fact.id === row.id)))
 })
 
 test('A balance the old tool pays is reserved whole or the move stops, and a small past payment stays paid', async () => {
@@ -150,7 +155,7 @@ test('A balance the old tool pays is reserved whole or the move stops, and a sma
   assert.ok(left.dueCents > 0)
   whole.now = '2031-11-03T17:00:00Z'
   assert.deepEqual((await whole.rollback()).sinceCutover.owed.find(row => row.partnerId === found.partnerId),
-    { partnerId: found.partnerId, owedCents: 0, leftThereCents: left.dueCents + left.pendingCents })
+    { partnerId: found.partnerId, partnerName: whole.rows.partners.find(row => row.id === found.partnerId).name, owedCents: 0, leftThereCents: left.dueCents + left.pendingCents })
 })
 
 test('A move whose links could not last stops before anything is live', async () => {

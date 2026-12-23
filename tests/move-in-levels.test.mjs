@@ -77,9 +77,9 @@ test('Going back names what each payment earned here and who changed level', asy
   await s.run('claim.resolve', { saleId: 'over' })
   const { sinceCutover } = await s.run('migration.rollback', { migrationId: 'move', rollbackCutoff: '2027-08-01T09:00:00Z', rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' })
   assert.deepEqual(sinceCutover.payments.map(row => [row.id, row.partnerId, row.commissionCents]), [['in', 'marlow', 1500], ['over', 'marlow', 0], ['unknown', null, null]])
-  assert.deepEqual(sinceCutover.levels, [{ partnerId: 'marlow', previousTermsId: 'gold', termsId: 'silver', changedAt: '2027-02-01T00:00:00Z' }])
+  assert.deepEqual(sinceCutover.levels, [{ partnerId: 'marlow', partnerName: 'Marlow', previousTermsId: 'gold', termsId: 'silver', changedAt: '2027-02-01T00:00:00Z' }])
   // What was unpaid at the move and the one payment that earned since.
-  assert.deepEqual(sinceCutover.owed, [{ partnerId: 'marlow', owedCents: 27930 + 1500, leftThereCents: 0 }])
+  assert.deepEqual(sinceCutover.owed, [{ partnerId: 'marlow', partnerName: 'Marlow', owedCents: 27930 + 1500, leftThereCents: 0 }])
 })
 
 test('A refund inside the hold moves in as the old tool shows it, still held', async () => {
@@ -108,10 +108,17 @@ test('A small balance on the old tool’s last run is reserved and cannot be pai
   assert.equal((await s.run('portal.read_partner_view', { partnerId: 'marlow', role: 'finance' })).finance.balance.outstandingCents, 0)
   // The bank sends it back and it is paid from here, on the same batch. Going back names that payment, or the old tool would pay it again.
   await s.run('payout.record_receipts', { id: 'came-back', batchId: last.batchId, status: 'returned', cents: last.cents, evidence: last.evidence, returnEvidence: 'bank/return', occurredAt: '2027-01-13T12:00:00Z' })
-  await s.run('payout.record_receipts', { id: 'from-here', batchId: last.batchId, status: 'settled', cents: last.cents, evidence: 'bank/1', occurredAt: '2027-01-14T08:00:00Z' })
-  const { sinceCutover } = await s.run('migration.rollback', { migrationId: 'move', rollbackCutoff: s.now, rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' })
-  assert.deepEqual(sinceCutover.receipts.map(row => [row.id, row.partnerId, row.cents]), [['from-here', 'marlow', last.cents]])
-  assert.deepEqual(sinceCutover.owed, [])
+  const parts = [20000, last.cents - 20000]
+  for (const [i, cents] of parts.entries()) await s.run('payout.record_receipts', { id: 'from-here-' + i, batchId: last.batchId, status: 'settled', cents, evidence: 'bank/' + i, occurredAt: `2027-01-14T08:0${i}:00Z` })
+  const { sinceCutover: { receipts, owed } } = await s.run('migration.rollback', { migrationId: 'move', rollbackCutoff: s.now, rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' })
+  assert.deepEqual(receipts.map(row => [row.id, row.partnerId, row.partnerName, row.cents]), parts.map((cents, i) => ['from-here-' + i, 'marlow', 'Marlow', cents]))
+  // Each part names only the commission it paid. Together they pay every commission once.
+  assert.deepEqual(receipts.map(row => row.covers.reduce((sum, paid) => sum + paid.commissionCents, 0)), parts)
+  const paid = {}
+  for (const { id: payment, commissionCents } of receipts.flatMap(row => row.covers)) paid[payment] = (paid[payment] ?? 0) + commissionCents
+  const { lineIds } = s.book.batches.find(row => row.id === last.batchId)
+  assert.deepEqual(paid, Object.fromEntries(s.book.lines.filter(line => lineIds.includes(line.id)).map(line => [line.factId, line.cents])))
+  assert.deepEqual(owed, [])
 })
 
 test('Twelve months, entered as the guide says, pay twelve monthly payments and not a thirteenth', async () => {
