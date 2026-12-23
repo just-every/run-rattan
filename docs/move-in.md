@@ -37,7 +37,7 @@ Give `rattan.migration.reconcile` totals from the old tool or finance, never fro
 
 **The owner** publishes the same terms with `rattan.programme.publish` under the same IDs, and stops the old tool at the cutoff. Publishing also asks for five answers no export holds: `eligibleCustomers`, `qualification`, `payoutSchedule`, `adjustmentRule` and `promotion`. Leave out the source ID and `evidence`.
 
-**The company’s website** has to take over from the old tool’s script at the same moment. Rattan does not watch clicks there. An old link still opens the page, but once the old script stops nothing remembers who sent the visitor and the sale earns nothing. Have the site keep the partner’s name from the link and the time of the click, and pass both on to checkout, for example in Stripe’s `client_reference_id`. If the site can still read the old script’s cookie, pass that on too until the referral window ends, so earlier clicks count. Then follow one old link to the checkout and look at what arrives.
+**The company’s website** has to take over from the old tool’s script at the same moment. Rattan does not watch clicks there. An old link still opens the page, but once the old script stops nothing remembers who sent the visitor and the sale earns nothing. Have the site keep the partner’s name from the link and the time of the click, and pass both on to checkout, for example in Stripe’s `client_reference_id`. If the site can still read the old script’s cookie, pass that on too until the referral window ends, so earlier clicks count. Then follow one old link to the checkout and look at what arrives. Keep a copy of the old script and its key as long as you might go back.
 
 Decide who pays each balance:
 
@@ -52,6 +52,8 @@ Call `rattan.migration.activate` with `carry` and the same `leave` list. If one 
 
 - A row in `left` with `payment` true stays out if a billing feed sends it again. The old tool already dealt with it.
 - Record each payment after the cutoff with `rattan.source.reconcile`, then `rattan.claim.resolve` and `rattan.commission.reconcile`. Renewals keep their partner and their original end date.
+- An invoice typed by hand, for example after a card failed, carries no link or code. Look at each new customer who paid that way, ask how they found you, and record what you learn with `rattan.tracking.observe` before the partner has to ask.
+- Before each payment, compare the names and addresses of new customers with those of the partners. Rattan refuses a partner’s own purchase only when you tell it, so ask the partner when two look alike.
 - When an open lead from the move pays, send its payments with the `customer` its claim already has, not the new billing ID. Its introduction then earns. Recording the introduction again would show the partner one customer twice.
 - For a checkout from an old link, call `rattan.tracking.observe` with `linkId` set to the route ID. For an old code, send the `code`. Clicks from before the move count.
 - When the old tool has paid, record each `awaitingIncumbent` row with `rattan.payout.record_receipts` and its exact `evidence`. Use `settled`, or `failed` if the money came back. If it came back after you recorded `settled`, add `returned`. A failed payment is then payable here.
