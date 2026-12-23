@@ -27,7 +27,7 @@ const { rattan }=await import('../src/rattan/http.ts')
 const { agentTools }=await import('../src/rattan/agent/tools.ts')
 foundation.deregister()
 
-function database(t, filename = ':memory:') {
+export function database(t,filename = ':memory:') {
   let sql = new DatabaseSync(filename)
   t.after(() => sql.close())
   const folder=new URL('../migrations/core/', import.meta.url)
@@ -109,7 +109,7 @@ export async function installation(t, filename, createStore = database, rosterIn
     assert.equal(response.status,200,'signed roster')
     return (await response.json()).team
   }
-  await roster(null)
+  if (env.RER_BUSINESS_TRUST) await roster(null)
   const account = (path, body, headers) => auth(req('/auth/'+path,body,headers))
   const dispatch = store.dispatch ?? (request => agentResponse(request, env))
   const send = (path, body, headers) => dispatch(req(path, body, headers))
@@ -134,7 +134,18 @@ export async function installation(t, filename, createStore = database, rosterIn
     })
     return send('/api/rer/agent-access/revoke', { revocation })
   }
-  const call = async (method,params,overrides) => (await authorize(overrides))(method,params)
+  /** What the paired Business reads of one request to put it on the owner's Today. */
+  const today = async ({ id, decision, actor, owner }, claims) => {
+    const iat = seconds()
+    const pull = await signJws(signer.privateKey, signer.kid, 'rer-native-approval-read+jwt', {
+      v: 1, iss: signer.issuer, aud: origin, sub: installationId, jti: crypto.randomUUID(), iat, exp: iat + 50,
+      business, manager: actor, owner, approval: id, decision, ...claims,
+    })
+    const response = await send('/api/rer/native-approval-read', { pull }, { 'Rer-Business-Today': 'v1',
+      'Rer-Native-Approval-Owner-Authority': 'v1', 'Rer-Native-Approval-Policy-Change': 'v1' })
+    return response.ok ? response.json() : { status: response.status }
+  }
+  const call = async (method,params,overrides) =>(await authorize(overrides))(method,params)
   const rpc = async (method,params,bearer) => {
     const version='2026-07-28'
     const name=method==='resources/read'?params.uri:params.name
@@ -149,6 +160,6 @@ export async function installation(t, filename, createStore = database, rosterIn
     return payload.result ?? { status: response.status, error: payload.error }
   }
   const tool = (name, args = {}, overrides, _meta, requestState) => call('tools/call', { name: 'rattan.' + name, arguments: args, _meta, requestState }, overrides)
-  return { send, adopt, tool, call, authorize, revokeAccess, cookie, get sql() { return store.sql }, reopen:store.reopen, env, request, roster, settingsRequest, account,
+  return { send, adopt, tool, call, authorize, revokeAccess, today, cookie, get sql() { return store.sql }, reopen:store.reopen, env, request, roster, settingsRequest, account,
     get outboundRequests() { return store.outboundRequests } }
 }

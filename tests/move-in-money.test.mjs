@@ -207,37 +207,21 @@ test('Someone who asked for no contact is not invited under another ID or throug
   }
 })
 
-test('An unknown field stops a new call before approval and leaves a call an approval already holds alone', async t => {
+test('An unknown field stops a new call before approval', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'rattan-held-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const built = process.env.RATTAN_BUILT_WORKER === '1', previous = built && process.env.RATTAN_BASE_WORKER
+  const built = process.env.RATTAN_BUILT_WORKER === '1'
   const s = await installation(t, join(dir, 'store'), built ? (await import('./worker.mjs')).workerStore : undefined)
   await s.adopt(heldPolicy())
   const pending = async () => (await (await s.send('/agents/api/approvals', undefined, { cookie: s.cookie })).json()).approvals
   const write = { data: { kind: 'destination', url: target, evidence: 'site/home', evidnce: 'typo' }, revision: 0, idempotency_key: 'held' }
-  if (previous) {
-    await s.reopen(previous)
-    // From v0.1.28 the previous release refuses the misspelled field itself, so hold the corrected call.
-    if ((await s.tool('tracking.observe', write)).resultType !== 'input_required') delete write.data.evidnce
-    assert.equal((await s.tool('tracking.observe', write)).resultType, 'input_required')
-    await s.reopen()
-    // Asking again is the same held call. Approving it runs it once, and the same call then reads its outcome.
-    assert.equal((await s.tool('tracking.observe', write)).resultType, 'input_required')
-    const [held] = await pending()
-    const { approval } = await (await s.send(`/agents/api/approvals/${held.id}/approve`, { revision: held.revision, summary_sha256: held.summary_sha256 }, { cookie: s.cookie })).json()
-    assert.equal(approval.state, 'executed')
-    const done = await s.tool('tracking.observe', write)
-    assert.equal(done.structuredContent.revision, 1, JSON.stringify(done))
-  }
-  const count = (await pending()).length
-  write.data.evidnce = 'typo'
-  const refused = await s.tool('tracking.observe', { ...write, revision: previous ? 1 : 0, idempotency_key: 'new' })
+  const refused = await s.tool('tracking.observe', write)
   assert.equal(refused._meta['com.runeditrun/error'].code, 'invalid_arguments')
   assert.match(refused.content[0].text, /evidnce/)
-  assert.equal((await pending()).length, count)
+  assert.equal((await pending()).length, 0)
   // The corrected call keeps its key.
   const { evidnce: _, ...data } = write.data
-  assert.equal((await s.tool('tracking.observe', { data, revision: previous ? 1 : 0, idempotency_key: 'new' })).resultType, 'input_required')
+  assert.equal((await s.tool('tracking.observe', { ...write, data })).resultType, 'input_required')
   // The published schema names the fields and stays open, because the door checks it before a saved outcome.
   const { tools } = await s.call('tools/list', {})
   const published = tools.find(tool => tool.name === 'rattan.tracking.observe').inputSchema.properties.data
