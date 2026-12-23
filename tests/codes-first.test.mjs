@@ -1,0 +1,86 @@
+// A customer can click one partner's link and use another partner's code. The terms decide who earns.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { commands } from '../src/rattan/commands.ts'
+import { emptyBook } from '../src/rattan/model.ts'
+
+const start=Date.parse('2026-01-01T00:00:00Z')
+const day=n=>new Date(start+n*86400000).toISOString()
+const page=partner=>'https://shop.example/annual?ref='+partner
+
+function shop(precedence) {
+  const book=emptyBook()
+  let at=1
+  const run=(name,data={},now=at)=>{
+    at=now
+    return commands[name](book,data,{actor:'owner@example.test',now:day(now),origin:'https://rattan.test',role:'owner'})
+  }
+  run('programme.publish',{id:'terms',programme:'Creators',track:'affiliate',offering:'Annual',effectiveAt:'2026-01-01',
+    windowDays:30,holdDays:0,renewalDays:365,rateBps:1000,bounty:0,minimum:0,precedence,bountyRefund:'prorate',
+    eligibleCustomers:'any',qualification:'paid-sale',payoutSchedule:'monthly',adjustmentRule:'carry-forward',
+    promotion:'Use approved materials.',disclosure:'I may earn a commission.'})
+  const link={}
+  for(const id of ['linker','coder']){
+    run('partner.set_membership',{id,name:id,termsId:'terms',acceptedAt:day(1),evidence:'agreement/'+id,contacts:[{email:id+'@example.test',role:'finance'}]})
+    run('tracking.observe',{kind:'destination',url:page(id),evidence:'site/'+id})
+    link[id]=run('tracking.issue',{partnerId:id,url:page(id),expiresAt:day(300),requestId:id}).id
+  }
+  run('tracking.observe',{kind:'code',code:'CODER10',evidence:'shop/codes'})
+  run('tracking.map_code',{id:link.coder,code:'CODER10'})
+  const pay=(id,on)=>run('source.reconcile',{facts:[{id,saleId:id,kind:'sale',customer:'ash',offering:'Annual',
+    occurredAt:day(on),mode:'live',cents:10000,evidence:'bank/'+id}]},on)
+  const earned=()=>Object.fromEntries(['linker','coder'].map(id=>
+    [id,book.lines.filter(line=>line.partnerId===id).reduce((sum,line)=>sum+line.cents,0)]))
+  return {book,run,link,pay,earned}
+}
+
+test('one checkout with a code and an earlier link credits one partner under each order of precedence',()=>{
+  for(const [precedence,winner,reason] of [['code','coder','code-precedence'],['first','linker','first-precedence'],
+    ['introduction',null,'no-tracking-precedence']]) {
+    const {book,run,link,pay,earned}=shop(precedence)
+    pay('pay-1',10)
+    run('tracking.observe',{kind:'checkout',id:'checkout-1',saleId:'pay-1',code:'CODER10',linkId:link.linker,linkSource:'click',
+      consent:true,clickedAt:day(5),occurredAt:day(9),evidence:'shop/checkout-1'})
+    const inspected=run('tracking.inspect',{saleId:'pay-1'})
+    assert.deepEqual([inspected.status,inspected.reason],[winner?'attributed':'unresolved',reason])
+    const {claimId}=run('claim.resolve',{saleId:'pay-1'})
+    assert.equal(claimId,inspected.claimId)
+    assert.equal(book.claims.find(claim=>claim.id===claimId)?.partnerId??null,winner)
+    run('commission.reconcile')
+    assert.deepEqual(earned(),{linker:winner==='linker'?1000:0,coder:winner==='coder'?1000:0},precedence)
+  }
+})
+
+test('a sale an earlier version credited to the link stays, and its next payment names both ways to settle it',()=>{
+  const older=()=>{
+    const s=shop('code')
+    const claim={customer:'ash',offering:'Annual',actor:'owner@example.test',termsId:'terms'}
+    s.book.claims.push({...claim,id:'click',partnerId:'linker',kind:'link',occurredAt:day(5),evidence:'old/click'},
+      {...claim,id:'code',partnerId:'coder',kind:'code',occurredAt:day(9),evidence:'old/code'})
+    s.pay('pay-1',10)
+    // Until 0.1.31 a code did not rank ahead of an earlier link, so this is what it recorded.
+    const decision={saleId:'pay-1',claimId:'click',considered:['click','code'],reason:'Eligible link claim selected under code precedence.'}
+    s.book.decisions.push(decision)
+    s.book.extra.decision=[{...decision,actor:'owner@example.test',occurredAt:day(10)}]
+    s.run('commission.reconcile')
+    assert.deepEqual(s.earned(),{linker:1000,coder:0})
+    return s
+  }
+  for(const [settle,after] of [[{saleId:'pay-1'},{linker:0,coder:2000}],
+    [{saleId:'pay-1',claimId:'click',evidenceId:'click'},{linker:2000,coder:0}]]) {
+    const {run,pay,earned}=older()
+    const {current,evaluated}=run('claim.explain',{saleId:'pay-1'})
+    assert.deepEqual([current.claimId,evaluated.claimId],['click','code'])
+    pay('pay-2',40)
+    run('claim.resolve',{saleId:'pay-2'})
+    const {lines,issues}=run('commission.reconcile')
+    assert.deepEqual([lines,issues.map(issue=>issue.saleId)],[[],['pay-2']])
+    assert.match(issues[0].reason,/Nobody earns it yet\. Read claim\.explain for the first sale, pay-1\./)
+    assert.deepEqual(earned(),{linker:1000,coder:0},'the decided sale keeps its credit')
+    run('claim.resolve',settle)
+    run('claim.resolve',{saleId:'pay-2'})
+    assert.deepEqual(run('commission.reconcile').issues,[])
+    assert.deepEqual(earned(),after)
+    assert.deepEqual(run('commission.reconcile'),{lines:[],issues:[]})
+  }
+})

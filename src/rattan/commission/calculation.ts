@@ -5,6 +5,8 @@ const day = 86_400_000
 const modes = new Set(['shadow', 'test', 'live'])
 const eventOrder = { sale: 0, refund: 1, dispute: 2, won: 3, lost: 3 }
 
+export const renewalConflict = 'Renewal decision conflicts with the original entitlement'
+
 export interface Issue {
   saleId: string
   factId?: string
@@ -224,7 +226,7 @@ export function assess(book: Book) {
           assessment.reason = 'Renewal decision excludes attribution'
           assessment.effects = []
         } else if (renewalDecision === null || (renewalDecision && renewalDecision.claimId !== claim.id)) {
-          assessment.reason = 'Renewal decision conflicts with the original entitlement'
+          assessment.reason = renewalConflict
         } else if (invalidAdjustments.has(adjustmentScope(sale))) {
           assessment.reason = 'Collection has an invalid adjustment fact'
         } else {

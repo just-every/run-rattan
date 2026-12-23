@@ -26,6 +26,7 @@ import { isCompany } from '../access.ts'
 import { decide } from '../decision/index.ts'
 import { creditExcluded, reconsidered } from '../decision/policy.ts'
 import type { Book, Commands, Data, Line } from '../model.ts'
+import { renewalConflict } from './calculation.ts'
 import { plan } from './ledger.ts'
 
 const rounding = 'Round the nonnegative fee to the nearest USD cent, half up, before taking signed deltas'
@@ -95,6 +96,13 @@ function planned(book: Book) {
       : creditExcluded(book, sale, recorded.claimId) ? 'The credited claim has since been excluded'
         : 'The recorded credit no longer matches the exclusions and amounts on file'
     result.issues.push({ saleId: sale.id, reason: reason + '. Run claim.resolve for this sale, then commission.reconcile' })
+  }
+  // Nobody earns such a renewal until the company settles the first sale, so the issue says how.
+  for (const issue of result.issues) {
+    if (issue.reason !== renewalConflict) continue
+    const first = result.sales.get(issue.saleId)?.firstSale.id
+    issue.reason += `. Nobody earns it yet. Read claim.explain for the first sale, ${first}. To credit the claim under evaluated, run claim.resolve with only that saleId. `
+      + 'To keep the claim under current, add claimId and evidenceId, both its ID. Then run claim.resolve for this sale and commission.reconcile'
   }
   return result
 }
