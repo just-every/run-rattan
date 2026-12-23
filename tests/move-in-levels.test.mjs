@@ -29,27 +29,42 @@ function programme() {
   }
   s.preview = rows => s.run('migration.preview', { migrationId: id, source: 'partnerstack', sourceAccount: 'payroll', snapshotId: 'one', cutoff, currency: 'USD', environment: 'live',
     snapshotEvidence: 'archive/one', authorityEvidence: 'owner/yes', rows: rows ?? s.rows, brief: true })
+  s.goLive = async () => {
+    const [{ close }] = s.book.extra.migration
+    await s.run('migration.reconcile', { migrationId: id, reconciliationId: 'one', closeEvidence: 'invoices/2026', ...close, routeChecks: [] })
+    await s.run('migration.apply', { migrationId: id, reconciliationId: 'one' })
+    for (const { offer_version_key: _, evidence: _evidence, ...terms } of s.rows.terms) {
+      await s.run('programme.publish', { ...terms, eligibleCustomers: 'new', qualification: 'paid-sale', payoutSchedule: 'monthly', adjustmentRule: 'carry-forward', promotion: 'Facts only.' })
+    }
+    return (await s.run('migration.activate', { migrationId: id, reconciliationId: 'one', cutoff, observedAt: s.now, cutoffEvidence: 'old/off', futureFundingEvidence: 'owner/here',
+      funding: [{ partnerId: 'marlow', dueCents: 27930, owner: 'incumbent', evidence: 'old/last-run' }], carry: { evidence: 'owner/off', linksExpireAt: '2030-01-01T00:00:00Z' } })).live
+  }
   return s
 }
 
 test('A promoted agency moves in once, keeps what each payment earned and goes on at its present level', async () => {
   const s = programme(), look = await s.preview()
   assert.deepEqual([look.issues, look.carry.problems, look.counts.levels], [[], [], 1])
-  const [{ close }] = s.book.extra.migration
-  await s.run('migration.reconcile', { migrationId: id, reconciliationId: 'one', closeEvidence: 'invoices/2026', ...close, routeChecks: [] })
-  await s.run('migration.apply', { migrationId: id, reconciliationId: 'one' })
-  for (const { offer_version_key: _, evidence: _evidence, ...terms } of s.rows.terms) {
-    await s.run('programme.publish', { ...terms, eligibleCustomers: 'new', qualification: 'paid-sale', payoutSchedule: 'monthly', adjustmentRule: 'carry-forward', promotion: 'Facts only.' })
-  }
-  const { live } = await s.run('migration.activate', { migrationId: id, reconciliationId: 'one', cutoff, observedAt: s.now, cutoffEvidence: 'old/off', futureFundingEvidence: 'owner/here',
-    funding: [{ partnerId: 'marlow', dueCents: 27930, owner: 'incumbent', evidence: 'old/last-run' }], carry: { evidence: 'owner/off', linksExpireAt: '2030-01-01T00:00:00Z' } })
-  assert.equal(live.carried.dueCents, 27930)
+  assert.equal((await s.goLive()).carried.dueCents, 27930)
   assert.equal(s.book.partners.length, 1)
   s.now = '2027-01-28T09:00:00Z'
   await s.run('source.reconcile', { facts: [{ id: 'p5', saleId: 'p5', kind: 'sale', customer: 'cus_1', offering: 'payroll', occurredAt: '2027-01-27T10:00:00Z', cents: 39900, mode: 'live', evidence: 'billing/p5' }] })
   await s.run('claim.resolve', { saleId: 'p5' })
   assert.deepEqual((await s.run('commission.reconcile', {})).lines.map(line => [line.termsId, line.cents]), [['gold', 7980]])
   assert.deepEqual((await s.run('report.run', { mode: 'live' })).exceptions, [])
+})
+
+test('A small balance on the old tool’s last run is reserved and cannot be paid here as well', async () => {
+  const s = programme()
+  for (const terms of s.rows.terms) terms.minimum = 50000
+  await s.preview()
+  const { awaitingIncumbent: [last] } = await s.goLive()
+  assert.equal(last.cents, 27930)
+  s.now = '2027-01-14T09:00:00Z'
+  const again = await s.run('payout.prepare', { id: 'here', partnerId: 'marlow', mode: 'live', cutoff })
+  assert.equal(again.cents, 0)
+  await s.run('payout.record_receipts', { id: 'paid', batchId: last.batchId, status: 'settled', cents: last.cents, evidence: last.evidence, occurredAt: '2027-01-13T09:00:00Z' })
+  assert.equal((await s.run('portal.read_partner_view', { partnerId: 'marlow', role: 'finance' })).finance.balance.outstandingCents, 0)
 })
 
 test('Twelve months, entered as the guide says, pay twelve monthly payments and not a thirteenth', async () => {

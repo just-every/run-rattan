@@ -108,7 +108,7 @@ function usedAmounts(history: History[]): Map<string, number> {
   return used
 }
 
-export type Scope = Pick<Batch, 'partnerId' | 'mode' | 'cutoff'>
+export type Scope = Pick<Batch, 'partnerId' | 'mode' | 'cutoff' | 'paidBySource'>
 
 function rowFor(
   line: Line, scope: Scope, facts: Map<string, Book['facts'][number]>,
@@ -200,7 +200,7 @@ export function plan(book: Book, scope: Scope, history: History[]): Row[] {
   const gross = sum(eligible.filter(row => row.remainingCents > 0).map(row => row.remainingCents))
   let offset = sum(eligible.filter(row => row.remainingCents < 0).map(row => -row.remainingCents))
   const net = gross - offset
-  const minimum = eligible.reduce((max, row) => Math.max(max, row.minimumCents ?? 0), 0)
+  const minimum = scope.paidBySource ? 0 : eligible.reduce((max, row) => Math.max(max, row.minimumCents ?? 0), 0)
   const pendingOffset = rows.some(row => row.hold !== null && row.remainingCents < 0)
 
   for (const row of eligible) {

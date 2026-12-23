@@ -28,7 +28,7 @@ Decide who pays each balance:
 
 | `owner` | What happens |
 | --- | --- |
-| `incumbent` | The old tool makes this last payment. Rattan reserves it, so it cannot be paid again. |
+| `incumbent` | The old tool makes this last payment, however small. Rattan reserves it, so it cannot be paid again. |
 | `rattan` | The old tool will not pay it, for example because it is under the payout minimum. It waits here for `rattan.payout.prepare`. |
 
 Call `rattan.migration.activate` with `carry` and the same `leave` list. If one commission would change by a cent, nothing goes live and the reply names it. No message is sent and no money moves. Without `carry` only the cutover is recorded.

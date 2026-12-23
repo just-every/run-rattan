@@ -29,6 +29,8 @@ export interface Line {
 }
 export interface Batch {
   id: string; partnerId: string; mode: Fact['mode']; lineIds: string[]; cents: number; cutoff: string
+  /** The tool a programme came from makes this payment, so the payout minimum here does not hold it back. */
+  paidBySource?: true
 }
 export interface Receipt {
   id: string; batchId: string; status: 'submitted' | 'settled' | 'failed' | 'unknown'
