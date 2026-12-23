@@ -293,12 +293,17 @@ test('A payment record approved twice, or 29 days after it was asked, is recorde
   assert.equal(held.resultType,'input_required')
   const owner={cookie:s.cookie},path='/agents/api/approvals/'+held._meta['com.runeditrun/approval'].id
   const {approval}=await (await s.send(path,undefined,owner)).json()
-  const yes=async()=>(await (await s.send(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256},owner)).json()).approval.state
+  const yes=async()=>{
+    const {approval:answered,code}=await (await s.send(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256},owner)).json()
+    return answered?.state??code
+  }
   setClock(t,'2031-04-01T09:00:00Z')
   // The company renews its signed policy; the bearer that asked ended weeks ago.
   await s.adopt(waiting,{revision:2,seq:2})
-  const together=await Promise.all([yes(),yes()])
+  // One yes runs it. Another at that moment sees it running or done, or is refused because the request moved on.
+  const together=await Promise.all([yes(),yes(),yes(),yes()])
   assert.ok(together.includes('executed'),together.join(' '))
+  assert.deepEqual(together.filter(state=>!['executed','executing','approval_conflict'].includes(state)),[])
   assert.equal(await yes(),'executed')
   const first=await record(call)
   assert.equal(first.structuredContent.result.settledCents,1500)

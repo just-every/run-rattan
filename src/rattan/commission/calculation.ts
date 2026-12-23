@@ -1,4 +1,4 @@
-import { rateTermsId, termsChanges } from '../membership/levels.ts'
+import { claimTermsId, rateTermsId, termsChanges } from '../membership/levels.ts'
 import type { Book, Claim, Decision, Fact, Terms } from '../model.ts'
 
 const day = 86_400_000
@@ -188,8 +188,8 @@ export function assess(book: Book) {
     if (!firstSale) continue
     const decision = decisions.get(firstSale.id)
     const claim = typeof decision?.claimId === 'string' ? claims.get(decision.claimId) : undefined
-    const terms = claim ? versions.get(claim.termsId) : undefined
     const changes = claim ? termsChanges(book, claim.partnerId) : []
+    const terms = claim ? versions.get(claimTermsId(changes, claim)) : undefined
     for (const sale of group) {
       const renewal = sale !== firstSale
       const renewalDecision = renewal ? decisions.get(sale.id) : undefined
@@ -209,7 +209,7 @@ export function assess(book: Book) {
         assessment.reason = 'Assigned terms are missing, ambiguous, unsupported or ineffective at first collection'
       } else {
         // The first collection's terms fix how long this customer earns. The partner's level on the payment day fixes the rate.
-        const rateId = rateTermsId(changes, claim, sale.occurredAt)
+        const rateId = rateTermsId(changes, claim, sale.occurredAt, versions)
         const rate = rateId === terms.id ? terms : versions.get(rateId)
         assessment.claim = claim
         assessment.terms = rate ?? terms

@@ -1,4 +1,5 @@
 import type { Book, Context, Fact, Partner } from '../model.ts'
+import { wentBack } from '../migration/went-back.ts'
 import { commands, type Report } from '../report/index.ts'
 import { query } from './frame.ts'
 import { balances } from './balances.ts'
@@ -53,9 +54,9 @@ export function ledger(book:Book,ctx:Context,mode:Mode){
         &&entries.every(l=>batches.some(b=>b.lineIds.includes(l.id)))
       return {...s,entries,credited,batches,due,settled}
     })
-    const totals=balances({totals:result,balances:result.balances})
+    const totals={...balances({totals:result,balances:result.balances}),back:mode==='live'&&wentBack(book,id)}
     const status=groups.some(s=>s.contested)?'Disputed':groups.some(s=>!s.decision?.claimId)?'Review':
-      totals.held>0?'On hold':totals.due>0?'Outstanding':totals.due<0?'Credit':'Nothing due'
+      totals.back&&totals.due>0?'Old tool pays':totals.held>0?'On hold':totals.due>0?'Outstanding':totals.due<0?'Credit':'Nothing due'
     return {partner,mode,label:labels.get(id)!,terms,totals,groups,status,count:groups.filter(s=>s.credited).length,
       batches:book.batches.filter(b=>b.mode===mode&&b.partnerId===id)}
   })

@@ -1,6 +1,6 @@
 import type { Book } from '../model.ts'
-import { inviteStatus } from './index.ts'
-import { noContact, records } from './records.ts'
+import { inviteStatus, localInvitation } from './index.ts'
+import { localAddress, noContact, records } from './records.ts'
 
 // An offer names its recipient. Only native accounts establish whether that
 // person can sign in to read it. Reading this grants nothing.
@@ -29,6 +29,7 @@ export async function recipientSignIn(db: D1Database, book: Book, id: unknown, o
   const invite = openInvite(book, id, now)
   if (!invite) return undefined
   const status = await signInStatus(db, invite.email, now)
+  if (localAddress(invite.url)) return { inviteId: invite.id, status, next: localInvitation }
   const page = origin + '/app/partners'
   const check = 'Check again with rattan.partner.read and data.inviteId.'
   const next = {

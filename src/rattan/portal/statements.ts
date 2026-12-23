@@ -1,4 +1,5 @@
 import type { Book, Fact, Line } from '../model.ts'
+import { wentBack } from '../migration/went-back.ts'
 import { receivedCents } from '../payout/received.ts'
 import { millis } from './validation.ts'
 
@@ -98,6 +99,7 @@ export function financeView(book: Book, partnerId: string, sharing: 'summary' | 
       adjustmentCents: sumCents(lines.filter(isAdjustment).map(line => line.cents)),
       settledCents: sumCents(settled),
       outstandingCents: accrued - sumCents(settled),
+      ...(wentBack(book, partnerId) ? { paidElsewhere: 'This programme went back to the tool it used before. That tool pays what is still owed, so nothing more is paid from here.' } : {}),
       // Entries no statement has carried yet, such as a refund after settlement.
       unstatedItemIds: items.filter(item => !inStatement.has(item.id)).map(item => item.id),
     },

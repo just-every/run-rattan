@@ -27,7 +27,7 @@
 import { isCompany } from '../access.ts'
 import type { Book, Command, Commands, Context, Partner } from '../model.ts'
 import {
-  acceptanceFor, append, authenticated, contact, currentApplications, noContact,
+  acceptanceFor, append, authenticated, contact, currentApplications, localAddress, noContact,
   optional, companyActor, ownerEmail, records, required, terms, utc,
 } from './records.ts'
 import type { Application, Delivery, Invite, Offer } from './records.ts'
@@ -90,6 +90,9 @@ function inviteView(book: Book, invite: Invite, now: string) {
     deliveryStatus: deliveries.at(-1)?.status ?? 'prepared', deliveries }
 }
 
+export const localInvitation = 'Do not deliver this link. Its address works only on the computer Rattan runs on, so the recipient cannot open it. ' +
+  'Once Rattan has its own web address, record this invitation there as deliveryStatus failed with evidence, then prepare a new one with resendOf set to this id.'
+
 function deliveryMaterial(invite: Invite) {
   return {
     to: invite.email,
@@ -98,6 +101,7 @@ function deliveryMaterial(invite: Invite) {
     url: invite.url,
     termsId: invite.termsId,
     expiresAt: invite.expiresAt,
+    ...(localAddress(invite.url) ? { warning: localInvitation } : {}),
   }
 }
 

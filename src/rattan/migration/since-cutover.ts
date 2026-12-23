@@ -31,10 +31,12 @@ export function sinceCutover(book: Book, { id: migrationId, rows, since, recorde
           commissionCents: partnerId === null || open.has(saleId) ? null : earned.get(id) ?? 0 }
       })
       .filter(row => row.partnerId === null || partners.has(row.partnerId)),
-    receipts: book.receipts.flatMap(({ id, batchId, status, cents, occurredAt }) => {
+    receipts: book.receipts.flatMap(({ id, batchId, status, cents, evidence, occurredAt }) => {
       const partnerId = batches.get(batchId)?.partnerId
-      return partnerId && partners.has(partnerId) && occurredAt > since && ![`${migrationId}/paid/`, `${migrationId}/incumbent/`].some(own => batchId.startsWith(own))
-        ? [{ id, batchId, partnerId, status, cents, occurredAt }] : []
+      // Its own transfer carries the reference made for it at the move. One that came back can be paid from here on the same batch.
+      const theirs = evidence.endsWith(`(${batchId})`) && [`${migrationId}/paid/`, `${migrationId}/incumbent/`].some(own => batchId.startsWith(own))
+      return partnerId && partners.has(partnerId) && occurredAt > since && !theirs
+        ?[{ id, batchId, partnerId, status, cents, occurredAt }] : []
     }),
     levels: [...partners].flatMap(partnerId => termsChanges(book, partnerId)
       .filter(({ changedAt }) => Date.parse(changedAt) > Date.parse(since) && Date.parse(changedAt) < Date.parse(until))

@@ -60,7 +60,7 @@
  * verification, identity proof, routing readback, and any authorized live work.
  */
 import { isCompany } from '../access.ts'
-import type { Book, Commands, Context, Data } from '../model.ts'
+import { Closed, type Book, type Commands, type Context, type Data } from '../model.ts'
 import { carry, carryPlan, condense, leavePlan, rehearse } from './carry.ts'
 import { compare, summarize, validate } from './close.ts'
 import type { Close } from './close.ts'
@@ -169,7 +169,8 @@ function preview(book: Book, input: Data, ctx: Context) {
   }
   if (manifest.cutoff > recorded.at) throw new Error('cutoff is in the future')
   if (stages(book).some(row => row.carried && inScope(row.manifest, manifest))) {
-    throw new Error('this account already went live here and cannot be moved in again, even after a rollback. While it is live, record later payments with source.reconcile')
+    throw new Closed('this account already went live here and cannot be moved in again, even after a rollback. While it is live, record later payments with source.reconcile',
+      'Do not send this again. While the programme is live here, record later payments with rattan.source.reconcile. After it went back, go on in the old tool.')
   }
   const leave = leavePlan(input.leave)
   if (input.brief !== undefined && typeof input.brief !== 'boolean') throw new Error('brief must be true or false')

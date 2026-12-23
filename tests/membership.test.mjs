@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { commands } from '../src/rattan/membership/index.ts'
+import { recipientSignIn } from '../src/rattan/membership/sign-in.ts'
 import { emptyBook } from '../src/rattan/model.ts'
 
 const day = date => `2026-12-${date}T12:00:00Z`
@@ -58,6 +59,18 @@ test('prepare, deliver with evidence, and accept the exact displayed version', (
   assert.equal(view.acceptance.evidence, assent.evidence)
   assert.equal(view.source.deliveries.length, 1)
   assert.equal(book.partners[0].termsId, 'agency-v2')
+})
+
+test('an invitation prepared on this computer says not to deliver it, and a hosted one replaces it', async () => {
+  const book = fixture(), local = { ...owner, origin: 'http://rattan.localhost:8700' }
+  const db = { prepare: () => ({ bind: () => ({ first: async () => null }) }) }
+  assert.equal(call(book, 'invite', invite, local).delivery.url.startsWith(local.origin), true)
+  for (const { warning } of [call(book, 'invite', invite, local).delivery, call(book, 'invite', invite).delivery]) assert.match(warning, /^Do not deliver this link/)
+  // Read later on the hosted copy, the saved address is still the local one.
+  assert.match((await recipientSignIn(db, book, invite.id, owner.origin, owner.now)).next, /deliveryStatus failed.*resendOf/)
+  call(book, 'invite', { id: invite.id, deliveryStatus: 'failed', evidence: 'local address' })
+  assert.equal(call(book, 'invite', { ...invite, id: 'hosted', resendOf: invite.id }).delivery.warning, undefined)
+  assert.match((await recipientSignIn(db, book, 'hosted', owner.origin, owner.now)).next, /Give sign-in access/)
 })
 
 test('application approval and invitation reconcile to one membership per verified email and track', () => {

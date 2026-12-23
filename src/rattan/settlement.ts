@@ -1,8 +1,12 @@
 import { plan } from './commission/ledger.ts'
 import { commands as payout, planReceipt } from './payout/index.ts'
-import type { Book, Command, Context, Data } from './model.ts'
+import { wentBack } from './migration/went-back.ts'
+import { Closed, type Book, type Command, type Context, type Data } from './model.ts'
 
 function available(book:Book,partnerId:unknown,mode:unknown) {
+  // The old tool enters what it missed and pays it, so nothing earned here in between is payable twice.
+  if(mode==='live'&&wentBack(book,partnerId))throw new Closed('This programme went back to its old tool, which pays this partner after the funding cutoff. Nothing more is payable here.',
+    'Do not send this again. The old tool pays this partner. If a transfer had already left from here, record what became of it as settled or failed with rattan.payout.record_receipts.')
   const changes=plan(book)
   const affected=new Set(book.lines.filter(line=>line.partnerId===partnerId&&line.mode===mode).map(line=>line.saleId))
   if(changes.issues.some(issue=>affected.has(issue.saleId)))
@@ -14,11 +18,9 @@ function available(book:Book,partnerId:unknown,mode:unknown) {
     const activation=record.activation as {plan:{cutoff:string;funding:{partnerId:string;owner:string}[]}}|undefined
     if(!activation)continue
     // A carried activation reconciled this obligation and closed it at the source.
-    if(record.carried&&!record.rollback)continue
+    if(record.carried)continue
     const assignment=activation.plan.funding.find(f=>f.partnerId===partnerId)
     if(!assignment)continue
-    // The old tool enters what it missed and pays it, so nothing earned here in between is payable twice.
-    if(record.carried)throw Error('This programme went back to its old tool, which pays this partner after the funding cutoff. Nothing more is payable here.')
     const cutoff=activation.plan.cutoff
     const rollback=record.rollback as Data|undefined
     if(book.lines.some(l=>l.partnerId===partnerId&&l.mode==='live'&&

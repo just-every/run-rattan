@@ -21,10 +21,19 @@ export function termsInForce(book: Book, partner: Partner, at: string): string {
     ?? changes[0]?.previousTermsId ?? partner.termsId
 }
 
-/** The terms that set the rate for a payment on this claim. */
-export function rateTermsId(changes: TermsChange[], claim: Claim, paidAt: string): string {
-  return changes.filter(change => time(change.changedAt) > time(claim.occurredAt) && time(change.changedAt) <= time(paidAt))
-    .at(-1)?.termsId ?? claim.termsId
+/** The terms a customer was introduced under. A change recorded later than it applied names the customers introduced in between. */
+export function claimTermsId(changes: TermsChange[], claim: Claim): string {
+  return changes.filter(change => change.claimIds?.includes(claim.id)).at(-1)?.termsId ?? claim.termsId
+}
+
+/** The terms that set the rate for a payment on this claim. A customer from another agreement keeps that agreement's terms. */
+export function rateTermsId(changes: TermsChange[], claim: Claim, paidAt: string, versions: Map<string, Terms | null>): string {
+  const own = claimTermsId(changes, claim), from = versions.get(own)
+  return changes.filter(change => {
+    const to = versions.get(change.termsId)
+    return time(change.changedAt) > time(claim.occurredAt) && time(change.changedAt) <= time(paidAt)
+      && !(from && to && differentKind(from, to))
+  }).at(-1)?.termsId ?? own
 }
 
 /** A link or code shared before a change of level goes on under the partner's level when it was used. */
@@ -34,10 +43,16 @@ export function linkTermsId(book: Book, partner: Partner, termsId: string, usedA
 }
 
 /** Levels differ in what they pay. Another product, track or a fixed bounty needs its own agreement. */
-export function levelProblem(from: Terms, to: Terms, changedAt: string): string | undefined {
-  if (from.id === to.id) return 'the terms are the same'
+function differentKind(from: Terms, to: Terms): string | undefined {
   if (from.track !== to.track || from.offering !== to.offering) return 'both terms need the same track and offering'
   if (!from.rateBps || !to.rateBps) return 'both terms need a percentage'
+  return undefined
+}
+
+export function levelProblem(from: Terms, to: Terms, changedAt: string): string | undefined {
+  if (from.id === to.id) return 'the terms are the same'
+  const different = differentKind(from, to)
+  if (different) return different
   if (time(to.effectiveAt) > time(changedAt)) return 'the new terms were not effective on that date'
   return undefined
 }
@@ -63,7 +78,11 @@ export function changeTerms(book: Book, partner: Partner, input: Data, actor: st
   }
   const problem = levelProblem(terms(book, partner.termsId), terms(book, termsId), changedAt)
   if (problem) throw new Error(`This is not a change of level: ${problem}`)
-  append(book, { kind: 'terms', partnerId: partner.id, previousTermsId: partner.termsId, termsId, changedAt, evidence, actor, at })
+  // Introduced since the change and recorded before it, so still under the level the partner had left.
+  const claimIds = book.claims.filter(claim => claim.partnerId === partner.id && time(claim.occurredAt) >= time(changedAt)
+    && claimTermsId(changes, claim) === partner.termsId).map(claim => claim.id)
+  append(book, { kind: 'terms', partnerId: partner.id, previousTermsId: partner.termsId, termsId, changedAt, evidence, actor, at,
+    ...(claimIds.length ? { claimIds } : {}) })
   partner.termsId = termsId
   return structuredClone(partner)
 }

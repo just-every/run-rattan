@@ -1,5 +1,5 @@
 import { correctedAmounts } from '../billing/corrections.ts'
-import { termsInForce } from '../membership/levels.ts'
+import { claimTermsId, termsChanges, termsInForce } from '../membership/levels.ts'
 import type { Book, Claim, Data, Decision, Fact, Terms } from '../model.ts'
 
 type Check =
@@ -119,7 +119,8 @@ function assess(
   }
 
   const partner = book.partners.find(row => row.id === claim.partnerId)
-  const terms = book.terms.find(row => row.id === claim.termsId)
+  const termsId = claimTermsId(termsChanges(book, claim.partnerId), claim)
+  const terms = book.terms.find(row => row.id === termsId)
   if (!partner || !terms || !hasEvidence(partner.evidence)) {
     return { status: 'unresolved', reason: 'The membership, acceptance evidence or assigned terms are missing.' }
   }

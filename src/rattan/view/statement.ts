@@ -1,7 +1,7 @@
 import type { Book, Fact, Line } from '../model.ts'
 import { esc, money, query, row, split, date, noBatches, note, toolLink } from './frame.ts'
 import { link, modes, type Sale, type Statement } from './ledger.ts'
-import { card } from './balances.ts'
+import { backNote, card } from './balances.ts'
 import { milestones, rate, timeline } from './timeline.ts'
 import { paper } from './kit.ts'
 import { kit } from '../portal/materials.ts'
@@ -65,10 +65,10 @@ export function statement(book:Book,r:Statement,now:string,revision:number,param
     <button class="tip secondary" aria-label="More actions" popovertarget="actions">•••</button>
     <nav id="actions" popover aria-label="More actions">
       <a download href="${query('/app/report.csv',{partnerId:partner.id,mode})}">Download CSV</a>
-      ${mode==='live'?toolLink('payout','Add to payout batch · Agent guide'):'<span aria-disabled="true">Add to payout batch · '+mode+' balances offer $0.00 for submission.</span>'}
+      ${totals.back?'':mode==='live'?toolLink('payout','Add to payout batch · Agent guide'):'<span aria-disabled="true">Add to payout batch · '+mode+' balances offer $0.00 for submission.</span>'}
       ${mode==='shadow'?'<a href="/app/import">Re-run close</a>':''}
       ${toolLink('claim','Dispute evidence · Agent guide')}</nav>`
-  const extra=mode==='live'?'Only evidenced receipts reduce the balance.':note
+  const extra=totals.back?backNote:mode==='live'?'Only evidenced receipts reduce the balance.':note
   return split(heading+`<section aria-label="How you earned it">${details||'<p>No commission entries for this selection.</p>'}
     ${groups.length>limit?`<a href="${base}&amp;show=${limit+20}">Show 20 more</a>`:''}</section>`+history(book,r),
     card((mode==='live'?'':mode==='shadow'?'Shadow · ':'Test · ')+'Partner statement',totals,primary)+'<p>'+extra+'</p>')

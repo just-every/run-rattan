@@ -5,7 +5,11 @@ import type { Book, Context, Data, Partner, Terms } from '../model.ts'
 export const noContact = (book: Book, partnerId: string, email?: string) =>
   book.extra['partner.no_contact']?.find(row => row.partnerId === partnerId || (email !== undefined && row.email === email))
 
-export type Role = Partner['contacts'][number]['role']
+/** An address on the computer Rattan runs on. Nobody else can open it. */
+export const localAddress = (url: string) =>
+  /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\]|(?:[a-z0-9-]+\.)+localhost)$/.test(new URL(url).hostname)
+
+export type Role =Partner['contacts'][number]['role']
 
 export interface Offer extends Data {
   id: string
@@ -94,6 +98,7 @@ export interface TermsChange extends Data {
   previousTermsId: string
   termsId: string
   changedAt: string
+  claimIds?: string[]
   actor: string
   at: string
   evidence: string

@@ -2,6 +2,7 @@ import type {Book,Context} from '../model.ts'
 import { commands, type Report } from '../report/index.ts'
 import { date, esc, money, query, row, split } from './frame.ts'
 import { link, modes, names, run } from './ledger.ts'
+import { leftNote } from './balances.ts'
 import { select } from './index-view.ts'
 
 function filters(params:URLSearchParams){
@@ -86,6 +87,6 @@ export function reports(book:Book,ctx:Context,params:URLSearchParams){
     ${row('Sales with recorded credit',report.totals.saleCount)}${row('Reconciled net basis',money(report.totals.netBasisCents))}
     ${row('Net commission',money(report.totals.netCommissionCents))}
     <p>Through cut-off</p>${row('Matured',money(b.maturedCents))}${row('On hold',money(b.heldCents))}
-    ${row('Recorded settlements',money(b.settledCents))}${row('Outstanding balance',money(b.pendingCents))}
+    ${row('Recorded settlements',money(b.settledCents))}${row('Outstanding balance',money(b.pendingCents))}${leftNote(book,report)}
     <a class="button" download href="${query('/app/report.csv',data)}">Download CSV · All tracks</a></section>`)
 }

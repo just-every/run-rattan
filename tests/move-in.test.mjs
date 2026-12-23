@@ -125,7 +125,7 @@ test('A company moves its running programme in one sitting and its next week pay
 })
 
 test('A moved company can go back, and a misspelled field is named before anything changes', async t => {
-  const { call, attempt, day, live } = await moveIn(t)
+  const { call, attempt, day, live, store } = await moveIn(t)
   for (const name of ['partner.invite', 'partner.set_membership', 'tracking.observe', 'tracking.issue', 'tracking.map_code', 'tracking.inspect', 'handoff.sync',
     'claim.reconcile_shadow', 'migration.preview', 'migration.reconcile', 'migration.apply', 'migration.activate', 'migration.rollback']) {
     assert.match(JSON.stringify((await attempt(name, { evidnce: 'x' })).refused), /evidnce/, name)
@@ -145,8 +145,17 @@ test('A moved company can go back, and a misspelled field is named before anythi
   await pay('ch_late', '2031-11-03T13:00:00Z')
   await checkout('late', '2031-11-03T12:59:00Z')
   assert.equal((await call('tracking.inspect', { saleId: 'ch_late' })).status, 'unattributed')
-  const { partnerId } = live.awaitingIncumbent[0]
-  assert.match((await attempt('payout.prepare', { id: 'after', partnerId, mode: 'live', cutoff })).refused.reason, /funding cutoff|unresolved/i)
+  const { partnerId, batchId } = live.awaitingIncumbent[0]
+  const refused = (await attempt('payout.prepare', { id: 'after', partnerId, mode: 'live', cutoff })).refused
+  assert.match(refused.reason, /went back to its old tool/)
+  assert.match(refused.next, /Do not send this again\. The old tool pays/)
+  // What is still owed reads as the old tool's on every page, and the partner's own view says so.
+  const page = async path => (await store.request(new Request('https://rattan.test' + path, { headers: { cookie: store.cookie } }))).text()
+  assert.match(await page('/app'), /Old tool pays[^]*The old tool pays \$[\d,.]+ of the outstanding balance/)
+  const query = '?partner=' + partnerId
+  assert.match(await page('/app' + query), /Left to the old tool/)
+  for (const path of ['/app' + query + '&preview=1', '/app/payouts?batch=' + encodeURIComponent(batchId)]) assert.doesNotMatch(await page(path), />Outstanding/, path)
+  assert.match((await call('portal.read_partner_view', { partnerId, role: 'finance' })).finance.balance.paidElsewhere, /went back to the tool it used before/)
 })
 
 const previous = process.env.RATTAN_BUILT_WORKER === '1' && process.env.RATTAN_BASE_WORKER

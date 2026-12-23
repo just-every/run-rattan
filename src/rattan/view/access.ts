@@ -1,3 +1,4 @@
+import { localAddress } from '../membership/records.ts'
 import type { SignIn } from '../membership/sign-in.ts'
 import { esc, row } from './frame.ts'
 
@@ -24,7 +25,7 @@ export function accessGiven(offer:{name:string;email:string},access:{delivery?:s
   const address=access.inviteUrl??access.signInUrl
   const link=address&&new URL(address,origin).href
   const detail=link?`<p>Mail is off or could not reach them. Pass this single-use link to ${esc(offer.email)} yourself. It signs in whoever opens it and is shown once.</p>
-      <p class="notice">${esc(link)}</p>`
+      <p class="notice">${esc(link)}</p>${localAddress(link)?'<p>This link works only on the computer Rattan runs on. Nobody can open it elsewhere.</p>':''}`
     :access.delivery==='none'?'<p>No mail was sent from this local copy.</p>'
     :`<p>A sign-in link that opens the offer is on its way to ${esc(offer.email)}.</p>`
   return `<section class="narrow"><h1>Sign-in access for ${esc(offer.name)}</h1>${detail}

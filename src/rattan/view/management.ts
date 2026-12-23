@@ -6,6 +6,8 @@ import { records, acceptanceFor } from '../membership/records.ts'
 import { programmeDrafts } from '../programme/drafts.ts'
 import { commands } from '../commands.ts'
 import { date, esc, money, query, row, split, toolLink } from './frame.ts'
+import { wentBack } from '../migration/went-back.ts'
+import { backNote } from './balances.ts'
 import { link, names } from './ledger.ts'
 import { rate, termLink } from './timeline.ts'
 
@@ -80,9 +82,12 @@ export function payouts(book:Book,ctx:Context,params:URLSearchParams){
   try{
     const detail=commands['payout.export'](book,{id:batch.id},ctx) as {
       status:string,stale:boolean,settledCents:number,outstandingCents:number,pendingTransfer:null|{cents:number|null},availableToSubmitCents:number}
-    status=row('Settled',money(detail.settledCents))+row('Outstanding',money(detail.outstandingCents))+
+    const back=batch.mode==='live'&&detail.outstandingCents>0&&wentBack(book,batch.partnerId)
+    // A transfer already sent from here can still arrive. The old tool's own last run cannot come from here.
+    const left=back&&(!detail.pendingTransfer||batch.paidBySource)
+    status=row('Settled',money(detail.settledCents))+row(left?'Left to the old tool':'Outstanding',money(detail.outstandingCents))+
       row('Available to submit',money(detail.availableToSubmitCents))+
-      (detail.stale?'<p>Batch changed. Reconcile the entries before reuse.</p>':'')+
+      (back?`<p>${backNote}</p>`:detail.stale?'<p>Batch changed. Reconcile the entries before reuse.</p>':'')+
       (detail.pendingTransfer?'<p class="notice">No replacement payment is shown until the provider confirms.</p>':'')
   }catch{status='<p class="notice">Batch history needs reconciliation.</p>'}
   return split(main+'<h2>Commission entries</h2>'+lines+'<h2>Finance receipts</h2>'+ (items||'<p>No recorded receipts.</p>'),

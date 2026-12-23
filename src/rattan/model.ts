@@ -46,6 +46,14 @@ export interface Book {
 export interface Context {
   actor: string; now: string; origin: string; partnerId?: string; role: 'owner' | 'delegate' | 'sales' | 'finance'
 }
+/** A refusal that no corrected data can lift. next says what to do instead of sending the call again. */
+export class Closed extends Error {
+  readonly next: string
+  constructor(message: string, next: string) {
+    super(message)
+    this.next = next
+  }
+}
 // Commands work on a private copy. Throw Error to reject. The host checks authority,
 // atomically saves all changes against the original revision and retains prior versions.
 export type Command = (book: Book, input: Data, ctx: Context) => unknown

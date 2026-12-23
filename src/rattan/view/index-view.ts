@@ -1,7 +1,7 @@
 import type { Book, Context } from '../model.ts'
 import { date, esc, money, query, split } from './frame.ts'
 import { ledger, link, names, type Sale, type Statement } from './ledger.ts'
-import { balances, card } from './balances.ts'
+import { balances, card, leftNote } from './balances.ts'
 
 export function picker(book:Book,selected=''){
   const options=[...names(book)].map(([id,name])=>`<option value="${esc(id)}"${id===selected?' selected':''}>${esc(name)}</option>`).join('')
@@ -46,7 +46,7 @@ export function overview(book:Book,ctx:Context,params:URLSearchParams){
   const pager=(i:number,text:string)=>`<a href="${query('/app',{...Object.fromEntries(params),page:String(i)})}"${page===i?' aria-current="page"':''}>${text}</a>`
   const filters=`<form class="filter" action="/app"><input type="search" name="q" value="${esc(q)}" aria-label="Search partners, sales or references" placeholder="Partner, sale or reference">
     <button class="secondary">Search</button><details${chosen||track||status||params.has('hold')?' open':''}><summary>Filters</summary><div class="bar">
-    ${select('track','Track',['','agency','affiliate'],params)}${select('status','Statement',['','Disputed','Review','On hold','Outstanding','Nothing due','Credit'],params)}
+    ${select('track','Track',['','agency','affiliate'],params)}${select('status','Statement',['','Disputed','Review','On hold','Outstanding',...live.rows.some(r=>r.totals.back)?['Old tool pays']:[],'Nothing due','Credit'],params)}
     ${select('mode','Mode',['','live','shadow','test'],params)}
     <label><input type="checkbox" name="hold" ${params.has('hold')?'checked':''}> On hold</label>
     <button>Apply filters</button></div></details>${params.size?'<a href="/app">Clear</a>':''}</form>`
@@ -57,5 +57,5 @@ export function overview(book:Book,ctx:Context,params:URLSearchParams){
   const next=rows.find(r=>r.groups.length)
   return picker(book)+split(`<h1>Statements</h1><p class="lead">${book.partners.length} partners · ${live.report.totals.saleCount} credited live sales</p>`+filters+table,
     card('All partners',balances(live.report),next?`<a class="button" href="${link(next.partner.id,next.mode)}&amp;preview=1" aria-label="Preview statement for ${esc(next.label)}">Preview statement</a>`:'',
-      '<p>Live balances. Shadow statements are kept apart.</p>'+(next?'<p>Selected for preview · '+esc(next.label)+' · '+next.mode+'</p>':''),'/app/reports')+'<p>A statement alone does not show payment.</p>')
+      '<p>Live balances. Shadow statements are kept apart.</p>'+leftNote(book,live.report)+(next?'<p>Selected for preview · '+esc(next.label)+' · '+next.mode+'</p>':''),'/app/reports')+'<p>A statement alone does not show payment.</p>')
 }

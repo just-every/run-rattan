@@ -104,6 +104,11 @@ test('A small balance on the old tool’s last run is reserved and cannot be pai
   assert.equal(again.cents, 0)
   await s.run('payout.record_receipts', { id: 'paid', batchId: last.batchId, status: 'settled', cents: last.cents, evidence: last.evidence, occurredAt: '2027-01-13T09:00:00Z' })
   assert.equal((await s.run('portal.read_partner_view', { partnerId: 'marlow', role: 'finance' })).finance.balance.outstandingCents, 0)
+  // The bank sends it back and it is paid from here, on the same batch. Going back names that payment, or the old tool would pay it again.
+  await s.run('payout.record_receipts', { id: 'came-back', batchId: last.batchId, status: 'returned', cents: last.cents, evidence: last.evidence, returnEvidence: 'bank/return', occurredAt: '2027-01-13T12:00:00Z' })
+  await s.run('payout.record_receipts', { id: 'from-here', batchId: last.batchId, status: 'settled', cents: last.cents, evidence: 'bank/1', occurredAt: '2027-01-14T08:00:00Z' })
+  const { sinceCutover } = await s.run('migration.rollback', { migrationId: 'move', rollbackCutoff: s.now, rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' })
+  assert.deepEqual(sinceCutover.receipts.map(row => [row.id, row.partnerId, row.cents]), [['from-here', 'marlow', last.cents]])
 })
 
 test('Twelve months, entered as the guide says, pay twelve monthly payments and not a thirteenth', async () => {

@@ -24,7 +24,7 @@ import { eligibleAdmin, partnerTools, salesIntake } from './discovery.ts'
 import { companyScope, writeAuthority } from './authority.ts'
 import { type Admission, AuthorityChanged, Conflict, current, execute, payoutPreparation, programmeDigest } from '../store.ts'
 import { isCompany, scope } from '../access.ts'
-import type { Data, Commands } from '../model.ts'
+import { Closed, type Data, type Commands } from '../model.ts'
 import { describe, facts, rosterMeasure } from './catalogue.ts'
 import { checkFields, dataSchema } from './fields.ts'
 import { descriptions as moving } from '../migration/guide.ts'
@@ -273,9 +273,10 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           if(exporting)throw new ToolRefusal('invalid_arguments','The prepared batch could not be verified.',
             {reason:'Expected one batch ID with consistent preparation and receipt history.',
               next:'Supply only the original batch ID. Reconcile the payout records before inspecting again.'})
-          const reason=error instanceof Error&&error.constructor===Error?error.message:'Check the payout records.'
+          const closed=error instanceof Closed?error.next:undefined
+          const reason=error instanceof Error&&(closed||error.constructor===Error)?error.message:'Check the payout records.'
           throw new ToolRefusal('invalid_arguments',`The receipt could not be verified. ${reason}`,
-            {reason,next:'Export the original batch and reconcile the event, amount and external reference before recording it.'})
+            {reason,next:closed??'Export the original batch and reconcile the event, amount and external reference before recording it.'})
         }
       },
       async authority(args,ctx) {
@@ -350,7 +351,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           const reason=isCompany(context)&&e instanceof Error?e.message:undefined
           throw new ToolRefusal('invalid_arguments',reason?`rattan.${name} refused the data: ${reason}`
             :`rattan.${name} refused the data. The reason is withheld because it could name another partner's record.`,
-            {...reason?{reason}:{},next:`Correct data to rattan.${name}'s record format (its description and the operating guide) and send it again with the same idempotency_key.`})
+            {...reason?{reason}:{},next:reason&&e instanceof Closed?e.next:`Correct data to rattan.${name}'s record format (its description and the operating guide) and send it again with the same idempotency_key.`})
         }
         if(finishPage){
           if(!fixedRead)throw cohortBinding.changed(ctx,revision)

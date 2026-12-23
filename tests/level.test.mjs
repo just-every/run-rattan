@@ -60,19 +60,39 @@ test('A change of level recorded late corrects only the payments made since, and
   const s = await agency()
   await s.introduce('c2', 'cus_2', '2026-06-01T00:00:00Z')
   s.now = '2026-08-20T09:00:00Z'
-  await s.pay(s.sale('p3', 'cus_1', '2026-07-14T09:00:00Z'))
+  // Introduced after the change and recorded before anyone entered it.
+  for (const customer of ['3', '4']) await s.introduce('c' + customer, 'cus_' + customer, '2026-07-05T00:00:00Z')
+  await s.pay(s.sale('p3', 'cus_1', '2026-07-14T09:00:00Z'), s.sale('p4', 'cus_3', '2026-07-10T09:00:00Z'))
   await s.run('payout.prepare', { id: 'july', partnerId: 'halden', mode: 'live', cutoff: '2026-08-19T00:00:00Z' })
-  await s.run('payout.record_receipts', { id: 'bank', batchId: 'july', status: 'settled', cents: 6000, evidence: 'bank/1', occurredAt: s.now })
+  await s.run('payout.record_receipts', { id: 'bank', batchId: 'july', status: 'settled', cents: 8000, evidence: 'bank/1', occurredAt: s.now })
   s.now = '2026-08-21T09:00:00Z'
   await s.level('silver', '2026-07-01T00:00:00Z')
-  await s.run('commission.reconcile', {})
-  assert.deepEqual(['p1', 'p2', 'p3'].map(s.earned), [2000, 2000, 3000])
+  await s.introduce('c3', 'cus_3', '2026-07-05T00:00:00Z')
+  await s.pay(s.sale('p5', 'cus_4', '2026-08-21T08:00:00Z'))
+  assert.equal((await s.run('claim.resolve', { saleId: 'p4' })).claimId, 'c3')
+  assert.deepEqual(['p1', 'p2', 'p3', 'p4', 'p5'].map(s.earned), [2000, 2000, 3000, 3000, 3000])
   assert.deepEqual((await s.run('report.run', { mode: 'live' })).exceptions, [])
   // The partner is owed the difference once, and its own view shows both shares.
-  assert.equal((await s.run('payout.prepare', { id: 'difference', partnerId: 'halden', mode: 'live', cutoff: '2026-08-20T00:00:00Z' })).cents, 1000)
+  assert.equal((await s.run('payout.prepare', { id: 'difference', partnerId: 'halden', mode: 'live', cutoff: '2026-08-20T00:00:00Z' })).cents, 2000)
   const view = await s.run('portal.read_partner_view', { partnerId: 'halden', role: 'finance' }, { actor: 'books@example.com', role: 'finance', partnerId: 'halden' })
   assert.equal(view.membership.acceptedAt, '2026-01-05T00:00:00Z')
   assert.equal(view.terms.id, 'silver')
+})
+
+test('A change of level leaves customers of another agreement on that agreement', async () => {
+  const s = await agency(), other = { fixed: { rateBps: 0, bounty: 5000, renewalDays: 0 }, tax: { offering: 'tax', rateBps: 1000 } }
+  for (const [id, terms] of Object.entries(other)) {
+    const offering = terms.offering ?? 'payroll'
+    await s.run('programme.publish', { ...rule, id, programme: 'agencies-' + id, ...terms })
+    await s.run('partner.set_membership', { id, name: id, termsId: id, acceptedAt: '2026-01-05T00:00:00Z', evidence: 'agreement/' + id, contacts: [{ email: id + '@example.com', role: 'sales' }] })
+    await s.run('claim.record', { id: 'claim-' + id, partnerId: id, customer: 'cus_' + id, offering, kind: 'introduction', occurredAt: '2026-06-01T00:00:00Z', actor: id + '@example.com', evidence: 'mail/' + id })
+    await s.run('partner.invite', { id: 'offer-' + id, partnerId: id, name: id, email: id + '@example.com', role: 'sales', termsId: 'registered', expiresAt: '2026-07-01T00:00:00Z' })
+    await s.run('partner.record_acceptance', { inviteId: 'offer-' + id, termsId: 'registered', evidence: 'session/' + id }, { actor: id + '@example.com', role: 'sales' })
+  }
+  s.now = '2026-07-10T09:00:00Z'
+  for (const id of ['fixed', 'tax']) await s.run('partner.set_membership', { id, termsId: 'silver', changedAt: '2026-07-01T00:00:00Z', evidence: 'letter/' + id })
+  await s.pay(s.sale('fixed', 'cus_fixed', '2026-07-05T00:00:00Z'), s.sale('tax', 'cus_tax', '2026-07-05T00:00:00Z', { offering: 'tax' }))
+  assert.deepEqual(['fixed', 'tax'].map(s.earned), [5000, 2000])
 })
 
 test('A link shared before the change goes on earning, at the level its partner has when it is used', async () => {
