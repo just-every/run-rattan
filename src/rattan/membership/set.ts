@@ -168,7 +168,7 @@ export const setMembership: Command = (book, input, ctx) => {
   const evidence = required(input.evidence, 'evidence')
   if (input.endedAt !== undefined) {
     if (input.contacts !== undefined || input.ownerEmail !== undefined || input.name !== undefined) {
-      throw new Error('Ending and editing access require separate commands')
+      throw new Error('To end a membership send only id, endedAt and evidence. Leave out name, contacts and ownerEmail')
     }
     const end = endedAt(input, partner.acceptedAt, at)
     if (partner.endedAt !== undefined) {
