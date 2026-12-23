@@ -356,7 +356,8 @@ function activationPlan(stage: Stage, input: Data, recorded: Stamp) {
     const balance = due.get(partnerId)
     const dueCents = integer(row.dueCents, 'dueCents', Number.MIN_SAFE_INTEGER)
     const owner = oneOf(row.owner, 'funding owner', ['incumbent', 'rattan'])
-    if (!balance || balance.dueCents !== dueCents) throw new Error('missing or inconsistent funding balance')
+    if (!balance) throw new Error(`funding names partner ${partnerId} twice, or that partner is not in the snapshot`)
+    if (balance.dueCents !== dueCents) throw new Error(`missing or inconsistent funding balance: partner ${partnerId} has ${balance.dueCents} dueCents in the reconciled snapshot. Give the whole amount, also for a partner who left`)
     due.delete(partnerId)
     const evidence = string(row.evidence, 'funding evidence')
     if (owner === 'incumbent') return { partnerId, dueCents, owner, evidence }
@@ -366,7 +367,7 @@ function activationPlan(stage: Stage, input: Data, recorded: Stamp) {
       incumbentExclusionEvidence: string(row.incumbentExclusionEvidence, 'incumbentExclusionEvidence'),
     }
   }).sort((a, b) => a.partnerId < b.partnerId ? -1 : Number(a.partnerId !== b.partnerId))
-  if (due.size) throw new Error('funding assignment required for every partner')
+  if (due.size) throw new Error(`funding assignment required for every partner. Missing: ${[...due.keys()].slice(0, 8).join(', ')}`)
   const routes: Map<string, Route> = byId(stage.rows.routes)
   const routing = latest.continuity.checks.map(check => {
     const route = routes.get(check.routeId)!
