@@ -214,7 +214,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Apply the rule to data.saleId and record who earns credit. Record an introduction (claim.record) or inspect the checkout (tracking.inspect) first. Without a claim the decision withholds credit. To correct the first sale include claimId and evidenceId. Reconcile commissions after a change. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.resolve on one bearer. The extra alone fails."
+      "description": "Apply the rule to data.saleId and record who earns credit. Record an introduction (claim.record) or inspect the checkout (tracking.inspect) first. Without a claim the decision withholds credit. To correct the first sale include claimId and evidenceId, both the ID of the claim that should earn it.Reconcile commissions after a change. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.resolve on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.commission.explain",
@@ -892,7 +892,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Match data.saleId to its recorded checkout. Record the collection with source.reconcile, then the checkout with tracking.observe, before this. On status \"attributed\" run claim.resolve and commission.reconcile, in that order. No credit or reward is posted here. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.inspect on one bearer. The extra alone fails."
+      "description": "Match data.saleId to its recorded checkout and record the claim it gives. This is a write.Record the collection with source.reconcile, then the checkout with tracking.observe, before this. On status \"attributed\" run claim.resolve and commission.reconcile, in that order. No credit or reward is posted here. Only a separately signed, eligible roster admin needs both rattan:tracking:manage and rattan:company:tracking.inspect on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.tracking.issue",

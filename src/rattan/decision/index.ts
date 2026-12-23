@@ -57,6 +57,15 @@ function verifiedCorrection(
   return undefined
 }
 
+function correctionProblem(policy: ReturnType<typeof evaluatePolicy>, claimId: string | null): string {
+  const refused = 'The correction lacks verified evidence for this claim and sale.'
+  if (claimId === null) return `${refused} To withhold credit, evidenceId names a recorded correction for this sale`
+  const check = policy.candidates.find(({ claim }) => claim.id === claimId)?.check
+  if (!check) return `${refused} claimId names no claim for this customer and offering. claim.explain lists them in candidates`
+  if (check.status !== 'eligible') return `${refused} This claim cannot earn the sale: ${check.reason}`
+  return `${refused} To rely on the claim’s own evidence, set evidenceId to the same ID as claimId`
+}
+
 function corrected(decision: Decision, correction: Correction): Decision {
   return {
     ...decision,
@@ -186,7 +195,7 @@ function resolve(book: Book, input: Data, ctx: Context): Decision {
     if (policy.firstSale.id !== sale.id) throw new Error('Correct the first collected sale.')
     const claimId = Object.hasOwn(input, 'claimId') && input.claimId === null ? null : readId(input, 'claimId')
     correction = verifiedCorrection(book, policy, claimId, readId(input, 'evidenceId'))
-    if (!correction) throw new Error('The correction lacks verified evidence for this claim and sale.')
+    if (!correction) throw new Error(correctionProblem(policy, claimId))
     decision = corrected(decision, correction)
   }
 
