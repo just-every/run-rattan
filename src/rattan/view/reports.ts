@@ -61,7 +61,7 @@ export function reports(book:Book,ctx:Context,params:URLSearchParams){
   const table=sales.map(s=>{
     const entries=lines.filter(l=>l.saleId===s.saleId&&l.partnerId===s.partnerId&&l.inPeriod)
     const net=entries.reduce((n,l)=>n+l.commissionCents,0)
-    const basis=s.basisReconciled?money(s.netBasisCents)+' basis':s.code?'Paid after its earning period':'Basis unresolved'
+    const basis=s.basisReconciled?money(s.netBasisCents)+' basis':s.code?s.code==='after_partner_left'?'Paid after its partner left':'Paid after its earning period':'Basis unresolved'
     return `<a class="row" href="${link(s.partnerId,mode,s.saleId)}"><div>${esc(labels.get(s.partnerId))}<small>${esc(report.cohort?s.saleId:book.facts.find(f=>f.id===s.saleId)?.evidence)} · ${esc(s.kind)} · ${date(s.occurredAt)}</small></div><span>${basis}</span><b>${money(net)} ›</b></a>`
   }).join('')
   const form=`<form class="bar panel">${select('mode','Mode',modes,params)}${select('track','Sales and referrals',['','affiliate','agency'],params)}

@@ -41,9 +41,9 @@ test('the owner reads what each partner is owed and who pays it before a move, a
 
   // An old tool makes no payment to a partner it switched off, so the owner reads that this one is theirs to settle.
   const text = 'Stella Media: USD 20.00, to be paid from here\nDana Whitlock: USD 10.00, still paid by the old tool\n' +
-    'Ravi Moss: USD 5.00, not paid from here. This partner has ended, so settle it by hand if the old tool does not pay'
+    'Ravi Moss: USD 5.00, not paid from here. This partner has ended, so pay it by hand if the old tool does not'
   const shares = ['To be paid from here: USD 20.00 to 1 partner', 'Still paid by the old tool: USD 10.00 to 1 partner',
-    'Not paid from here, because the partner has ended. Settle it by hand if the old tool does not pay: USD 5.00 to 1 partner']
+    'Not paid from here, because the partner has ended, so pay it by hand if the old tool does not: USD 5.00 to 1 partner']
   const { lines: switched, ...activate } = (await agreed('migration.activate', { ...selection, cutoff: at('02-28'), observedAt: at('03-02'), cutoffEvidence: 'old/stopped', futureFundingEvidence: 'finance/from-march',
     funding: people.map(({ id, cents, owner }) => ({ partnerId: id, dueCents: cents / 5, owner, evidence: 'finance/' + id, ...owner === 'rattan' ? { incumbentExclusionEvidence: 'old/not-paying' } : {} })) })).shown
   assert.deepEqual([activate, switched.slice(0, 6)], [{ title: 'Switch the partner programme over from the old tool', text },

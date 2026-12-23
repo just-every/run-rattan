@@ -19,10 +19,9 @@
 .reader .said{left:48.72%;top:10.92%;width:14.23%;height:13.04%;font-size:3.27cqw}
 .sheet>*{width:24.33%;transform:rotate(-5deg)}
 .sheet b:first-child{left:36.7%;top:57.59%;height:5.13%;font-size:1.83cqw}
-.sheet span:nth-child(2){left:37.1%;top:64.74%;height:4.36%;font-size:1.62cqw}
+.sheet span:nth-child(2){left:35.3%;top:64.95%;width:28%;height:4.36%;font-size:1.62cqw}
 .sheet strong{left:37.44%;top:70.61%;height:10%;font-size:5.33cqw}
 .sheet b:nth-child(4){left:38.12%;top:82.62%;height:4.62%;font-size:1.75cqw}
-.sheet span:last-child{left:38.49%;top:89%;height:8.2%;font-size:1.65cqw}
 .night .plate{background-image:url('/art/plate-a6-night-desk.svg')}
 .night .box{width:44.17%;top:5.13%}
 .night .go{font-size:1.95cqw;gap:.85em}
@@ -41,8 +40,7 @@
 .panel .crop{border:3px solid;border-top:0}
 .reader .crop{aspect-ratio:600/740}
 .reader .plate{width:200%;left:-63.333%;transform:translateY(-4.615%)}
-.sheet span:nth-child(2){font-size:1.78cqw;letter-spacing:-.04em}
-.sheet span:last-child{font-size:1.78cqw}
+.sheet span:nth-child(2){font-size:1.75cqw;letter-spacing:-.04em}
 .night .crop{aspect-ratio:640/740}
 .night .plate{width:187.5%;left:-86.875%;transform:translateY(-4.615%)}
 .night .go{font-size:18px}

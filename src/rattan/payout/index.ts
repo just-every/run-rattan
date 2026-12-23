@@ -35,7 +35,7 @@ import { isCompany } from '../access.ts'
 import { Closed, type Batch, type Book, type Commands, type Context, type Data, type Receipt } from '../model.ts'
 import { requireUSD, verifyBatch } from './evidence.ts'
 import type { History, Row, Scope, Snapshot } from './ledger.ts'
-import { checkPaid, paidOutside } from './outside.ts'
+import { checkPaid, paidOutside, usd } from './outside.ts'
 import { earliest } from './received.ts'
 import { allocations, cents, changes, hasPayableChanges, plan, progress, receiptTotal, snapshotsKey, sum, utc } from './ledger.ts'
 
@@ -341,7 +341,8 @@ function checkTransition(item: History, receipt: Receipt) {
     const closingRemainder = status === 'failed' && amount === 0 &&
       (last?.status === 'settled' || last?.status === 'returned') && last.evidence === evidence
     if (attempts.length > 0 && !closingRemainder) throw new Error('Transfer evidence already has a terminal receipt')
-    if (amount > outstandingCents) throw new Error('Receipt exceeds outstanding payout cents')
+    if (amount > outstandingCents) throw new Closed(`This transfer of ${usd(amount)} is more than the ${usd(outstandingCents)} still outstanding on this payout`,
+      'Check the sum on the bank’s line. If more did leave, record the open sum here with that line as evidence and keep the rest in a list of your own. Rattan cannot hold it, so tell the owner, who takes it off the next payment by hand or asks for it back.')
   }
 }
 

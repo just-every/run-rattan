@@ -16,4 +16,4 @@ Open **Statements**, search by partner or reference and expand the row. Choose *
 
 ## Bring a programme across
 
-[Move an existing programme](move-in.md) using a permitted export, or start in **Programme** with a new proposal. [Agent tools and terms](programme.md) explains the signed calls, scopes and evidence behind each step.
+[Move an existing programme](move-in.md) using a permitted export, or ask your agent for a new proposal and read it under **Programme**. [Agent tools and terms](programme.md) explains the signed calls, scopes and evidence behind each step.

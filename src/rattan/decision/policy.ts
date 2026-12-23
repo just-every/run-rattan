@@ -1,6 +1,7 @@
 import { correctedAmounts } from '../billing/corrections.ts'
 import { claimTermsId, termsChanges, termsInForce } from '../membership/levels.ts'
 import { precedences, type Book, type Claim, type Data, type Decision, type Fact, type Terms } from '../model.ts'
+import { withdrawnClaims } from '../tracking/correction.ts'
 
 type Check =
   | { status: 'eligible'; terms: Terms }
@@ -68,16 +69,19 @@ export function withdrawExclusion(book: Book, claim: Claim, withdraws: string, f
   rows.push({ ...finding, kind: 'withdrawn', withdraws, claimId: claim.id })
 }
 
-// Customers and offerings whose recorded rulings an exclusion, its withdrawal or a corrected amount may have changed.
+// Customers and offerings whose recorded rulings an exclusion, its withdrawal, a corrected amount or a corrected checkout may have changed.
 export function reconsidered(book: Book): (sale: Fact) => boolean {
-  const subject = (row: Data | Fact) => JSON.stringify([row.customer, row.offering])
+  const subject = (row: Data | Fact | Claim) => JSON.stringify([row.customer, row.offering])
   const corrected = correctedAmounts(book)
-  const subjects = new Set([...book.extra[eligibility] ?? [], ...book.facts.filter(fact => corrected.has(fact.id))].map(subject))
+  const withdrawn = withdrawnClaims(book)
+  const subjects = new Set([...book.extra[eligibility] ?? [], ...book.facts.filter(fact => corrected.has(fact.id)),
+    ...withdrawn.size ? book.claims.filter(claim => withdrawn.has(claim.id)) : []].map(subject))
   return sale => subjects.has(subject(sale))
 }
 
 // The evidence can change after credit was given. Only sales with a recorded finding are evaluated again.
 export function creditExcluded(book: Book, sale: Fact, claimId: string): boolean {
+  if (withdrawnClaims(book).has(claimId)) return true
   if (!standing(book.extra[eligibility] ?? []).some(row =>
     row.customer === sale.customer && row.offering === sale.offering)) return false
   return evaluatePolicy(book, sale).candidates.some(({ claim, check }) =>
@@ -103,7 +107,9 @@ function assess(
   claim: Claim,
   saleTime: number,
   flags: ReturnType<typeof eligibilityFlags>,
+  withdrawn: Set<unknown>,
 ): Check {
+  if (withdrawn.has(claim.id)) return { status: 'excluded', reason: 'The code or link behind this claim was corrected on the checkout.' }
   const claimTime = time(claim.occurredAt)
   if (claimTime > saleTime) {
     return { status: 'excluded', reason: 'The claim occurred after the first collected sale.' }
@@ -187,11 +193,11 @@ export function evaluatePolicy(book: Book, sale: Fact) {
     }
   }
 
-  const flags = collectedSale ? eligibilityFlags(book, firstSale) : []
+  const flags = collectedSale ? eligibilityFlags(book, firstSale) : [], withdrawn = withdrawnClaims(book)
   const candidates: Candidate[] = collectedSale ? book.claims
     .filter(claim => claim.customer === sale.customer && claim.offering === sale.offering)
     .sort(order)
-    .map(claim => ({ claim, check: assess(book, claim, time(firstSale.occurredAt), flags) })) : []
+    .map(claim => ({ claim, check: assess(book, claim, time(firstSale.occurredAt), flags, withdrawn) })) : []
   const decision: Decision = {
     saleId: sale.id, claimId: null, considered: candidates.map(({ claim }) => claim.id),
     reason: collectedSale ? 'No matching claim qualifies under the assigned terms.'

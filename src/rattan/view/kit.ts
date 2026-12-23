@@ -19,7 +19,8 @@ export function memberHome(book:Book,ctx:Context,revision:string){
     <input type="hidden" name="saleId" value="${esc(d.saleId)}"><input type="hidden" name="claimId" value="${esc(c.id)}">
     <label>Evidence for a correction<input name="evidence" required maxlength="250"></label><br><button>Record dispute</button></form>`).join('')}</div></details>`
   })
-  return chooser+paper(view)+`    <div class="bar"><h2>Referrals</h2></div>${claims.join('')||'<p>No referrals yet.</p>'}
+  return chooser+paper(view)+`    <div class="bar"><h2>Referrals</h2></div>${claims.length?`<p>This page names no customers. To ask which customer an entry belongs to, ${
+      view.dispute?'write to '+esc(view.dispute.email):'ask your contact at the company'} and give its date.</p>`:''}${claims.join('')||'<p>No referrals yet.</p>'}
     <div class="bar"><h2>Links and materials</h2></div>
     <div class="panel"><h3>Required disclosure</h3><p>${esc(view.terms?.disclosure??'Terms unavailable')}</p>
     ${view.links.map(link=>row(link.code??'Referral link',

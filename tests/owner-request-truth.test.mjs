@@ -1,6 +1,7 @@
 // What the owner reads is what a yes does. A call that cannot run reaches nobody.
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { autonomousPolicy } from './agent-signing.mjs'
 import { asking, askOwner, failure, recorded, sales, terms } from './owner-request.mjs'
 import { member } from './recipient.mjs'
 import { savedBook } from './saved.mjs'
@@ -91,6 +92,39 @@ test('the owner reads who else claims a sale before it is credited and before it
   const alone = await agreed('payout.prepare', payout('south'))
   assert.equal(alone.result.alsoClaimed, undefined)
   assert.doesNotMatch(alone.shown.lines.join('\n') + alone.shown.text, /also claimed/i)
+
+  // A partner reads nothing of it: neither who else claims a sale, nor how that one wrote the customer.
+  const { s } = lab
+  await agreed('claim.record', { id: 'near-south', partnerId: 'south', actor: 'sales@south.example', customer: 'Alder Voss Holding', offering: 'Annual', kind: 'introduction', occurredAt: '2026-01-26T00:00:00Z', evidence: 'crm/near' })
+  await agreed('partner.set_membership', { id: 'north', contacts: [{ email: 'north@example.test', role: 'finance' }], evidence: 'agreement/contacts' })
+  await s.adopt(autonomousPolicy())
+  const { cookie, token } = await member(s, 'north')
+  const page = await (await s.request(new Request('https://rattan.test/app', { headers: { cookie } }))).text()
+  assert.match(page, /This page names no customers\. To ask which customer an entry belongs to, /)
+  const own = await Promise.all([['partner.read', { partnerId: 'north' }], ['claim.explain', { partnerId: 'north', saleId: 'pay-1' }], ['report.run', { mode: 'live', partnerId: 'north' }]]
+    .map(async ([name, data]) => {
+      const reply = await s.tool(name, { data }, token)
+      assert.ok(reply.structuredContent, name + JSON.stringify(failure(reply)))
+      return JSON.stringify(reply.structuredContent)
+    }))
+  for (const text of [page, ...own]) assert.doesNotMatch(text, /south|Alder Voss Holding/i)
+})
+
+test('a payout names the payments it leaves out because nobody settled who earns them', async t => {
+  const { agreed } = await asking(t)
+  await agreed('programme.publish', terms)
+  await agreed('partner.set_membership', { id: 'north', name: 'North Agency', termsId: terms.id, acceptedAt: '2026-01-05T00:00:00Z', evidence, contacts: [{ email: 'sales@north.example', role: 'sales' }] })
+  await agreed('claim.record', { id: 'intro', partnerId: 'north', actor: 'sales@north.example', customer: 'Alder & Voss', offering: 'Annual', kind: 'introduction', occurredAt: '2026-05-20T00:00:00Z', evidence: 'crm/1' })
+  await agreed('source.reconcile', { facts: [{ ...more, id: 'x1', saleId: 'x1', cents: 40000, evidence: 'bank/x1' }, { ...more, id: 'x2', saleId: 'x2', customer: 'Birch', cents: 7000, evidence: 'bank/x2' }] })
+  const payout = id => agreed('payout.prepare', { id, partnerId: 'north', mode: 'live', cutoff: '2026-06-30T00:00:00Z' })
+  const { shown, result } = await payout('early')
+  assert.deepEqual([result.cents, result.undecided.map(row => row.saleId)], [0, ['x1']])
+  assert.ok(shown.lines.includes('Look first: 1 payment may belong to this partner and is not in this sum, because the credit is not settled'))
+  assert.match(shown.text, /^Credit not settled: sale x1 from Alder & Voss, USD 400\.00, Jun 1, 2026\. /)
+  await agreed('claim.resolve', { saleId: 'x1' })
+  await agreed('commission.reconcile', {})
+  const { result: whole } = await payout('right')
+  assert.deepEqual([whole.cents, whole.undecided], [4000, undefined])
 })
 
 test('a payment made by hand to a partner who left closes the balance, and the owner reads that it already went out', async t => {

@@ -10,7 +10,7 @@ const verdict=`Introduction comes first. Sage &amp; Finch: $15.00 outstanding af
 const opening=`<section class="opening">
   <div class="pitch">${brand}<nav aria-label="Main">${links}</nav>
     <div><h1><span>Show each</span> partner <span>how they</span> <span>earned it.</span></h1>
-    <p>Affiliates and agencies in one programme, with the sale, the terms and every refund behind each commission.</p>
+    <p>Affiliates and agencies in one programme, with the sale, the terms and every refund behind each commission. Your AI agent records the live programme through your Run Edit Run Business; payments stay with you.</p>
     <div class="go">${actions}<a href="/docs">Read the docs</a></div>
     <p class="other">Open source alternative to <strong>Rewardful</strong>, <strong>FirstPromoter</strong> and <strong>PartnerStack</strong></p></div>
   </div>
@@ -26,19 +26,19 @@ const opening=`<section class="opening">
 </section>`
 
 const reader=`<section class="panel reader">
-  <div class="box"><h2>Even the $0.00 makes sense.</h2><p>Each partner sees their own statement and the reason, never anyone else's.</p></div>
+  <div class="box"><h2>Even the $0.00 is on the statement.</h2><p>Each partner sees their own statement and whether their claim was credited, never anyone else's. Turn on detailed statements to show them the sale and each refund.</p></div>
   <div class="crop"><div class="plate">
     <span class="said">Fair<br>enough.</span>
     <div class="sheet"><b>Stella Media · statement</b>
-      <span>Studio annual · payment-408</span><strong>$0.00</strong>
-      <b>considered, not credited</b><span>an earlier documented introduction applies</span>
+      <span>Studio annual · code · Mar 12, 2026</span><strong>$0.00</strong>
+      <b>not credited</b>
     </div>
   </div></div>
 </section>`
 
 const closing=`<section class="panel night">
   <div class="box"><h2>Try it on a sale you already closed.</h2>
-    <p>Enter one past sale and both claims. Nothing live changes and no money moves.</p>
+    <p>Enter one past sale with a partial refund, and both claims under introduction-first terms. Nothing live changes and no money moves.</p>
     <div class="go">${actions}</div>
   </div>
   <div class="crop"><div class="plate">
@@ -50,7 +50,7 @@ const closing=`<section class="panel night">
 export function homeHtml(data:RunData,styles:string[]) {
   const install=`<section class="lemon"><div class="ground">
     <h2>Run it on your own computer.</h2>
-    <p>One line in your terminal. Your programme stays yours; Stripe, finance and your CRM keep their own records.</p>
+    <p>Free on your own computer. Put it online with your own Cloudflare account. One line in your terminal starts it for you alone; partners sign in once it is online.</p>
     <div class="install"><code>${escape(startLine(data))}</code><button type="button" aria-live="polite">Copy</button></div>
   </div></section><script src="/copy.js" defer></script>`
   return page('Rattan · Referral commissions and partner statements',

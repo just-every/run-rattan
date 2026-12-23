@@ -5,6 +5,7 @@ import {
 } from './records.ts'
 import type { Application, Offer } from './records.ts'
 import { changeTerms } from './levels.ts'
+import { endMembership } from './ending.ts'
 
 export function offerInput(input: Data, id: string, actor: string, at: string): Offer {
   const partnerId = required(input.partnerId, 'partnerId')
@@ -159,26 +160,17 @@ function importMembership(book: Book, input: Data, id: string, actor: string, at
 export const setMembership: Command = (book, input, ctx) => {
   const actor = companyActor(ctx)
   const at = utc(ctx.now, 'now')
+  if (input.laterPayments !== undefined && (input.endedAt === undefined || input.termsId !== undefined || input.applicationId !== undefined)) {
+    throw new Error('laterPayments goes with an ending. Send it with only id, endedAt and evidence')
+  }
   if (input.applicationId !== undefined) return setApplication(book, input, actor, at)
   const id = required(input.id, 'id')
   const partner = book.partners.find(entry => entry.id === id)
   if (input.termsId !== undefined && input.changedAt === undefined) return importMembership(book, input, id, actor, at)
   if (!partner) throw new Error('Unknown membership')
   if (input.changedAt !== undefined) return changeTerms(book, partner, input, actor, at)
+  if (input.endedAt !== undefined) return endMembership(book, partner, input, endedAt(input, partner.acceptedAt, at), actor, at)
   const evidence = required(input.evidence, 'evidence')
-  if (input.endedAt !== undefined) {
-    if (input.contacts !== undefined || input.ownerEmail !== undefined || input.name !== undefined) {
-      throw new Error('To end a membership send only id, endedAt and evidence. Leave out name, contacts and ownerEmail')
-    }
-    const end = endedAt(input, partner.acceptedAt, at)
-    if (partner.endedAt !== undefined) {
-      if (Date.parse(partner.endedAt) !== Date.parse(end)) throw new Error('Membership has already ended')
-      return structuredClone(partner)
-    }
-    append(book, { kind: 'end', partnerId: id, endedAt: end, actor, at, evidence })
-    partner.endedAt = end
-    return structuredClone(partner)
-  }
   const previousOwner = ownerEmail(book, id)
   const nextOwner = input.ownerEmail === undefined ? previousOwner : email(input.ownerEmail)
   const next = {

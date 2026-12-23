@@ -316,8 +316,8 @@ No field outcomes are claimed. Partner evidence belongs in the installation.
 | --- | --- |
 | Trace both claims and see why the agreement credits the introduction. | PARTNER-018, PARTNER-006 |
 | Recalculate commission on the remaining sale after a partial refund. | PARTNER-018, PARTNER-008, PARTNER-009 |
-| Compare a past sale without changing live balances or moving money. | PARTNER-018 |
-| See which earnings are on hold within a partner’s outstanding balance and which payments are confirmed. | PARTNER-003, PARTNER-010 |
+| Compare a past sale and its partial refund under introduction-first terms without changing live balances or moving money. | PARTNER-018 |
+| See which earnings are on hold within a partner’s outstanding balance and which payments your agent recorded from finance as settled. | PARTNER-003, PARTNER-010 |
 | Distinguish an unspecified hold from zero days in a private proposal. | PARTNER-001 |
 
 ## Status

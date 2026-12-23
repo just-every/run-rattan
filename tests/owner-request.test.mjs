@@ -10,7 +10,8 @@ const day = at => new Date(at).toLocaleDateString('en-US', { dateStyle: 'medium'
 const total = rows => rows.reduce((cents, row) => cents + row.cents, 0)
 const ripe = sale => new Date(Date.parse(sale.occurredAt) + terms.holdDays * 86400000).toISOString()
 const by = customer =>sales.filter(sale => sale.customer === customer)
-const note = 'The policy amount adds up every sale and commission on record in US dollars. It is not what this action costs.'
+const about = what => `Policy amount: ${what} against your company’s limits. Your yes does not charge or pay that sum.`
+const note = about('all sales and commissions on record added up, only to check them'), noteOfPayout = about('the whole payout, only to check it')
 const evidence = line => assert.match(line, /^Evidence version [0-9a-f]{64}$/)
 
 test('the owner reads the partners, the sums, the sales and the day of each money request on Today', async t => {
@@ -20,7 +21,7 @@ test('the owner reads the partners, the sums, the sales and the day of each mone
   for (const line of ['Partners earn 10% of what the customer pays, after discounts and refunds and without tax', 'Programme Agencies, in force from 2026-01-01',
     'A partner earns under these terms from their own start, which is recorded for each partner'])
     assert.ok(publish.lines.includes(line), line)
-  assert.deepEqual(north, { title: 'Set up or change a partner’s agreement and access', subject: 'North Agency',
+  assert.deepEqual(north, { title: 'Set up, change or end a partner’s agreement and access', subject: 'North Agency',
     text: 'finance@north.example sees earnings and statements\nsales@north.example can submit introductions',
     lines: ['Import an existing agreement and set partner access. No new assent.', 'Terms: agency-v1', 'Agreed on Jan 5, 2026', note] })
   assert.deepEqual(claim, { title: 'Record an introduction or what became of it', lines: [
@@ -67,6 +68,7 @@ test('the owner reads the partners, the sums, the sales and the day of each mone
   const receipt = async (id, cents, before) => {
     const { shown: { lines: [...lines], text, ...rest }, result } = await agreed('payout.record_receipts', { id, batchId: 'march', status: 'settled', cents, evidence: 'transfer/' + id, occurredAt: '2026-03-30T00:00:00Z' })
     evidence(lines.pop())
+    assert.equal(lines.pop(), noteOfPayout)
     assert.deepEqual([rest, lines], [{ title: 'Record what became of a payment to a partner', subject: `North Agency, live payout of ${sum}` }, [
       'Record external payment evidence. No funds move.', `Paid: ${usd(cents)} on Mar 30, 2026`, `The whole payout is ${sum}. Before this, ${before} is recorded as paid on it`,
       'Earned and payable up to Mar 24, 2026', 'Record ' + id]])

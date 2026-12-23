@@ -1,6 +1,7 @@
 // A customer can click one partner's link and use another partner's code. The terms decide who earns.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { requestWords } from '../src/rattan/agent/request/index.ts'
 import { commands } from '../src/rattan/commands.ts'
 import { emptyBook } from '../src/rattan/model.ts'
 
@@ -107,12 +108,66 @@ test('a lost link is recorded as a checkout, because a named claim would earn no
     occurredAt:day(5),actor:'linker@example.test',evidence:'mail/ash'}),/Affiliate terms pay for links and codes.*tracking\.observe/)
   const lost={kind:'checkout',id:'invoice-1',saleId:'pay-1',linkId:link.linker,linkSource:'checkout',occurredAt:day(9),evidence:'mail/ash'}
   // A mistyped link leaves no record behind, so the right one still finds its place.
-  assert.throws(()=>run('tracking.observe',{...lost,linkId:'link-linker'}),/No link link-linker was issued here.*portal\.read_partner_view/)
+  assert.throws(()=>run('tracking.observe',{...lost,linkId:'link-linker'}),/No link link-linker was issued here.*portal\.read_partner_view$/)
+  // A good code beside it is not lost in silence. The refusal says how to credit it now and how to add the link later.
+  assert.throws(()=>run('tracking.observe',{...lost,code:'CODER10',linkId:'link-linker'}),
+    /nothing was recorded, the code CODER10 neither.*send this checkout again without linkId, linkSource, clickedAt and consent.*add the link later with the same occurredAt/)
   run('tracking.observe',lost)
   run('tracking.inspect',{saleId:'pay-1'})
   run('claim.resolve',{saleId:'pay-1'})
   run('commission.reconcile')
   assert.deepEqual(earned(),{linker:1000,coder:0})
+})
+
+test('a wrong code on a recorded checkout is corrected with a reason, and money already listed is named',async()=>{
+  const {book,run,link,pay,earned}=shop('code')
+  const wrong={kind:'checkout',id:'checkout-1',saleId:'pay-1',code:'CODER10',occurredAt:day(9),evidence:'shop/1'}
+  const right={...wrong,code:undefined,linkId:link.linker,linkSource:'checkout',evidence:'shop/1-checked',reason:'Read from the wrong row'}
+  const settle=()=>{ run('tracking.inspect',{saleId:'pay-1'}); run('claim.resolve',{saleId:'pay-1'}); return run('commission.reconcile') }
+  pay('pay-1',10)
+  assert.throws(()=>run('tracking.observe',right),/no checkout record of this sale to correct/)
+  run('tracking.observe',wrong)
+  settle()
+  assert.deepEqual(earned(),{linker:0,coder:1000})
+  run('payout.prepare',{id:'feb',partnerId:'coder',mode:'live',cutoff:day(20)},20)
+  run('payout.record_receipts',{id:'r1',batchId:'feb',status:'settled',cents:1000,evidence:'bank/feb',occurredAt:day(20)})
+  // The owner reads both sides and what already went out, each on a line of its own.
+  const {items}=await requestWords('tracking.observe','',{book,data:right,ctx:{actor:'owner@example.test',role:'owner',now:day(20),origin:'https://rattan.test'}})
+  assert.match(items[2],/^Until now: code CODER10 of /)
+  assert.match(items[3],/^From now on: a link of /)
+  assert.match(items[5],/^Already in a payout to .*: USD 10\.00 for this sale in feb$/)
+  assert.match(items[7],/right partner’s share then waits/)
+  assert.ok(items.every(item=>item.length<=160))
+
+  assert.throws(()=>run('tracking.observe',{...right,occurredAt:day(8)}),/keeps the time/)
+  assert.throws(()=>run('tracking.observe',{...wrong,evidence:'shop/again',reason:'No change'}),/Nothing to correct.*code CODER10/)
+  const answer=run('tracking.observe',right)
+  assert.deepEqual(answer.alreadyInPayouts,[{batchId:'feb',partnerId:'coder',cents:1000}])
+  assert.match(answer.next,/tracking\.inspect, claim\.resolve and commission\.reconcile/)
+  const [record]=book.extra['tracking.checkouts']
+  assert.deepEqual([record.code,record.linkId,record.corrections[0].previous.code,record.corrections[0].reason],[undefined,link.linker,'CODER10','Read from the wrong row'])
+  run('tracking.observe',right)
+  assert.equal(record.corrections.length,1,'The same correction sent again changes nothing')
+
+  // Between the two steps the open credit is named, never settled by itself.
+  run('tracking.inspect',{saleId:'pay-1'})
+  assert.match(run('commission.reconcile').issues[0].reason,/credited claim has since been excluded\. Run claim\.resolve/)
+  assert.deepEqual(earned(),{linker:0,coder:1000})
+  settle(); settle()
+  assert.deepEqual(earned(),{linker:1000,coder:0})
+  assert.match(run('claim.explain',{saleId:'pay-1'}).candidates.find(row=>row.claim.partnerId==='coder').reason,/corrected on the checkout/)
+  assert.deepEqual(run('commission.reconcile'),{lines:[],issues:[]})
+  // Nobody is paid twice for the sale. The right partner's share waits for the return of the wrong payment, as the answer said.
+  const wait=run('payout.prepare',{id:'mar',partnerId:'linker',mode:'live',cutoff:day(20)})
+  assert.deepEqual([wait.cents,wait.withheld[0].hold],[0,'collection-reserved'])
+  run('payout.record_receipts',{id:'r2',batchId:'feb',status:'returned',cents:1000,evidence:'bank/feb',returnEvidence:'bank/feb-back',occurredAt:day(20)})
+  run('payout.record_receipts',{id:'r3',batchId:'feb',status:'failed',cents:0,evidence:'bank/feb',occurredAt:day(20)})
+  assert.equal(run('payout.prepare',{id:'mar-2',partnerId:'linker',mode:'live',cutoff:day(20)}).cents,1000)
+
+  // Corrected back, the first partner earns again under a new claim.
+  run('tracking.observe',{...wrong,reason:'The first look was right'})
+  settle()
+  assert.deepEqual(earned(),{linker:0,coder:1000})
 })
 
 test('a sale an earlier version credited to the link stays, and its next payment names both ways to settle it',()=>{

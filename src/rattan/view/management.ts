@@ -1,8 +1,9 @@
 import type { Batch, Book, Context } from '../model.ts'
 import { receivedCents } from '../payout/received.ts'
 import type { SignIn } from '../membership/sign-in.ts'
-import { contact, signIn } from './access.ts'
+import { contact, giveTogether, signIn } from './access.ts'
 import { records, acceptanceFor } from '../membership/records.ts'
+import { withdrawal } from '../membership/withdraw.ts'
 import { programmeDrafts } from '../programme/drafts.ts'
 import { commands } from '../commands.ts'
 import { date, esc, money, query, row, split, toolLink } from './frame.ts'
@@ -25,16 +26,16 @@ export function partners(book:Book,ctx:Context,access:ReadonlyMap<string,SignIn>
   const entries=records(book)
   const offers=entries.flatMap(o=>{
     if(o.kind!=='invite')return []
-    const state=acceptanceFor(book,'invite',o.id)?'Accepted':Date.parse(o.expiresAt)<=Date.parse(ctx.now)?'Expired':'Open'
+    const state=acceptanceFor(book,'invite',o.id)?'Accepted':withdrawal(book,o.id)?'Withdrawn':Date.parse(o.expiresAt)<=Date.parse(ctx.now)?'Expired':'Open'
     const t=book.terms.find(t=>t.id===o.termsId)
-    return {open:state==='Open',html:`<details><summary>${esc(o.name)} · ${state}</summary><div class="detail">${t?row('Terms offered',rate(t)+' · '+t.id):''}${row('Expires',date(o.expiresAt))}
+    return {offer:o,open:state==='Open',html:`<details><summary>${esc(o.name)} · ${state}</summary><div class="detail">${t?row('Terms offered',rate(t)+' · '+t.id):''}${row(state==='Withdrawn'?state:'Expires',date(o.expiresAt))}
       ${contact(o.email,o.role)}${o.resendOf?row('Resent from',o.resendOf):''}
       ${entries.map(d=>d.kind==='delivery'&&d.inviteId===o.id?row(date(d.at),d.status):'').join('')}
       ${signIn(o.id,access.get(o.id))}</div></details>`}
   })
   // An open invitation waits for someone, so it stands above a long list of names.
   const open=offers.filter(o=>o.open).map(o=>o.html).join(''),closed=offers.filter(o=>!o.open).map(o=>o.html).join('')
-  return split('<h1>Partners</h1><p class="lead">Memberships and accepted terms</p>'+(open&&'<h2>Open invitations</h2>'+open)+
+  return split('<h1>Partners</h1><p class="lead">Memberships and accepted terms</p>'+(open&&'<h2>Open invitations</h2>'+giveTogether(offers.map(o=>o.offer),access)+open)+
     '<div class="member-cols"><span>Partner</span><span>Track and terms</span><span>Access</span></div>'+(list.join('')||'<p>No memberships yet.</p>'),
     `<section class="panel"><h2>Invitations</h2>${closed||(open?'<p>All invitations are open.</p>':'<p>No invitations recorded.</p>')}
     <p>Only the named recipient can accept a version.</p>${toolLink('invite','Invite a partner · Agent guide')}</section>`)

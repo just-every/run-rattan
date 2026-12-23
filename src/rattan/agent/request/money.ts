@@ -1,7 +1,8 @@
 import type { Contested } from '../../decision/rivals.ts'
 import type { Book, Data, Fact, Line, PaidOutside } from '../../model.ts'
 import { progress, type Row } from '../../payout/ledger.ts'
-import { byMode, count, day, listed, modeNote, partnerName, plain, recorded, sum, usd, type Words } from './words.ts'
+import type { Undecided } from '../../payout/undecided.ts'
+import { amountMeans, byMode, count, day, listed, modeNote, partnerName, plain, recorded, sum, usd, type Words } from './words.ts'
 
 /** Who else claims these sales, and why they do not earn, before the yes that credits or pays one partner. */
 function rivals(result: Data) {
@@ -57,9 +58,9 @@ const payoutName = (book: Book, { partnerId, mode, cents }: { partnerId: string;
   `${partnerName(book, partnerId)}, ${mode} payout of ${usd(cents)}`
 
 type Prepared = { partnerId: string; mode: Fact['mode']; cents: number; cutoff: string; offsetCents: number; lines: Row[]; withheld: Row[]
-  outstandingCents: number; paidOutside?: PaidOutside; paidAtOldTool?: { cents: number; stillOpenCents: number } }
+  outstandingCents: number; undecided?: Undecided[]; paidOutside?: PaidOutside; paidAtOldTool?: { cents: number; stillOpenCents: number } }
 const prepare: Words = ({ book, data, result: prepared }) => {
-  const result = prepared as Prepared, { paidOutside: paid, paidAtOldTool: there } = result
+  const result = prepared as Prepared, { paidOutside: paid, paidAtOldTool: there, undecided = [] } = result
   const held = result.withheld.reduce((total, row) => total + row.remainingCents, 0), claimed = rivals(prepared)
   return { target: { id: String(data.id), name: payoutName(book, paid ? { ...result, cents: paid.cents } : result) }, items: [
     ...paid ? ['Record a payment that already went out. No funds move.', `Paid: ${usd(paid.cents)} on ${day(paid.occurredAt)}, reference ${plain(paid.evidence)}`]
@@ -71,8 +72,10 @@ const prepare: Words = ({ book, data, result: prepared }) => {
     `Earned and payable up to ${day(result.cutoff)}`,
     ...result.offsetCents ? [`Refunds already taken off: ${usd(result.offsetCents)}`] : [],
     ...result.withheld.length ? [`Not in this payout: ${usd(held)} in ${count(result.withheld.length, 'commission')}`] : [],
+    ...undecided.length ? [`Look first: ${count(undecided.length, 'payment')} may belong to this partner and ${undecided.length === 1 ? 'is' : 'are'} not in this sum, because the credit is not settled`] : [],
     ...claimed.items,
-  ], ...listed([...claimed.lines, ...[...result.lines, ...result.withheld].map(row => rowWords(book, row))]) }
+  ], ...listed([...undecided.map(row => `Credit not settled: sale ${plain(row.saleId)} from ${plain(row.customer)}, ${usd(row.cents)}, ${day(row.occurredAt)}. ${plain(row.reason)}`),
+    ...claimed.lines, ...[...result.lines, ...result.withheld].map(row => rowWords(book, row))]) }
 }
 
 const outcomes: Record<string, string> = {
@@ -91,7 +94,7 @@ const receipt: Words = ({ book, data, payout }) => {
     ...data.feeCents === undefined ? [] : [`Transfer fee: ${usd(Number(data.feeCents))}`],
     `The whole payout is ${usd(batch.cents)}. Before this, ${settledCents ? usd(settledCents) : 'nothing'} is recorded as paid on it`,
     `Earned and payable up to ${day(batch.cutoff)}`,
-    `Record ${plain(data.id)}`, `Evidence version ${evidence}`,
+    `Record ${plain(data.id)}`, amountMeans.payout, `Evidence version ${evidence}`,
   ], ...listed(snapshot.rows.filter(row => !row.hold).map(row => rowWords(book, row))) }
 }
 const inspect: Words = ({ book, payout }) => {

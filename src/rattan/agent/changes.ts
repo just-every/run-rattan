@@ -85,7 +85,7 @@ async function companyChange(db: D1Database, book: Book, context: Context, name:
   }
   if (name === 'partner.invite') {
     for (const item of records(book)) {
-      if (item.at !== saved.at || (item.kind !== 'invite' && item.kind !== 'delivery')) continue
+      if (item.at !== saved.at || (item.kind !== 'invite' && item.kind !== 'delivery' && item.kind !== 'withdrawal')) continue
       const id = item.kind === 'invite' ? item.id : item.inviteId
       if (await matches(context, id) && records(book).some(r => r.kind === 'invite' && r.id === id)) return { name, id }
     }

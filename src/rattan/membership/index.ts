@@ -7,6 +7,7 @@
  * Send the returned delivery material through the authorized channel. Record
  * the observed result by calling partner.invite with { id, deliveryStatus,
  * evidence }. A resend uses a new id and resendOf, and repeats the offer.
+ * To take back an offer nobody accepted pass { id, withdraw: true, evidence }.
  * The URL selects an invitation. The host authenticates its named recipient
  * at /partner/invitations and reconciles any ambiguous transport attempt
  * before using replacement delivery material.
@@ -17,7 +18,8 @@
  * approved applicationId. The host supplies evidence of the actual action.
  *
  * partner.set_membership takes a flat historical Partner, optionally with
- * ownerEmail and acceptedBy. To end a membership pass { id, endedAt, evidence }.
+ * ownerEmail and acceptedBy. To end a membership pass { id, endedAt, evidence },
+ * with laterPayments 'none' when its customers' payments from then on earn it nothing.
  * To move it to another level pass { id, termsId, changedAt, evidence }.
  * To edit its grants pass { id, contacts, evidence }, with optional name or
  * ownerEmail. Application outcomes take { applicationId, formId, partnerId,
@@ -33,6 +35,7 @@ import {
 import type { Application, Delivery, Invite, Offer } from './records.ts'
 import { termsChanges } from './levels.ts'
 import { offerInput, routeOffer, sameOffer, setMembership } from './set.ts'
+import { withdrawal, withdrawInvite } from './withdraw.ts'
 
 function invitations(book: Book): Invite[] {
   return records(book).filter(entry => entry.kind === 'invite')
@@ -78,6 +81,7 @@ function eligibility(book: Book, source: Invite | Application) {
 
 export function inviteStatus(book: Book, invite: Invite, now: string) {
   if (acceptanceFor(book, 'invite', invite.id)) return 'accepted'
+  if (withdrawal(book, invite.id)) return 'withdrawn'
   if (invitations(book).some(entry => entry.resendOf === invite.id)) return 'superseded'
   if (Date.parse(invite.expiresAt) <= Date.parse(now)) return 'expired'
   if (eligibility(book, invite).blocked) return 'revoked'
@@ -144,6 +148,12 @@ const invitePartner: Command = (book, input, ctx) => {
     if (!previous) throw new Error('Unknown invitation')
     return recordDelivery(book, previous, input.deliveryStatus, required(input.evidence, 'evidence'), actor, at)
   }
+  if (input.withdraw !== undefined) {
+    if (!previous) throw new Error('Unknown invitation')
+    withdrawInvite(book, previous, inviteStatus(book, previous, at), input, actor, at)
+    return structuredClone(inviteView(book, previous, at))
+  }
+  if (previous && withdrawal(book, id)) throw new Error('This offer was withdrawn. Prepare a new one under a new id')
   const offer = offerInput(input, id, actor, at)
   checkContactAllowed(book, offer)
   if (previous && input.ownerEmail === undefined) offer.ownerEmail = previous.ownerEmail

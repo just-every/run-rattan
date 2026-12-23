@@ -11,7 +11,7 @@ export const decision=`<section class="decision"><div class="ground">
 
 export const refunds=`<section class="lemon"><div class="ground">
   <h2>Refunds come&nbsp;off,<br>line by line.</h2>
-  <p>20% of what was collected, minus 20% of what went back.</p>
+  <p>20% of what was collected, minus 20% of what went back. US dollars only.</p>
   <div class="strip">
     <div><span>payment-408 · Mar 12, 2026 · $100.00 collected</span><b>$20.00</b></div>
     <div><span>refund-034 · Mar 15, 2026 · $25.00 refunded</span><b>−$5.00</b></div>
@@ -20,7 +20,7 @@ export const refunds=`<section class="lemon"><div class="ground">
 </div></section>`
 
 export const balance=`<section class="ground paid">
-  <div><h2>Paid when finance says paid.</h2><p>Rattan holds no money. Each payment item shows what your finance system confirmed.</p></div>
+  <div><h2>Paid when finance says paid.</h2><p>Rattan holds no money. Each payout shows the result your agent recorded from finance.</p></div>
   <div class="scale">
     <h3>Another partner's balance <span>$35.00 earned</span></h3>
     <strong>$25.00 outstanding</strong>

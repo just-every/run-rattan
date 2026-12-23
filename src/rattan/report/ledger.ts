@@ -6,6 +6,9 @@ import { nonblank, sum, utc } from './filters.ts'
 import type { Filters } from './filters.ts'
 import type { ReportException } from './settlements.ts'
 
+/** Why a credited payment rightly earned nothing. */
+const nothingEarned = ['outside_renewal_term', 'after_partner_left'] as const
+
 export function reportLedger(book: Book, filters: Filters, exceptions: ReportException[]) {
   const credit = creditAtCutoff(book, filters)
   const partners = new Set(book.partners.map(partner => partner.id))
@@ -122,14 +125,14 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
     }
     const grossBasisCents = sum(periodLines.map(line => attributedBasis.get(line.id)?.grossBasisCents ?? 0))
     const basisAdjustmentsCents = sum(periodLines.map(line => attributedBasis.get(line.id)?.basisAdjustmentsCents ?? 0))
-    const term = terms.get(claim.termsId)
+    const term = terms.get(claim.termsId), ended = history.length === 0 ? nothingEarned.find(code => code === credit.exclusions.get(sale.id)) : undefined
     sales.push({
       saleId: sale.id, claimId: claim.id, partnerId: claim.partnerId, termsId: claim.termsId,
       track: term?.track ?? null, programme: term?.programme ?? null, kind: claim.kind,
       occurredAt: sale.occurredAt, saleInPeriod, collectedCents: sale.cents, basisReconciled,
       grossBasisCents, basisAdjustmentsCents, netBasisCents: sum([grossBasisCents, basisAdjustmentsCents]),
       basisLineIds: periodLines.map(line => line.id),
-      ...(history.length === 0 && credit.exclusions.get(sale.id) === 'outside_renewal_term' && { code: 'outside_renewal_term' }),
+      ...(ended && { code: ended }),
       ...(filters.partnerId === null && decision && {
         ...(filters.includeNotes && { decisionReason: decision.reason }), consideredClaimIds: [...decision.considered],
       }),

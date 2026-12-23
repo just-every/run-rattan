@@ -4,7 +4,8 @@ import { partners, programme, payouts } from './view/management.ts'
 import { download, reports } from './view/reports.ts'
 import { openInvite, signInStatus } from './membership/sign-in.ts'
 import { records } from './membership/records.ts'
-import { accessGiven, refused } from './view/access.ts'
+import { giveAccess } from './give-access.ts'
+import { accessGiven } from './view/access.ts'
 import { draftView } from './view/drafts.ts'
 import { guide } from './view/guide.ts'
 import { stripe } from './billing/route.ts'
@@ -20,7 +21,7 @@ import { shadow } from './shadow.ts'
 import { resolve } from './tracking/index.ts'
 import { frame, esc } from './view/frame.ts'
 import { home } from './view/home.ts'
-import { form } from './view/import.ts'
+import { form as importForm } from './view/import.ts'
 
 const redirect=(location:string)=>new Response(null,{status:303,headers:{Location:location,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}})
 const deny=(status:number)=>new Response(null,{status,headers:{'Cache-Control':'no-store'}})
@@ -80,7 +81,7 @@ export async function rattan(request:Request,env:Bindings) {
         return frame(brand,invite(offer as Parameters<typeof invite>[0],await offerRevision(book,offerId,recipient)),false)
       }catch{return deny(404)}
     }
-    if(path==='/app/import')return owner?frame(brand,form(revision),true,200,'Shadow close'):deny(403)
+    if(path==='/app/import')return owner?frame(brand,importForm(revision),true,200,'Shadow close'):deny(403)
     if(path!=='/app')return deny(404)
     const partner=url.searchParams.get('partner')??activeMemberships(book,email,now)[0]?.id
     try{
@@ -95,7 +96,7 @@ export async function rattan(request:Request,env:Bindings) {
   if(request.headers.get('Origin')!==url.origin)return deny(403)
   if(!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded'))return deny(415)
   if(Number(request.headers.get('Content-Length')??Infinity)>16384)return deny(413)
-  const {revision:version,...input}=Object.fromEntries(new URLSearchParams(await request.text()))
+  const form=new URLSearchParams(await request.text()),{revision:version,...input}=Object.fromEntries(form)
   try{
     if(invitation){
       if(version!==await offerRevision(book,offerId,recipient))throw new Conflict('The offer changed. Reopen it before continuing.')
@@ -105,17 +106,7 @@ export async function rattan(request:Request,env:Bindings) {
     }
     if(path==='/app/partners/access'){
       if(!owner)return deny(403)
-      const offer=openInvite(book,input.inviteId,now)
-      if(!offer)throw new Conflict('This offer is no longer open. Reopen Partners before continuing.')
-      // The native invitation would renew a cancelled account. Access that was turned off stays off here.
-      const status=await signInStatus(env.DB,offer.email,now)
-      if(status==='active'||status==='inactive')throw new Conflict(status==='active'
-        ?'This person can already sign in. Reopen Partners before continuing.'
-        :'Sign-in is turned off for this person. An offer cannot turn it back on.')
-      // The native invitation checks the owner's own session, limits and address rules.
-      const access=await operatorAuth(env).invite(request,{email:offer.email,displayName:offer.name,
-        returnTo:'/partner/invitations?'+new URLSearchParams({inviteId:offer.id})}).catch(error=>{throw refused(error)})
-      return frame(brand,accessGiven(offer,access,url.origin),true,200,'Partners')
+      return frame(brand,accessGiven(await giveAccess(request,env,book,form.getAll('inviteId'),now),url.origin),true,200,'Partners')
     }
     const ctx=scope(book,email,owner,input.partnerId,url.origin,now)
     if(path==='/app/import'&&owner){

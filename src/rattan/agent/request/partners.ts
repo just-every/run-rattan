@@ -1,8 +1,10 @@
 import { readPlan } from '../../actions/sources.ts'
+import { endingChoice } from '../../membership/ending.ts'
 import { ownerEmail, records, type Invite } from '../../membership/records.ts'
-import type { Data } from '../../model.ts'
+import { wentBack } from '../../migration/went-back.ts'
+import type { Book, Data } from '../../model.ts'
 import { termsInWords } from '../../programme/words.ts'
-import { count, day, listed, partnerName, plain, type Words } from './words.ts'
+import { byMode, count, day, listed, partnerName, plain, sum, usd, type Words } from './words.ts'
 
 const sees = (role: unknown) => role === 'finance' ? 'sees earnings and statements' : role === 'sales' ? 'can submit introductions' : plain(role)
 const contactList = (value: unknown) => listed((Array.isArray(value) ? value as Data[] : [])
@@ -17,12 +19,34 @@ const publish: Words = ({ data }) => {
 
 const invite: Words = ({ book, data }) => {
   const saved = records(book).find((row): row is Invite => row.kind === 'invite' && row.id === data.id)
-  const offer: Partial<Invite> = data.deliveryStatus === undefined ? data : saved ?? data
+  const offer: Partial<Invite> = data.deliveryStatus === undefined && data.withdraw === undefined ? data : saved ?? data
+  if (data.withdraw !== undefined) return { target: { id: String(data.id), name: `${plain(offer.name ?? data.id)}, offer withdrawn` }, items: [
+    'Take this offer back. Nobody can accept it any more. Rattan tells nobody, so have the person told if they already know of it.',
+    ...offer.email === undefined ? [] : [`Offered to ${plain(offer.email)}`],
+    'A sign-in link they already have shows them only that the offer is closed.'] }
   return { target: { id: String(data.id), name: plain(offer.name ?? data.id), ...offer.email === undefined ? {} : { email: plain(offer.email) } }, items: [
     data.deliveryStatus === undefined ? 'Prepare an invitation without sending it or accepting terms.' : 'Record the observed delivery outcome.',
     ...data.deliveryStatus === undefined ? [] : [plain(data.deliveryStatus)],
     `Terms: ${plain(offer.termsId)}`, `This contact ${sees(offer.role)} once they accept`,
     ...offer.expiresAt === undefined ? [] : [`Open until ${day(offer.expiresAt)}`]] }
+}
+
+/** A partner leaves, or the company chooses afterwards what the later payments of its customers earn it. */
+function ending(book: Book, after: Book, id: string, target: { id: string; name: string }) {
+  const left = book.partners.some(row => row.id === id && row.endedAt), choice = endingChoice(after, id)
+  const last = day(after.partners.find(row => row.id === id)?.endedAt)
+  if (wentBack(book, id)) return { target: { ...target, name: `${target.name}, its place in Rattan ends` }, items: [
+    'End this partner’s place in Rattan only. The old tool pays it, so end its account there too if it leaves for good. Its contacts lose access here.', `Ended on ${last}`] }
+  const kept = new Set(choice?.saleIds), posted = book.lines.filter(line => line.partnerId === id && kept.has(line.saleId))
+  return { target: { ...target, name: `${target.name}, ${left ? 'what it earns after leaving' : 'membership ends'}` }, items: [
+    left ? 'This partner has already left. Choose what later payments of its customers earn it. Commission already posted stays owed.'
+      : 'End this partner’s membership. Its contacts lose access. Commission already earned stays owed.',
+    `Ended on ${last}`,
+    ...choice?.laterPayments === 'none' ? [
+      'Later payments earn it nothing: every payment from that day on, also from customers it brought and whatever its terms say.',
+      'Check first that your agreement with this partner allows that.',
+      `Already posted for payments since that day, and still owed: ${posted.length ? byMode(posted, rows => usd(sum(rows))).join(', ') : 'nothing'}`]
+      : ['New customers no longer earn for it. Customers it brought before that day go on earning for it under its terms.']] }
 }
 
 const membership: Words = ({ book, data, after }) => {
@@ -37,9 +61,7 @@ const membership: Words = ({ book, data, after }) => {
   if (data.termsId !== undefined) return { target, items: [
     'Import an existing agreement and set partner access. No new assent.', `Terms: ${plain(data.termsId)}`, `Agreed on ${day(data.acceptedAt)}`,
     ...data.endedAt === undefined ? [] : [`Ended on ${day(data.endedAt)}`]], ...contactList(data.contacts) }
-  if (data.endedAt !== undefined) return { target, items: [
-    'End this partner’s membership. Its contacts lose access. Commission already earned stays owed.', `Ended on ${day(data.endedAt)}`,
-    'New customers no longer earn for it. Customers it brought before that day go on earning for it under its terms.'] }
+  if (data.endedAt !== undefined) return ending(book, after, id, target)
   const [owner, next] = [ownerEmail(book, id), ownerEmail(after, id)]
   return { target: { ...target, name: partnerName(book, id) }, items: [
     data.contacts === undefined ? 'Change the details of this partner. Who has access stays the same.'

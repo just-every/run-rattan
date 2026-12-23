@@ -1,3 +1,4 @@
+import { earnsNothing, endingChoice } from '../membership/ending.ts'
 import { claimTermsId, rateTermsId, termsChanges } from '../membership/levels.ts'
 import type { Book, Claim, Decision, Fact, Terms } from '../model.ts'
 
@@ -6,6 +7,7 @@ const modes = new Set(['shadow', 'test', 'live'])
 const eventOrder = { sale: 0, refund: 1, dispute: 2, won: 3, lost: 3 }
 
 export const renewalConflict = 'Renewal decision conflicts with the original entitlement'
+export const partnerLeft = 'The partner had left, and the company chose that later payments earn it nothing'
 
 export interface Issue {
   saleId: string
@@ -190,7 +192,7 @@ export function assess(book: Book) {
     if (!firstSale) continue
     const decision = decisions.get(firstSale.id)
     const claim = typeof decision?.claimId === 'string' ? claims.get(decision.claimId) : undefined
-    const changes = claim ? termsChanges(book, claim.partnerId) : []
+    const changes = claim ? termsChanges(book, claim.partnerId) : [], ending = claim ? endingChoice(book, claim.partnerId) : undefined
     const terms = claim ? versions.get(claimTermsId(changes, claim)) : undefined
     for (const sale of group) {
       const renewal = sale !== firstSale
@@ -221,6 +223,9 @@ export function assess(book: Book) {
         else if (!Number.isFinite(new Date(holdUntil).getTime())) assessment.reason = 'Hold exceeds the supported date range'
         else if (renewal && (terms.bounty > 0 || terms.renewalDays === 0 || elapsed > terms.renewalDays * day)) {
           assessment.reason = 'Collection is outside the assigned renewal term'
+          assessment.effects = []
+        } else if (earnsNothing(ending, sale)) {
+          assessment.reason = partnerLeft
           assessment.effects = []
         } else if (renewalDecision?.claimId === null) {
           assessment.reason = 'Renewal decision excludes attribution'

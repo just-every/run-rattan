@@ -29,7 +29,7 @@ export function openThere(book: Book, partnerId: string): number {
     ...book.batches.filter(batch => batch.partnerId === partnerId).map(batch => -paidThere(batch))])
 }
 
-const usd = (amount: number) => `USD ${(amount / 100).toFixed(2)}`
+export const usd = (amount: number) => `USD ${(amount / 100).toFixed(2)}`
 
 /** One transfer counts once, and never for more than the partner is owed. */
 export function checkPaid(book: Book, partnerId: string, paid: PaidOutside, here: number) {

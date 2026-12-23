@@ -1,4 +1,4 @@
-import { assess, type Assessment } from '../commission/calculation.ts'
+import { assess, partnerLeft, type Assessment } from '../commission/calculation.ts'
 import { decide } from '../decision/index.ts'
 import type { Book, Fact } from '../model.ts'
 import { nonblank, utc, type Filters } from './filters.ts'
@@ -20,7 +20,7 @@ function exclusion(row: Assessment, blocked: Map<string, string>) {
     return renewalDecision.claimId === null ? 'excluded_repeat' : 'conflicting_repeat'
   }
   if (!effects) return 'unresolved_collection'
-  if (!effects.length) return 'outside_renewal_term'
+  if (!effects.length) return row.reason === partnerLeft ? 'after_partner_left' : 'outside_renewal_term'
 }
 
 // Both activity and conversion need the first collection across the whole

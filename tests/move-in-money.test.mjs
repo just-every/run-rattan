@@ -4,6 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { differing } from '../src/rattan/agent/request/effect.ts'
+import { outcome, requestWords } from '../src/rattan/agent/request/index.ts'
 import { commands } from '../src/rattan/commands.ts'
 import { openInvite } from '../src/rattan/membership/sign-in.ts'
 import { emptyBook } from '../src/rattan/model.ts'
@@ -106,6 +108,11 @@ test('Going back lists exactly what the old tool missed and pays no moved partne
   assert.deepEqual(sinceCutover.payments.map(row => [row.id, row.partnerId]).sort(), [['ch_new', partner.id], ['re_late', s.rows.claims.find(row => row.id === sold.claimId).partnerId]])
   // The old tool made that payment itself.
   assert.deepEqual(sinceCutover.receipts, [])
+  // The old tool pays this partner again, so ending it here ends only its place in Rattan.
+  const { target, items } = await requestWords('partner.set_membership', '', { book: s.book, data: { id: partner.id, endedAt: '2031-11-03T15:00:00Z', evidence: 'letter' },
+    ctx: { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test' } })
+  assert.match(target.name, /, its place in Rattan ends$/)
+  assert.match(items[0], /place in Rattan only\. The old tool pays it, so end its account there too/)
   s.now = '2032-01-05T17:00:00Z'
   await assert.rejects(s.run('payout.prepare', { id: 'twice', partnerId: partner.id, mode: 'live', cutoff: '2032-01-04T00:00:00Z' }), /went back to its old tool/)
 })
@@ -163,6 +170,38 @@ test('A balance the old tool pays is reserved whole or the move stops, and a sma
   const { owed, paidByHand } = (await whole.rollback()).sinceCutover
   assert.deepEqual(paidByHand, [{ batchId: 'by-hand', partnerId: found.partnerId, partnerName: name, cents: there - 1, occurredAt: at }])
   assert.deepEqual(owed.find(row => row.partnerId === found.partnerId), { partnerId: found.partnerId, partnerName: name, owedCents: 0, leftThereCents: 1 })
+})
+
+test('A request to move or to go back lasts through a day and another programme’s sale, and ends when a sum in it changes', async () => {
+  const s = programme(), { run } = s, asked = {}
+  await run('programme.publish', { ...publication, id: 'other', programme: 'other', track: 'affiliate', offering: 'other-product', effectiveAt: '2029-01-01T00:00:00Z', windowDays: 30, holdDays: 0,
+    renewalDays: 0, rateBps: 1000, bounty: 0, minimum: 0, disclosure: 'Paid link.', precedence: 'first', bountyRefund: 'full' })
+  s.run = async (name, data) => {
+    asked[name] = { book: s.book, data }
+    return run(name, data)
+  }
+  await s.activate()
+  s.now = '2031-11-03T17:00:00Z'
+  await s.rollback()
+  const at = (name, now, book = asked[name].book) => outcome(name, name, { book, data: asked[name].data, ctx: { actor: 'owner@example.test', role: 'owner', now, origin: 'https://rattan.test' } })
+  const met = async (name, now, ...facts) => {
+    const book = structuredClone(asked[name].book)
+    await commands['source.reconcile'](book, { facts }, { actor: 'owner@example.test', role: 'owner', now, origin: 'https://rattan.test' })
+    return at(name, now, book)
+  }
+  const other = s.fact('ch_other', 'cus_other', '2031-11-02T00:00:00Z', 5000, { offering: 'other-product' })
+  for (const name of ['migration.activate', 'migration.rollback']) {
+    const then = await at(name, '2031-11-03T17:00:00Z')
+    assert.deepEqual((await at(name, '2031-11-05T17:00:00Z')).said, then.said, name)
+    const now = await met(name, '2031-11-03T17:00:00Z', other)
+    assert.deepEqual([now.said, differing(then.effect, now.effect)], [then.said, []], name)
+  }
+  // A refund to a customer of a moved partner lowers what the old tool has to pay.
+  const { sold, partner } = s.book.lines.flatMap(line => s.stopped.has(line.partnerId) || line.cents <= 0 ? [] : [{ sold: s.book.facts.find(row => row.id === line.saleId), partner: line.partnerId }])[0]
+  const then = await at('migration.rollback', '2031-11-03T17:00:00Z')
+  const now = await met('migration.rollback', '2031-11-03T17:00:00Z', s.fact('re_new', sold.customer, '2031-11-02T00:00:00Z', 1000, { saleId: sold.id, kind: 'refund' }))
+  const name = s.book.partners.find(row => row.id === partner).name, own = ({ said }) => said.filter(line => line.startsWith(name + ': '))
+  assert.notDeepEqual(own(now), own(then))
 })
 
 test('A move whose links could not last stops before anything is live', async () => {

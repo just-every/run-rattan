@@ -1,0 +1,57 @@
+// A partner leaves. The company chooses once what its customers' later payments earn it, and nothing it was already owed is lost.
+// RATTAN_BUILT_WORKER=1 runs the emitted Worker.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { asking, terms } from './owner-request.mjs'
+import { savedBook } from './saved.mjs'
+
+const on = day => new Date(Date.UTC(2026, 1, day)).toISOString()
+const pay = (id, day, more) => ({ id, saleId: id, kind: 'sale', mode: 'live', customer: 'Alder & Voss', offering: 'Annual', cents: 100000, occurredAt: on(day), evidence: 'bank/' + id, ...more })
+const end = { id: 'north', endedAt: on(10), evidence: 'letter/north' }
+
+test('later payments of a partner who left earn nothing when the owner chooses so, and what was posted stays owed', async t => {
+  const { s, agreed } = await asking(t)
+  await agreed('programme.publish', { ...terms, bountyRefund: 'prorate' })
+  await agreed('partner.set_membership', { id: 'north', name: 'North Agency', termsId: terms.id, acceptedAt: '2026-01-05T00:00:00Z', evidence: 'agreement/north',
+    contacts: [{ email: 'sales@north.example', role: 'sales' }] })
+  await agreed('claim.record', { id: 'intro', partnerId: 'north', actor: 'sales@north.example', customer: 'Alder & Voss', offering: 'Annual', kind: 'introduction', occurredAt: '2026-01-20T00:00:00Z', evidence: 'crm/1' })
+  const post = async (...facts) => {
+    await agreed('source.reconcile', { facts })
+    for (const { id, kind } of facts) if (kind === 'sale') await agreed('claim.resolve', { saleId: id })
+    return (await agreed('commission.reconcile', {})).result
+  }
+  const totals = async () => {
+    const { facts, lines } = await savedBook(s.env.DB)
+    return Object.fromEntries(facts.filter(fact => fact.kind === 'sale').map(({ id }) =>
+      [id, lines.filter(line => line.saleId === id).reduce((cents, line) => cents + line.cents, 0)]))
+  }
+  await post(pay('before', 1), pay('posted', 12))
+
+  // Without the choice a partner who left goes on earning, as in every version before.
+  const { shown: usual } = await agreed('partner.set_membership', end)
+  assert.equal(usual.subject, 'North Agency, membership ends')
+  assert.ok(usual.lines.includes('New customers no longer earn for it. Customers it brought before that day go on earning for it under its terms.'))
+  await post(pay('usual', 13))
+  assert.deepEqual(await totals(), { before: 10000, posted: 10000, usual: 10000 })
+
+  // The owner can still choose for a partner who left long ago, and reads what stays owed.
+  const { shown } = await agreed('partner.set_membership', { ...end, evidence: 'agreement/clause-9', laterPayments: 'none' })
+  assert.equal(shown.subject, 'North Agency, what it earns after leaving')
+  assert.deepEqual(shown.lines.slice(1, 5), ['Ended on Feb 10, 2026', 'Later payments earn it nothing: every payment from that day on, also from customers it brought and whatever its terms say.',
+    'Check first that your agreement with this partner allows that.', 'Already posted for payments since that day, and still owed: USD 200.00'])
+  const { issues } = await post(pay('later', 14), pay('late record', 9), { ...pay('back', 15), saleId: 'posted', kind: 'refund', cents: 50000 })
+  assert.deepEqual(issues, [])
+  // A payment from before that day still earns, however late it is recorded, and a refund still takes back its share.
+  assert.deepEqual(await totals(), { before: 10000, posted: 5000, usual: 10000, later: 0, 'late record': 10000 })
+  const page = await (await s.request(new Request('https://rattan.test/app/reports?mode=live', { headers: { cookie: s.cookie } }))).text()
+  assert.match(page, /<span>Paid after its partner left<\/span><b>\$0\.00/)
+  assert.equal((await agreed('payout.prepare', { id: 'last', partnerId: 'north', mode: 'live', cutoff: on(28) })).result.cents, 35000)
+
+  // A choice can be taken back. Asked again it changes nothing.
+  await agreed('partner.set_membership', { ...end, laterPayments: 'earn' })
+  await agreed('commission.reconcile', {})
+  assert.equal((await totals()).later, 10000)
+  const ends = async () => (await savedBook(s.env.DB)).extra.membership.filter(row => row.kind === 'end').length, before = await ends()
+  await agreed('partner.set_membership', { ...end, laterPayments: 'earn' })
+  assert.equal(await ends(), before)
+})

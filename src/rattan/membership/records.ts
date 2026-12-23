@@ -49,6 +49,16 @@ export interface Delivery extends Data {
   at: string
 }
 
+/** An offer the company took back. `expiresAt` is the day it would have been open until. */
+export interface Withdrawal extends Data {
+  kind: 'withdrawal'
+  inviteId: string
+  expiresAt: string
+  actor: string
+  at: string
+  evidence: string
+}
+
 export interface Acceptance extends Data {
   kind: 'acceptance'
   source: 'invite' | 'application'
@@ -82,10 +92,12 @@ interface Access extends Data {
   evidence: string
 }
 
-interface End extends Data {
+export interface End extends Data {
   kind: 'end'
   partnerId: string
   endedAt: string
+  laterPayments?: 'earn' | 'none'
+  saleIds?: string[]
   actor: string
   at: string
   evidence: string
@@ -104,7 +116,7 @@ export interface TermsChange extends Data {
   evidence: string
 }
 
-type Entry = Invite | Application | Delivery | Acceptance | Import | Access | End | TermsChange
+type Entry = Invite | Application | Delivery | Withdrawal | Acceptance | Import | Access | End | TermsChange
 
 export function records(book: Book): Entry[] {
   return (book.extra.membership ?? []) as Entry[]

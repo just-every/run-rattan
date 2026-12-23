@@ -6,7 +6,7 @@ import { money } from './money.ts'
 import { moves } from './move.ts'
 import { partners } from './partners.ts'
 import { sales } from './sales.ts'
-import { partnerName, plain, type Asked, type Tried, type Words } from './words.ts'
+import { amountMeans, partnerName, plain, type Asked, type Tried, type Words } from './words.ts'
 
 const words: Record<string, Words> = { ...money, ...sales, ...moves, ...partners }
 // The payout evidence was verified while the call was classified. The run of an attempt fetches its plan again first.
@@ -34,7 +34,7 @@ async function attempt(name: string, asked: Asked): Promise<Tried> {
 
 // What a call leaves alone. More of it can come in while the owner decides, and the yes still does the same.
 const besides: Record<string, (result: Data) => Data> = {
-  'payout.prepare': result => ({ ...result, withheld: [] }),
+  'payout.prepare': ({ undecided: _, ...result }) => ({ ...result, withheld: [] }),
   'commission.reconcile': result => {
     const posted = new Set((result.lines as Line[]).map(line => line.saleId))
     return { ...result, issues: (result.issues as { saleId: string }[]).filter(issue => posted.has(issue.saleId)) }
@@ -51,14 +51,15 @@ export async function outcome(name: string, title: string, asked: Asked) {
 function say(name: string, title: string, tried: Tried): ApprovalSummary {
   const { book, data } = tried
   if (name === 'claim.link_crm') return crm(title, data)
-  if (Object.hasOwn(words, name)) return words[name](tried)
+  // Evidence is recorded as it was seen. Only a correction of it needs words of its own.
+  if (Object.hasOwn(words, name) && !(name === 'tracking.observe' && data.reason === undefined)) return words[name](tried)
   return { target: { id: subject(data) }, items: [title, ...data.partnerId === undefined ? [] : [`Partner: ${partnerName(book, data.partnerId)}`],
     ...data.customer === undefined ? [] : [`Customer: ${plain(data.customer)}`]] }
 }
 
 /** Names, customers and amounts come from company records, so a partner's own request keeps its plain IDs. */
-export function partnerRequestWords(name: string, title: string, data: Data): ApprovalSummary {
-  const target = { id: String(data.claimId ?? subject(data)) }
-  return name !== 'claim.record' ? { target, items: [title] } : { target, items: [
-    'Record referral evidence under existing terms. No new commitment or contact.', plain(data.status ?? data.kind), plain(data.id)] }
+export function partnerRequestWords(name: string, title: string, data: Data, withAmount: boolean): ApprovalSummary {
+  const about = name !== 'claim.record' ? [title]
+    : ['Record referral evidence under existing terms. No new commitment or contact.', plain(data.status ?? data.kind), plain(data.id)]
+  return { target: { id: String(data.claimId ?? subject(data)) }, items: [...about, ...withAmount ? [amountMeans.partner] : []] }
 }

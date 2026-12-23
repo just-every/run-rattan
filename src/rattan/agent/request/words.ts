@@ -50,6 +50,13 @@ export function partnerName(book: Book, id: unknown): string {
 export const saleWords = (sale: Fact) =>
   `${plain(sale.id)}: ${usd(sale.cents)} from ${plain(sale.customer)} on ${day(sale.occurredAt)}${modeNote(sale.mode)}`
 
+/** The page shows a figure called "Policy amount" above every request about money. A person would read it as the price of their yes. */
+export const amountMeans = {
+  programme: 'Policy amount: all sales and commissions on record added up, only to check them against your company’s limits. Your yes does not charge or pay that sum.',
+  payout: 'Policy amount: the whole payout, only to check it against your company’s limits. Your yes does not charge or pay that sum.',
+  partner: 'Policy amount: only for checking the company’s limits. It is not a price, and a yes charges and pays nothing.',
+}
+
 const most = 500
 /** One line each. The sums above a list always count every row, also the ones it leaves out. */
 export function listed(lines: string[]): { text?: string } {

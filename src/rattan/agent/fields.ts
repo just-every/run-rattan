@@ -16,12 +16,12 @@ const tables = names('terms partners claims facts entries settlements routes lev
 // is saved or approved. Each command still checks its own values. The other
 // commands already refuse unknown fields.
 const dataFields: Record<string, Fields> = {
-  'partner.invite': names('id partnerId name email role termsId expiresAt ownerEmail resendOf applicationId deliveryStatus evidence'),
+  'partner.invite': names('id partnerId name email role termsId expiresAt ownerEmail resendOf applicationId deliveryStatus withdraw evidence'),
   'partner.set_membership': {
-    ...names('id name termsId acceptedAt changedAt endedAt evidence ownerEmail acceptedBy applicationId formId partnerId email role outcome identityEvidence'),
+    ...names('id name termsId acceptedAt changedAt endedAt laterPayments evidence ownerEmail acceptedBy applicationId formId partnerId email role outcome identityEvidence'),
     contacts: rows('email role'),
   },
-  'tracking.observe': names('kind url evidence code id linkId linkSource clickedAt occurredAt mode consent saleId'),
+  'tracking.observe': names('kind url evidence code id linkId linkSource clickedAt occurredAt mode consent saleId reason'),
   'tracking.issue': names('partnerId url expiresAt requestId'),
   'tracking.map_code': names('id code'),
   'tracking.inspect': { ...names('saleId'), saleIds },
