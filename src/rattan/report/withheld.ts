@@ -130,11 +130,14 @@ function verify(book: Book, batch: Batch, lines: Map<string, Line>, ctx: ReportC
     if (prior.partnerId === batch.partnerId) history.push({ batch: prior, snapshot: original, receipts: events })
   }
 
-  const expected = plan({ ...book, lines: posted.lines, batches: earlier, receipts: posted.receipts,
-    extra: { [snapshotsKey]: snapshots } }, batch, history)
-  return expected.length === snapshot.rows.length && expected.every(row =>
-    row.hold !== null && row.payableCents === 0 && lines.get(row.lineId)?.partnerId === batch.partnerId)
-    && changes(expected, snapshot.rows).length === 0
+  const original = { ...book, lines: posted.lines, batches: earlier, receipts: posted.receipts,
+    extra: { [snapshotsKey]: snapshots } }
+  return [false, true].some(everyRefund => {
+    const expected = plan(original, batch, history, everyRefund)
+    return expected.length === snapshot.rows.length && expected.every(row =>
+      row.hold !== null && row.payableCents === 0 && lines.get(row.lineId)?.partnerId === batch.partnerId)
+      && changes(expected, snapshot.rows).length === 0
+  })
 }
 
 export function verifiedWithholding(book: Book, batch: Batch, lines: Map<string, Line>, ctx: ReportContext) {

@@ -64,8 +64,11 @@ export function verifyBatch(book: Book, item: History, earlier: History[], prepa
   unique(book.terms, new Set(lines.map(line => line.termsId)), prepared?.terms)
   const facts = unique(book.facts, new Set(lines.flatMap(line => [line.saleId, line.factId])), prepared?.facts)
   if (facts.some(fact => cents(fact.cents, 'Source amount') < 0)) throw Error('Invalid payout source')
-  const expected = plan(prepared ?? { ...book, lines }, batch, earlier)
-  if (expected.some((row, i) => row.lineId !== evidence[i]?.lineId) || changes(expected, evidence).length) {
+  const agrees = (everyRefund: boolean) => {
+    const expected = plan(prepared ?? { ...book, lines }, batch, earlier, everyRefund)
+    return expected.every((row, i) => row.lineId === evidence[i]?.lineId) && !changes(expected, evidence).length
+  }
+  if (!agrees(false) && (amount > 0 || !agrees(true))) {
     throw Error('Reconcile the batch with its commission and source evidence')
   }
 }
