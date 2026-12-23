@@ -2,6 +2,8 @@
 
 An agent can move a programme from Rewardful, FirstPromoter, PartnerStack or another tool with five signed tools. Their descriptions list every field. Partners keep their customers, terms, codes, unpaid balances and the links on your own domain. A link on the old tool’s domain stays behind. The owner makes two decisions: publishing the terms and stopping the old tool. `rattan.migration.preview` changes nothing live.
 
+Where the company's rule asks the owner before anything about money is recorded, each such call waits for a yes of its own, and only one can wait at a time, because [any other record ends it](programme.md#bring-a-request-to-the-owner). A move then takes one yes for each rate, one for `rattan.migration.apply` and one for `rattan.migration.activate`. Afterwards each batch of sales takes up to four: `rattan.source.reconcile`, `rattan.tracking.inspect`, `rattan.claim.resolve` and `rattan.commission.reconcile`. Each partner on a payment list takes one for `rattan.payout.prepare` and one for its receipt. With an owner who looks once a day that is one evening each, so count them together before you agree on the cutoff. Only the owner can change the rule, in the Business. Say what they would no longer see before each record, and that Rattan itself moves no money.
+
 No way in has been tried with a real export yet, so compare first. Step 2 does that, before anything goes live.
 
 | Way in | Tried with |
