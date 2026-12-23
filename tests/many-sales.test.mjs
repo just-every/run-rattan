@@ -105,6 +105,7 @@ test('a malformed list is refused before the owner is asked',async t=>{
   ])assert.equal(error(await attempt(name,data))?.code,'invalid_arguments',name+' '+JSON.stringify(data).slice(0,60))
   assert.equal(await s.env.DB.prepare('SELECT COUNT(*) AS n FROM agent_door_approvals').first('n'),0)
   await s.adopt(autonomousPolicy())
+  assert.deepEqual((await s.tool('workspace.read',{data:{}})).structuredContent.result.sales,ids.map(id=>({id,mode:'live',code:'STELLA10'})))
   // A list without one good sale is an error, so an agent cannot read it as done.
   const none=error(await attempt('claim.resolve',{saleIds:['pay-8','pay-9']}))
   assert.match(none.reason,/No sale could be handled\. Sale pay-8: Sale not found\. Sale pay-9: Sale not found\./)

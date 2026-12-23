@@ -48,7 +48,7 @@ test('An agent takes a new installation to its first held reward',async t=>{
   const foreign=post('/app/partners/access',s.cookie,{inviteId:'offer-1'})
   foreign.headers.set('origin','https://elsewhere.example')
   assert.equal((await s.request(foreign)).status,403)
-  assert.match(await (await page('/app/partners')).text(),/Give sign-in access/)
+  assert.match(await (await page('/app/partners')).text(),/Open invitations<.*Give sign-in access.*Track and terms</s)
   const given=await give(s.cookie)
   assert.equal(given.status,200)
   assert.match(given.headers.get('cache-control'),/no-store/)

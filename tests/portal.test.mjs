@@ -191,6 +191,7 @@ test('scopes statements, reports sourced adjustments and excludes finance fields
     [[saleId, 10_000, 'sale'], [saleId, -2_500, 'refund']])
   // The partner knows this customer by the day it introduced it.
   assert.match(paper(view), new RegExp(`introduction of ${then.slice(0, 10)} · \\$100\\.00 sale · sale / 1`))
+  assert.match(paper(view), /Earned<.*Outstanding · USD<.*Entries<.*sale \/ 1/s, 'the totals stand above a long list of entries')
   assert.deepEqual(statement.receipts.map(({ status, cents }) => [status, cents]),
     [['settled', 1_000], ['unknown', 500]])
   assert.deepEqual(view.claims.map(({ id, status }) => [id, status]), [['claim-a', 'credited']])

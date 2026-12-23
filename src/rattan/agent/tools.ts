@@ -92,7 +92,7 @@ const descriptions:Record<string,string>={
     'Company only: add data.cohortPage {} with fixed past outcomesThrough for whole-cohort totals, coverage counts and paged details. ' +
     'Use cohortPage.limit (default 50, max 100) and nextOffset as cohortPage.offset with identical filters and top-level revision until null. Restart on change. The first page counts the full roster. Copy each continuation into cohortPage.continuation with unchanged limit and reader to count no additional partners that UTC day under the same policy. Withhold figures on partial reads. Feed completeness is unknown.',
   'report.export':'Export report.run totals and supporting rows as CSV with the same filters and finance scope. Omit cohortPage.',
-  'workspace.read':'List programme, partner, sale and batch IDs with the current company revision.',
+  'workspace.read':'List programme, partner, sale and batch IDs with the current company revision. To find sales by checkout code, compare sales[].code, which is there when the checkout recorded one.',
   'workspace.revision':'Check whether the saved revision changed without reading partner records.',
   'draft.save':'Save a private company programme proposal. Supply data.id (stable slug), proposal (text), optional source and assumptions (text) and optional terms (partial flat programme fields). Use a new ID for changes. No publication.',
   'draft.read':'Read one private programme proposal using only data.id, including assumptions and terms unresolved at save time. Each fresh read counts as one sensitive record.',

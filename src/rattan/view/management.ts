@@ -26,13 +26,16 @@ export function partners(book:Book,ctx:Context,access:ReadonlyMap<string,SignIn>
   const offers=entries.flatMap(o=>{
     if(o.kind!=='invite')return []
     const state=acceptanceFor(book,'invite',o.id)?'Accepted':Date.parse(o.expiresAt)<=Date.parse(ctx.now)?'Expired':'Open'
-    return `<details><summary>${esc(o.name)} · ${state}</summary><div class="detail">${row('Expires',date(o.expiresAt))}
+    return {open:state==='Open',html:`<details><summary>${esc(o.name)} · ${state}</summary><div class="detail">${row('Expires',date(o.expiresAt))}
       ${row(o.email,o.role)}${o.resendOf?row('Resent from',o.resendOf):''}
       ${entries.map(d=>d.kind==='delivery'&&d.inviteId===o.id?row(date(d.at),d.status):'').join('')}
-      ${signIn(o.id,access.get(o.id))}</div></details>`
+      ${signIn(o.id,access.get(o.id))}</div></details>`}
   })
-  return split('<h1>Partners</h1><p class="lead">Memberships and accepted terms</p><div class="member-cols"><span>Partner</span><span>Track and terms</span><span>Access</span></div>'+(list.join('')||'<p>No memberships yet.</p>'),
-    `<section class="panel"><h2>Invitations</h2>${offers.join('')||'<p>No invitations recorded.</p>'}
+  // An open invitation waits for someone, so it stands above a long list of names.
+  const open=offers.filter(o=>o.open).map(o=>o.html).join(''),closed=offers.filter(o=>!o.open).map(o=>o.html).join('')
+  return split('<h1>Partners</h1><p class="lead">Memberships and accepted terms</p>'+(open&&'<h2>Open invitations</h2>'+open)+
+    '<div class="member-cols"><span>Partner</span><span>Track and terms</span><span>Access</span></div>'+(list.join('')||'<p>No memberships yet.</p>'),
+    `<section class="panel"><h2>Invitations</h2>${closed||(open?'<p>All invitations are open.</p>':'<p>No invitations recorded.</p>')}
     <p>Only the named recipient can accept a version.</p>${toolLink('invite','Invite a partner · Agent guide')}</section>`)
 }
 export function programme(book:Book,params:URLSearchParams){

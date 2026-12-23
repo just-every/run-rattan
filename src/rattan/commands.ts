@@ -33,10 +33,12 @@ export const commands:Commands={
   },
   'workspace.read':(book,_input,ctx)=>{
     requireCompany(ctx)
+    // Shops name a partner sale by its code, so list the code beside the sale.
+    const codes=new Map(book.extra['tracking.checkouts']?.map(c=>[c.saleId,c.code]))
     return {
       programmes:book.terms.map(({id,programme,track})=>({id,programme,track})),
       partners:book.partners.map(({id,name})=>({id,name})),
-      sales:book.facts.filter(f=>f.kind==='sale').map(({id,mode})=>({id,mode})),
+      sales:book.facts.filter(f=>f.kind==='sale').map(({id,mode})=>({id,mode,...codes.get(id)?{code:codes.get(id)}:{}})),
       unresolved:book.decisions.filter(d=>!d.claimId).map(d=>d.saleId),
       batches:book.batches.map(b=>b.id)
     }

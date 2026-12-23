@@ -963,7 +963,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "List programme, partner, sale and batch IDs with the current company revision. Only a separately signed, eligible roster admin needs both rattan:workspace:read and rattan:company:workspace.read on one bearer. The extra alone fails."
+      "description": "List programme, partner, sale and batch IDs with the current company revision. To find sales by checkout code, compare sales[].code, which is there when the checkout recorded one. Only a separately signed, eligible roster admin needs both rattan:workspace:read and rattan:company:workspace.read on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.workspace.revision",
