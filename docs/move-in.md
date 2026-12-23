@@ -1,6 +1,6 @@
 # Move an existing programme
 
-An agent can move a programme from Rewardful, FirstPromoter, PartnerStack or another tool with five signed tools. Their descriptions list every field. Partners keep their links, codes, customers, terms and unpaid balances. The owner makes two decisions: publishing the terms and stopping the old tool. This was tested with one invented Rewardful programme, so rehearse with your own export first. `rattan.migration.preview` changes nothing live.
+An agent can move a programme from Rewardful, FirstPromoter, PartnerStack or another tool with five signed tools. Their descriptions list every field. Partners keep their customers, terms, codes, unpaid balances and the links on your own domain. A link on the old tool’s domain stays behind. The owner makes two decisions: publishing the terms and stopping the old tool. This was tested with one invented Rewardful programme, so rehearse with your own export first. `rattan.migration.preview` changes nothing live.
 
 ## 1. Look
 
@@ -13,6 +13,7 @@ The export must fit in one call of 1 MB. CSV strings take less room than lists o
 - Set `noContact` and `email` on a partner who asked to be left alone. They keep earning, and `rattan.partner.invite` refuses that person under any ID.
 - Set `endedAt` on a disabled partner and list their claims in `leave`. Set their links and codes to `retain`. `carry.endedButEarning` names ended partners whose customers would still earn. `owedAtSource` names money those claims already earned. Rattan will not pay it, so settle it with the partner before the old tool closes.
 - List a partner’s move from one level to another in `levels`. Past payments keep the rate they earned, and later ones earn the present level, also on customers the partner already had. After the move record a new change with `rattan.partner.set_membership`.
+- Enter a link on the old tool’s own domain as `vendor-link`, retained as `vendor-hosted`. It stops when that account closes. Give an affiliate a new link with `rattan.tracking.issue`. An agency under introduction terms reports its customers with `rattan.claim.record` instead.
 - What stays behind is listed in `left` with its reason and is absent from Rattan’s reports. Keep the old export. A payment that earned nothing under a first-payment plan needs no row.
 - Add a rival partner’s claim as `pending` when a dispute is open. Date it when the buyer used that partner’s link or code. A date after the first payment earns no credit.
 
@@ -40,7 +41,7 @@ Call `rattan.migration.activate` with `carry` and the same `leave` list. If one 
 - When an open lead from the move pays, send its payments with the `customer` its claim already has, not the new billing ID. Its introduction then earns. Recording the introduction again would show the partner one customer twice.
 - For a checkout from an old link, call `rattan.tracking.observe` with `linkId` set to the route ID. For an old code, send the `code`. Clicks from before the move count.
 - When the old tool has paid, record each `awaitingIncumbent` row with `rattan.payout.record_receipts` and its exact `evidence`. Use `settled`, or `failed` if the money came back. If it came back after you recorded `settled`, add `returned`. A failed payment is then payable here.
-- Invite partners when the owner is ready. They accept once and see their history.
+- Invite partners when the owner is ready. They accept once and see their history. Partners arrive without contacts. Until one has accepted, a new introduction from it is refused, so invite an agency before you record its next one.
 
 ## Go back
 
