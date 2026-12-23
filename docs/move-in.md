@@ -55,7 +55,8 @@ Call `rattan.migration.activate` with `carry` and the same `leave` list. If one 
 - When an open lead from the move pays, send its payments with the `customer` its claim already has, not the new billing ID. Its introduction then earns. Recording the introduction again would show the partner one customer twice.
 - For a checkout from an old link, call `rattan.tracking.observe` with `linkId` set to the route ID. For an old code, send the `code`. Clicks from before the move count.
 - When the old tool has paid, record each `awaitingIncumbent` row with `rattan.payout.record_receipts` and its exact `evidence`. Use `settled`, or `failed` if the money came back. If it came back after you recorded `settled`, add `returned`. A failed payment is then payable here.
-- Invite partners when the owner is ready. They accept once and see their history.
+- Invite partners when the owner is ready. They accept once and see their history. The owner gives sign-in access for each partner separately, on the Partners page. There is no button for all, so agree with the owner how many they do in one evening. A link that is not used within seven days has to be made again.
+- Tell partners what looks different. Their page shows dates and amounts, and no names of customers. With `rattan.portal.publish_material` it can also show the payment ID and what the customer paid. Rattan keeps no bank details or invoices of partners, so the company goes on keeping them where it does now.
 - Partners arrive without contacts, and `rattan.claim.record` needs the person who introduced the customer to be one. Add them with `rattan.partner.set_membership` and only `id`, `contacts` and `evidence`, or let them accept an invitation first.
 
 ## Go back
