@@ -41,6 +41,13 @@ export function termsInForce(book: Book, partner: Partner, at: string): string {
   return (agreed.filter(row => row.from <= time(at)).at(-1) ?? agreed[0]!).termsId
 }
 
+/** Versions the partner accepted after the first one. Only customers brought from that day on earn under them. */
+export function acceptedLater(book: Book, partner: Partner) {
+  const changes = termsChanges(book, partner.id), agreed = agreements(book, partner)
+  return agreed.flatMap(({ termsId, at, from }, i) => i === 0 || changes.some(change => change.termsId === termsId && change.changedAt === at) ? []
+    : [{ previousTermsId: agreed[i - 1]!.termsId, termsId, from: new Date(from).toISOString() }])
+}
+
 /** When the partner joined. Accepting another version later keeps that day. */
 export const joinedAt = (book: Book, partner: Partner): string => agreements(book, partner)[0]!.at
 

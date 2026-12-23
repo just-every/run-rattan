@@ -1,6 +1,6 @@
 /** What happened here since the move that the old tool cannot know. A company that goes back enters it there. */
 import { plan as ledger } from '../commission/ledger.ts'
-import { termsChanges } from '../membership/levels.ts'
+import { acceptedLater, termsChanges } from '../membership/levels.ts'
 import type { Book, Receipt } from '../model.ts'
 import { allocations, receiptTotal, snapshotsKey, sum, type Snapshot } from '../payout/ledger.ts'
 import { paidThere } from '../payout/outside.ts'
@@ -69,6 +69,11 @@ export function sinceCutover(book: Book, { id: migrationId, rows, since, recorde
       .filter(({ changedAt }) => Date.parse(changedAt) > Date.parse(since) && Date.parse(changedAt) < Date.parse(until))
       .map(({ previousTermsId, termsId, changedAt }) => ({ ...named(partnerId), previousTermsId, previousProgramme: plans.get(previousTermsId)?.programme ?? null,
         termsId, programme: plans.get(termsId)?.programme ?? null, changedAt }))),
+    // Accepted here for new customers only. The old tool would go on paying the share from before on them.
+    newTerms: book.partners.filter(row => partners.has(row.id)).flatMap(partner => acceptedLater(book, partner)
+      .filter(({ termsId, from }) => offerings.has(plans.get(termsId)!.offering) && Date.parse(from) > Date.parse(since))
+      .map(({ previousTermsId, termsId, from }) => ({ ...named(partner.id), previousTermsId, previousRateBps: plans.get(previousTermsId)?.rateBps ?? null,
+        termsId, rateBps: plans.get(termsId)!.rateBps, from }))),
     // Paid by hand from a balance that never moved here, so the old tool still shows it as open.
     paidByHand: book.batches.filter(batch => partners.has(batch.partnerId) && paidThere(batch) > 0)
       .map(batch => ({ batchId: batch.id, ...named(batch.partnerId), cents: paidThere(batch), occurredAt: batch.paidOutside!.occurredAt })),

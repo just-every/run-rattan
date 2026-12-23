@@ -22,9 +22,9 @@ function programme() {
   const s = { book: emptyBook(), now: '2027-01-04T09:00:00Z', rows: { terms, claims, facts, entries, settlements: [], routes: [],
     partners: [{ partner_key: 'part_1', id: 'marlow', evidence: 'agreement/marlow', name: 'Marlow', termsId: 'gold', acceptedAt: '2025-05-02T09:00:00Z' }],
     levels: [{ level_change_key: 'lvl_1', id: 'lvl_1', evidence: 'letter/2026-09-01', partnerId: 'marlow', previousTermsId: 'silver', termsId: 'gold', changedAt: '2026-09-01T00:00:00Z' }] } }
-  s.run = async (name, data) => {
+  s.run = async (name, data, who) => {
     const next = structuredClone(s.book)
-    const result = await commands[name](next, structuredClone(data), { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test' })
+    const result = await commands[name](next, structuredClone(data), { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test', ...who })
     s.book = next
     return result
   }
@@ -67,11 +67,16 @@ test('An open lead from the move earns when its payment keeps the customer the l
   assert.equal((await s.run('portal.read_partner_view', { partnerId: 'marlow', role: 'finance' })).claims.length, 3)
 })
 
-test('Going back names what each payment earned here and who changed level', async () => {
+test('Going back names what each payment earned here, who changed level and who accepted new terms', async () => {
   const s = programme()
   await s.goLive(await s.preview())
   s.now = '2027-08-01T09:00:00Z'
   await s.run('partner.set_membership', { id: 'marlow', termsId: 'silver', changedAt: '2027-02-01T00:00:00Z', evidence: 'letter/silver' })
+  // A lower share, for new customers only.
+  const { publishedAt: _at, publishedBy: _by, ...silver } = s.book.terms.find(row => row.id === 'silver')
+  await s.run('programme.publish', { ...silver, id: 'silver-12', rateBps: 1200, effectiveAt: '2027-08-15T00:00:00Z' })
+  await s.run('partner.invite', { id: 'offer', partnerId: 'marlow', name: 'Marlow', email: 'dev@example.com', role: 'finance', termsId: 'silver-12', expiresAt: '2027-08-20T00:00:00Z' })
+  await s.run('partner.record_acceptance', { inviteId: 'offer', termsId: 'silver-12', evidence: 'assent/marlow' }, { actor: 'dev@example.com', role: 'finance', partnerId: 'marlow' })
   const sale = (id, day) => ({ id, saleId: id, kind: 'sale', customer: 'cus_1', offering: 'payroll', occurredAt: day + 'T10:00:00Z', cents: 10000, mode: 'live', evidence: 'billing/' + id })
   await s.run('source.reconcile', { facts: [sale('in', '2027-02-10'), sale('over', '2027-07-27'), { ...sale('unknown', '2027-07-28'), customer: 'cus_new' }] })
   await s.run('claim.resolve', { saleId: 'in' })
@@ -96,6 +101,7 @@ test('Going back names what each payment earned here and who changed level', asy
   assert.equal((await s.run('payout.prepare', { id: 'wren-paid-here', partnerId: 'wren', mode: 'live', cutoff: '2027-08-01T00:00:00Z' })).cents, 1500)
   assert.deepEqual(sinceCutover.payments.map(row => [row.id, row.partnerId, row.commissionCents]), [['in', 'marlow', 1500], ['over', 'marlow', 0], ['unknown', null, null]])
   assert.deepEqual(sinceCutover.levels, [{ partnerId: 'marlow', partnerName: 'Marlow', previousTermsId: 'gold', previousProgramme: 'agencies-gold', termsId: 'silver', programme: 'agencies-silver', changedAt: '2027-02-01T00:00:00Z' }])
+  assert.deepEqual(sinceCutover.newTerms, [{ partnerId: 'marlow', partnerName: 'Marlow', previousTermsId: 'silver', previousRateBps: 1500, termsId: 'silver-12', rateBps: 1200, from: '2027-08-15T00:00:00.000Z' }])
   // What was unpaid at the move and the one payment that earned since.
   assert.deepEqual(sinceCutover.owed, [{ partnerId: 'marlow', partnerName: 'Marlow', owedCents: 27930 + 1500, leftThereCents: 0 }])
 })
