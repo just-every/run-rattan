@@ -224,7 +224,7 @@ function checkBalances(book: Book, move: Move, opening: Opening, left: Map<strin
     const heldThere = sum(stays.filter(entry => entry.status === 'pending'))
     const owner = move.funding.find(row => row.partnerId === partnerId)?.owner
     if (dueThere && owner === 'rattan') {
-      problems.push(`partner ${partnerId} has ${usd(dueThere)} due on entries left at the source, so the incumbent must own its balance`)
+      problems.push(`partner ${partnerId} has ${usd(dueThere)} due on entries left at the source, so the incumbent must own its balance, also when the company settles it by hand`)
     }
     if (dueThere || heldThere) owedAtSource.push({ partnerId, dueCents: dueThere, pendingCents: heldThere })
     if (due !== dueCents - dueThere || held !== pendingCents - heldThere) {
