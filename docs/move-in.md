@@ -25,6 +25,8 @@ Give `rattan.migration.reconcile` totals from the old tool or finance, never fro
 
 **The owner** publishes the same terms with `rattan.programme.publish` under the same IDs, and stops the old tool at the cutoff. Publishing also asks for five answers no export holds: `eligibleCustomers`, `qualification`, `payoutSchedule`, `adjustmentRule` and `promotion`. Leave out the source ID and `evidence`.
 
+**The company’s website** has to take over from the old tool’s script at the same moment. Rattan does not watch clicks there. An old link still opens the page, but once the old script stops nothing remembers who sent the visitor and the sale earns nothing. Have the site keep the partner’s name from the link and the time of the click, and pass both on to checkout, for example in Stripe’s `client_reference_id`. If the site can still read the old script’s cookie, pass that on too until the referral window ends, so earlier clicks count. Then follow one old link to the checkout and look at what arrives.
+
 Decide who pays each balance:
 
 | `owner` | What happens |
