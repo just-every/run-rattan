@@ -20,13 +20,16 @@ const named = (book: Book, { rows }: Stage, id: string) =>
 const from = ({ manifest }: Stage) => `From ${plain(manifest.source)}, account ${plain(manifest.sourceAccount)}, up to ${day(manifest.cutoff)}`
 const total = <K extends string>(rows: Record<K, number>[], key: K) => rows.reduce((cents, row) => cents + row[key], 0)
 
-/** Who pays each partner what is owed at the switch. */
+/** Who pays each partner what is owed at the switch. An old tool makes no payment to a partner it switched off, so that balance is the company's to settle. */
 function shares(book: Book, move: Stage, funding: Funding[]) {
-  const of = (owner: string) => funding.filter(row => row.owner === owner)
+  const ended = new Set(move.rows?.partners?.filter(row => row.endedAt).map(row => row.id)), owed = funding.filter(row => row.dueCents)
+  const kind = (row: Funding) => row.owner === 'rattan' ? 'here' : ended.has(row.partnerId) ? 'ended' : 'there'
+  const sum = (of: ReturnType<typeof kind>) => { const rows = owed.filter(row => kind(row) === of); return `${usd(total(rows, 'dueCents'))} to ${count(rows.length, 'partner')}` }
+  const payer = { here: 'to be paid from here', there: 'still paid by the old tool', ended: 'not paid from here. This partner has ended, so settle it by hand if the old tool does not pay' }
   return { items: [
-    `To be paid from here: ${usd(total(of('rattan'), 'dueCents'))} to ${count(of('rattan').length, 'partner')}`,
-    `Still paid by the old tool: ${usd(total(of('incumbent'), 'dueCents'))} to ${count(of('incumbent').length, 'partner')}`,
-  ], lines: funding.map(row => `${named(book, move, row.partnerId)}: ${usd(row.dueCents)}, ${row.owner === 'rattan' ? 'to be paid from here' : 'still paid by the old tool'}`) }
+    `To be paid from here: ${sum('here')}`, `Still paid by the old tool: ${sum('there')}`,
+    ...owed.some(row => kind(row) === 'ended') ? [`Not paid from here, because the partner has ended. Settle it by hand if the old tool does not pay: ${sum('ended')}`] : [],
+  ], lines: funding.map(row => `${named(book, move, row.partnerId)}: ${row.dueCents ? `${usd(row.dueCents)}, ${payer[kind(row)]}` : 'nothing due'}`) }
 }
 
 const apply: Words = ({ book, data }) => {
