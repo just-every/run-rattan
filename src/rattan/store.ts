@@ -24,7 +24,7 @@ async function digest(text:string) {
 
 // Work through the programme one list of records at a time. The text of a whole
 // programme, held several times over, would fill a Worker long before D1 fills.
-const partsOf=({extra,...lists}:Book):[string[],unknown][]=>[
+export const partsOf=({extra,...lists}:Book):[string[],unknown][]=>[
   ...Object.entries(lists).map(([key,value]):[string[],unknown]=>[[key],value]),
   ...Object.entries(extra).map(([key,value]):[string[],unknown]=>[['extra',key],value]),
 ].filter(([,value])=>value!==undefined)

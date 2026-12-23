@@ -80,7 +80,9 @@ test('export approval follows one preparation across a shadow sale, a stale hold
     }
   }
   assert.deepEqual(before.approval.summary,after.approval.summary)
-  assert.equal((await before.approve()).code,'approval_evidence_changed')
+  // The shadow sale changes nothing in this statement, so the request made before it still stands.
+  assert.equal((await before.approve()).state,'executed')
+  assert.equal((await before.resume()).structuredContent.result.cents,prepared.cents)
   // Replace both the preparation and its later copy. Both are consistent,
   // but the evidence approved at this same revision and amount has changed.
   const original=await s.env.DB.prepare("SELECT revision FROM rattan_revisions WHERE operation='payout.prepare'").first('revision')
@@ -89,7 +91,7 @@ test('export approval follows one preparation across a shadow sale, a stale hold
   const request=args(batch)
   const fresh=await hold(s,request)
   assert.notEqual(after.approval.summary.items.at(-1),fresh.approval.summary.items.at(-1))
-  assert.deepEqual(await reservations(s),[])
+  assert.deepEqual(await reservations(s),[sensitive])
   await s.reopen()
   assert.equal((await fresh.approve()).state,'executed')
   const result=await fresh.resume()
@@ -99,7 +101,7 @@ test('export approval follows one preparation across a shadow sale, a stale hold
   assert.equal((await s.tool('workspace.revision')).structuredContent.revision,request.revision)
   assert.deepEqual([statement.status,statement.settledCents,statement.receipts],['prepared',0,[]])
   assert.deepEqual((await fresh.resume()).structuredContent,result.structuredContent)
-  assert.deepEqual(await reservations(s),[sensitive])
+  assert.deepEqual(await reservations(s),[sensitive,sensitive])
   const {results}=await s.env.DB.prepare(`SELECT event FROM agent_door_events
     WHERE json_extract(event,'$.decision_id')=? ORDER BY sequence`).bind(fresh.approval.decision_id).all()
   const events=results.map(r=>JSON.parse(r.event))

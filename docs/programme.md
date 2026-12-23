@@ -124,9 +124,21 @@ same call. Then give the owner the approval address.
 
 Collect the answer by repeating the same call. A No comes back as
 `approval_rejected` with the owner’s `reason`. A yes runs the call once, however
-often it is pressed or collected. A request ends when anything else is recorded
-first, so make no other write while one waits. A call with an old `revision` is
-refused at once and reaches nobody.
+often it is pressed or collected.
+
+Keep recording while a request waits. A sale, an introduction or another posting
+leaves it alone as long as a yes would still save exactly the same and the sums,
+partners and other claims it names are the same. What the call leaves out can
+grow in the meantime, such as commission after the last day of a payout. A
+request ends when one of these changed, when the call would now be refused, or
+when today’s totals pass a limit in company policy. The owner never says yes to
+another sum than the one they saw. Repeating the call then answers
+`approval_evidence_changed`, with what it was when you asked and what it is now.
+Tell the owner, and ask again with the current `revision` and a new
+`idempotency_key` if it is still right. A posting covers every open sale, so a
+newly credited sale changes it. `rattan.handoff.sync` ends with any other entry.
+
+A new call with an old `revision` is refused at once and reaches nobody.
 
 A company whose only rule is the open `*` can be asked before the first
 message of a kind to a customer. Rattan declares no such kind, because no tool of

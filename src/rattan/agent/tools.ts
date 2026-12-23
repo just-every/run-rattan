@@ -9,6 +9,7 @@ import { exportRevision, membershipRevision, offerRevision, payoutRevision } fro
 import { changeSelector, changeUri } from './changes.ts'
 import { recipientSignIn } from '../membership/sign-in.ts'
 import { stale } from './answers.ts'
+import { ended, heldCall, judge, type Verdict } from './held.ts'
 import { refusedData, wasAsked } from './refusal.ts'
 import { partnerRequestWords, requestWords } from './request/index.ts'
 import type { Asked } from './request/words.ts'
@@ -22,7 +23,7 @@ import { caseRead } from './cases.ts'
 import { listCases } from '../actions/cases.ts'
 import { feed } from '../actions/feed.ts'
 import { HELD_ARGUMENT_BYTES } from '../../modules/agent-door/held-payload.ts'
-import { ToolRefusal, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
+import { ToolRefusal, type ClassAndFacts, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { withMoneyDisplay, type MoneyDisplay } from '../../modules/agent-door/page-words.ts'
 import { commands as product } from '../commands.ts'
 import { eligibleAdmin, partnerTools, salesIntake } from './discovery.ts'
@@ -118,6 +119,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
   // Keep concurrent calls separate, even when they share a batch or retry key.
   const payoutBooks=new WeakMap<Data,{digest:string;asked:NonNullable<Asked['payout']>;preparation?:Admission}>()
   const asked=new WeakMap<Data,Asked&{revision:number}>()
+  const verdicts=new WeakMap<Data,{saved:string|null;verdict:Verdict}>()
   return Object.keys(commands).sort().map((name):ToolDefinition=>{
     const {readOnly,area,classes,clauses}=describe(name)
     const delegation=companyScope(name)
@@ -197,6 +199,33 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       return access
     }
     const title=titles[name]
+    type Access=Awaited<ReturnType<typeof guard>>
+    /** The statement a receipt or an inspection concerns, checked on these records. */
+    async function verify(args:Data,ctx:ToolContext,{book,data,context,revision}:Pick<Access,'book'|'data'|'context'|'revision'>) {
+      const posted=exporting?await payoutPreparation(ctx.db,revision,data.id):undefined
+      const item=posted
+        ?exportEvidence(book,data,context,posted)
+        :receiptEvidence(book,data,context)
+      const evidence=exporting
+        ?await exportRevision(item,exportStatement(book,data,context) as Data)
+        :await payoutRevision(item)
+      const payout={item,evidence}
+      payoutBooks.set(args,{digest:await programmeDigest(book),asked:payout,preparation:posted?.guard})
+      return {payout}
+    }
+    // One verified statement, independent of the size of the partner roster.
+    const measure=(book:Book,data:Data,context:Context,payout?:Asked['payout']):ClassAndFacts[]=>exporting
+      ?[{class:'sensitive',facts:{measure:1,kind:'payout statement'}}]:facts(classes,data,book,context,payout?.item)
+    /** Whether a call that was asked on older records still does the same on these. */
+    async function judged(args:Data,ctx:ToolContext,{book,data,context,snapshot}:Access,running=false) {
+      const known=verdicts.get(args)
+      if(known?.saved===snapshot.saved)return known.verdict
+      const verdict=await judge({name,title,ctx,context,data,classes,asked:args.revision,now:snapshot,running,
+        ...(requiresPayoutEvidence&&{verify:async(at,revision)=>(await verify(args,ctx,{book:at,data,context,revision})).payout}),
+        measure:(at,payout)=>measure(at,data,context,payout)})
+      verdicts.set(args,{saved:snapshot.saved,verdict})
+      return verdict
+    }
     const tool:ToolDefinition={
       name:'rattan.'+name,title,
       description:(paged?.description??descriptions[name]??title+'. Supply the operation fields in data. See the operating guide for the record format.')+
@@ -264,27 +293,27 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           }
         }
         if(!readOnly&&isCompany(context))asked.set(args,{book,data,ctx:context,revision})
+        // Other entries can land while a person decides. The request stands while it still does what they read.
+        if(!readOnly&&isCompany(context)&&args.revision!==revision){
+          const held=await heldCall(ctx)
+          if(held?.open||held?.late&&held.poll){
+            const verdict=await judged(args,ctx,access)
+            if(verdict.stands&&held.open)return verdict.classes
+            if(ctx.approvers.length)throw ended(revision)
+            if(!verdict.stands&&held.poll)throw ended(revision,verdict.change)
+          }
+          if(held)return measure(book,data,context)
+        }
         if(!requiresPayoutEvidence){
           const measured=facts(classes,data,book,context)
           if(measured.some(row=>!Number.isSafeInteger(row.facts.measure)))throw new ToolRefusal('invalid_arguments',
             'Every amount must be a whole number of US cents. Nothing was saved.',{reason:'An amount is not a whole number of cents.',next:'Correct the amount and call again. The same idempotency_key still works.'})
           return measured
         }
-        // Its summary then says that the records moved on, which ends a request that already waits.
-        if(args.revision!==revision&&!ctx.approvers.length&&await wasAsked(ctx))return facts(classes,data,book,context)
         try {
           if(args.revision!==revision)throw stale(revision)
-          const posted=exporting?await payoutPreparation(ctx.db,revision,data.id):undefined
-          const item=posted
-            ?exportEvidence(book,data,context,posted)
-            :receiptEvidence(book,data,context)
-          const evidence=exporting
-            ?await exportRevision(item,exportStatement(book,data,context) as Data)
-            :await payoutRevision(item)
-          payoutBooks.set(args,{digest:await programmeDigest(book),asked:{item,evidence},preparation:posted?.guard})
-          // One verified statement, independent of the size of the partner roster.
-          if(exporting)return [{class:'sensitive',facts:{measure:1,kind:'payout statement'}}]
-          return facts(classes,data,book,context,item)
+          const {payout}=await verify(args,ctx,access)
+          return measure(book,data,context,payout)
         } catch(error) {
           if(ctx.approvers.length)throw new ToolRefusal('approval_evidence_changed','The payout evidence changed before approval.')
           if(error instanceof ToolRefusal)throw error
@@ -310,21 +339,21 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       summary:readOnly?undefined:async(args,ctx)=>{
         // Only a new call reaches this without approvers. One an approval already holds runs as it was approved.
         if(!ctx.approvers.length)checkFields(tool,name,args)
-        const request=asked.get(args)
-        const ended={items:['The records changed after this request was made, so a yes can no longer carry it out. The agent has to ask again.']}
+        const request=asked.get(args),verdict=verdicts.get(args)?.verdict
+        const over={items:['The records changed after this request was made, so a yes would no longer do what it says. The agent has to ask again.']}
         const visible=await visibleRevision(request?{...request,context:request.ctx}:await guard(args,ctx))
         // Never ask a person about a call that can no longer run.
-        if(args.revision!==visible){
-          if(await wasAsked(ctx))return ended
+        if(args.revision!==visible&&!verdict?.stands){
+          if(await wasAsked(ctx))return over
           throw stale(visible)
         }
         if(!request)return partnerRequestWords(name,title,(args.data??{}) as Data)
         const {revision:_,...call}=request
         let shown
         try {
-          shown=await requestWords(name,title,{...call,payout:payoutBooks.get(args)?.asked})
+          shown=verdict?.stands?verdict.words:await requestWords(name,title,{...call,payout:payoutBooks.get(args)?.asked})
         } catch(error) {
-          if(await wasAsked(ctx))return ended
+          if(await wasAsked(ctx))return over
           throw refusedData(name,true,error)
         }
         // One row keeps the call beside the words the person reads.
@@ -354,7 +383,10 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           if(fixedRead.snapshot!==proof.snapshot)throw cohortBinding.changed(ctx,revision)
           return cohortPage(snapshot,input,reader)
         }}:commands
-        if(!readOnly&&args.revision!==visible)throw stale(visible)
+        if(!readOnly&&args.revision!==visible){
+          if(!ctx.approvers.length||!isCompany(context))throw stale(visible)
+          if(!(await judged(args,ctx,access,true)).stands)throw ended(revision)
+        }
         const subject=delegate??(!readOnly&&ctx.consent?(await businessMember?.(ctx.person))?.id:null)
         const admission=readOnly?undefined:writeAuthority(ctx,subject??null,context.role==='delegate')
         if(requiresPayoutEvidence&&admission){
@@ -405,6 +437,15 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           ctx.emit(tool.name,await changeUri(ctx.operationId,name,committedRevision,subject??null,context,data))
         }
         return {result:JSON.parse(JSON.stringify({...response,...(signIn&&{recipientSignIn:signIn})})),fixedRead}
+      }
+    }
+    const {run}=tool
+    // Another entry can land between the last check and this write. The person said yes once, so look again.
+    tool.run=async(args,ctx)=>{
+      for(let tries=!readOnly&&ctx.approvers.length?3:1;;tries--){
+        try { return await run(args,ctx) } catch(error) {
+          if(tries<2||!(error instanceof ToolRefusal&&['conflict','revision_conflict'].includes(error.code)))throw error
+        }
       }
     }
     const units=displayUnits[name]

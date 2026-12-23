@@ -98,10 +98,10 @@ test('a No reaches the agent with its reason and a Yes acts once, also pressed t
   assert.deepEqual(one.structuredContent, two.structuredContent)
   assert.equal((await book()).facts.filter(fact => fact.id === 'pay-101').length, 1)
 
-  // The records moved on, so a yes to the other request can no longer run it. Today says so and a No still closes it.
-  assert.equal((await second.today()).state, 'ended')
-  const late = await second.yes()
-  assert.deepEqual([late.approval.state, late.approval.code], ['refused', 'approval_evidence_changed'])
+  // The records moved on, and a yes to the other request still does what it says, so it waits and runs.
+  assert.equal((await second.today()).state, 'pending')
+  assert.equal((await second.yes()).approval.state, 'executed')
+  assert.equal((await book()).decisions.at(-1).saleId, 'pay-2')
   const old = await s.tool('claim.resolve', { ...second.input, idempotency_key: 'asked-too-late' })
   assert.equal(failure(old).code, 'revision_conflict', 'A call that can no longer run never reaches the owner')
 
