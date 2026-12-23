@@ -17,7 +17,8 @@ test('the owner reads the partners, the sums, the sales and the day of each mone
   const lab = await asking(t), { agreed } = lab
   const { publish, north, claim, sales: billing } = await recorded(lab)
   assert.equal(publish.title, 'Publish partner terms')
-  for (const line of ['Partners earn 10% of what the customer pays, after discounts and refunds and without tax', 'Programme Agencies, in force from 2026-01-01'])
+  for (const line of ['Partners earn 10% of what the customer pays, after discounts and refunds and without tax', 'Programme Agencies, in force from 2026-01-01',
+    'A partner earns under these terms from their own start, which is recorded for each partner'])
     assert.ok(publish.lines.includes(line), line)
   assert.deepEqual(north, { title: 'Set up or change a partner’s agreement and access', subject: 'North Agency',
     text: 'finance@north.example sees earnings and statements\nsales@north.example can submit introductions',

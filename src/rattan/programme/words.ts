@@ -34,6 +34,7 @@ function lines(t: ProgrammeTerms): string[] {
     `What partners must tell people: ${t.disclosure}`,
     `How they may promote it: ${t.promotion}`,
     `Programme ${t.programme}, in force from ${t.effectiveAt.slice(0, 10)}`,
+    'A partner earns under these terms from their own start, which is recorded for each partner',
   ]
 }
 
