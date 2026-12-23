@@ -95,7 +95,7 @@ review, the call runs and returns a result and `_meta["com.runeditrun/review"].i
 Only chosen reviewers can inspect and mark the review in `/agents`. Approval
 holds the call (`input_required` on MCP 2026-07-28). Keep the arguments and key,
 give the supplied URL to the designated person and resume with the returned
-`requestState` after their decision. Never approve your own work. Respect Pause, Stop, revocation and every no-send choice.
+`requestState` after their decision. When the answer carries `business_request`, [tell the owner’s Business](#bring-a-request-to-the-owner) first. Never approve your own work. Respect Pause, Stop, revocation and every no-send choice.
 Leave provider sign-ins and approvals, account creation, payments, paid plans and
 legal commitments to the owner. A prepared packet grants no delivery authority.
 Verify source identity and consent separately before acting.
@@ -110,6 +110,34 @@ the recording sponsor as `recordedBy`. It enters no new agreement. A receipt
 changes the recorded balance and initiates no payment. Only an owner sponsor
 can publish agreed terms. Only the recipient can assent in their session,
 and only the partner’s own authorised contact can dispute its outcome.
+
+### Bring a request to the owner
+
+A held call that only the owner can answer carries `business_request` under
+`_meta["com.runeditrun/business-request"]`, with `tool` and `arguments`. Pass the
+arguments once, unchanged, to that tool at the company’s Business. The request
+then stands on the owner’s Today with its title, the partners, the sums in USD, the
+sales behind them and the day. A credit decision, a posting or a payout lists each
+sale. The field is missing when somebody else may have to answer: the policy names a
+second approver, or `sponsor` in one rule and `role:owner` in another for the
+same call. Then give the owner the approval address.
+
+Collect the answer by repeating the same call. A No comes back as
+`approval_rejected` with the owner’s `reason`. A yes runs the call once, however
+often it is pressed or collected. A request ends when anything else is recorded
+first, so make no other write while one waits. A call with an old `revision` is
+refused at once and reaches nobody.
+
+A company whose only rule is the open `*` can be asked before the first
+message of a kind to a customer. Rattan declares no such kind, because no tool of
+Rattan sends a message:
+
+| What reaches a partner or customer | Who sends it | Asked first |
+| --- | --- | --- |
+| Invitation mail | The owner, from `/app/partners/access` in their own session | Nothing new. The owner sends it |
+| Sign-in mail | Follows when that person asks to sign in | Nothing new |
+| `rattan.partner.invite` | Nobody. It prepares the invitation or records its delivery | The call itself, as policy says |
+| `rattan.handoff.assign` | Nobody. It reserves one step the agent then carries out in another tool | The call itself, as policy says. The other tool has its own rules |
 
 ### Synthetic integration handoff for SD and PR
 
@@ -874,8 +902,8 @@ initiates payment in finance.
 
 3. Each fresh inspection counts as one sensitive record. Three inspections
    of a USD 15 batch use three sensitive records, zero recipients and zero
-   money allowance. In `/agents`, check the batch ID, mode, full prepared
-   amount (1500 USD cents and USD 15.00) and evidence revision. A partial
+   money allowance. In the request, check the partner, the full prepared
+   amount (USD 15.00), the last day and the evidence version. A partial
    settlement changes the evidence while the prepared amount stays the same.
    Review follows inspection. Approval holds the statement until the chosen
    person agrees to this inspection alone.
@@ -975,7 +1003,7 @@ independently verify the result before continuing.
    towards a matching daily limit, even if only 400 cents settled. Other
    operations under that rule also count. Respect review and approval.
    In approvals and reviews, compare **Financial actions** (USD 15.00 for
-   the full batch) with the event (400 USD cents for this partial receipt).
+   the full batch) with the event (Paid: USD 4.00 for this partial receipt).
    An approval covers only this recording against the evidence reviewed.
 5. After a lost reply, repeat identical arguments and key. Current policy and
    access still apply. A completed replay is historical and reserves no new

@@ -1,42 +1,42 @@
-import { commands } from '../../commands.ts'
 import { namedSales } from '../../many-sales.ts'
 import type { Book, Data, Fact } from '../../model.ts'
-import { byMode, count, day, listed, modeNote, partnerName, plain, saleWords, sum, usd, type Asked, type Words } from './words.ts'
+import { byMode, count, day, listed, modeNote, partnerName, plain, recorded, saleWords, sum, usd, type Tried, type Words } from './words.ts'
 
 const holder = (book: Book, claimId: unknown) => {
   const claim = book.claims.find(row => row.id === claimId)
   return claim ? partnerName(book, claim.partnerId) : 'nobody'
 }
 
-/** Run the command on a copy, so the person reads the outcome their yes gives and never a call that cannot run. */
-async function outcomes({ book, data, ctx }: Asked, name: string) {
-  const after = structuredClone(book)
-  const result = await commands[name](after, data, ctx) as Data
+function outcomes({ data, result }: Tried) {
   const many = namedSales(data)
   const rows = many ? result.sales as Data[] : [result]
   const refused = many ? result.refused as { saleId: string; reason: string }[] : []
-  return { after, ids: many ?? [String(data.saleId)], rows: new Map(rows.map(row => [row.saleId, row])),
+  return { ids: many ?? [String(data.saleId)], rows: new Map(rows.map(row => [row.saleId, row])),
     refused: new Map(refused.map(row => [row.saleId, row.reason])) }
 }
 
 function saleList(book: Book, ids: string[], refused: Map<string, string>, outcome: (id: string) => string) {
-  const recorded = new Map(book.facts.filter(fact => fact.kind === 'sale').map(fact => [fact.id, fact]))
-  const known = ids.flatMap(id => recorded.get(id) ?? [])
+  const saleOf = (id: string) => {
+    const fact = recorded(book).get(id)
+    return fact?.kind === 'sale' ? fact : undefined
+  }
+  const taken = ids.flatMap(id => refused.has(id) ? [] : saleOf(id) ?? [])
   return {
-    totals: known.length ? byMode(known, sales => `${count(sales.length, 'sale')}, ${usd(sum(sales))} in all`) : ['No recorded sale'],
+    totals: [...taken.length ? byMode(taken, sales => `${count(sales.length, 'sale')}, ${usd(sum(sales))} in all`) : ['No recorded sale'],
+      ...refused.size ? [`Left out, with the reason below: ${count(refused.size, 'sale')}`] : []],
     ...listed(ids.map(id => {
-      const sale = recorded.get(id), reason = refused.get(id)
+      const sale = saleOf(id), reason = refused.get(id)
       if (!sale) return `${plain(id)}: no payment is recorded under this ID, so nothing is credited for it`
       return saleWords(sale) + (reason === undefined ? outcome(id) : `, left out: ${plain(reason)}`)
     })),
   }
 }
 
-const resolve: Words = async asked => {
-  const { book, data } = asked, { ids, rows, refused } = await outcomes(asked, 'claim.resolve')
-  const before = new Map(book.decisions.map(row => [row.saleId, holder(book, row.claimId)]))
+const resolve: Words = tried => {
+  const { book, data } = tried, { ids, rows, refused } = outcomes(tried)
+  const before = new Map(book.decisions.map(row => [row.saleId, row.claimId]))
   const { totals, ...list } = saleList(book, ids, refused, id => {
-    const now = holder(book, rows.get(id)?.claimId), until = before.get(id)
+    const now = holder(book, rows.get(id)?.claimId), until = before.has(id) ? holder(book, before.get(id)) : undefined
     return `, credit to ${now}` + (until !== undefined && until !== now ? `, until now to ${until}` : '')
   })
   const act = !Object.hasOwn(data, 'claimId') ? 'Resolve referral credit under existing terms. No commission is posted yet.'
@@ -44,8 +44,8 @@ const resolve: Words = async asked => {
   return { ...data.saleIds ? {} : { target: { id: String(data.saleId) } }, items: [act, ...totals], ...list }
 }
 
-const inspect: Words = async asked => {
-  const { book, data } = asked, { after, ids, rows, refused } = await outcomes(asked, 'tracking.inspect')
+const inspect: Words = tried => {
+  const { book, data, after } = tried, { ids, rows, refused } = outcomes(tried)
   const { totals, ...list } = saleList(book, ids, refused, id => {
     const { status, claimId, reason } = rows.get(id) ?? {}
     return status === 'attributed' ? `, referred by ${holder(after, claimId)}`
@@ -59,26 +59,27 @@ const facts: Record<Fact['kind'], [string, string]> = {
   sale: ['Sale', 'sale'], refund: ['Refund', 'refund'], dispute: ['Disputed payment', 'disputed payment'],
   won: ['Dispute won', 'dispute won'], lost: ['Dispute lost', 'dispute lost'],
 }
-const reconcile: Words = async ({ book, data, ctx }) => {
-  const after = structuredClone(book)
-  await commands['source.reconcile'](after, data, ctx)
-  const known = new Map(book.facts.map(fact => [fact.id, fact]))
-  const sent = (data.facts ?? []) as Fact[], references = (data.references ?? []) as Data[]
+const reconcile: Words = ({ book, data, after }) => {
+  const known = recorded(book), counted = recorded(after)
+  // A payment sent twice, or recorded before, is saved once and must not add to the sums.
+  const sent = [...new Map(((data.facts ?? []) as Fact[]).map(fact => [fact.id, fact])).values()], fresh = sent.filter(fact => !known.has(fact.id))
+  const references = (data.references ?? []) as Data[]
   const corrections = (data.corrections ?? []) as { id: string; cents: number; reason: string }[]
   const corrected = corrections.map(({ id, cents, reason }) => {
     const fact = known.get(id)
     return `${cents ? 'Correct' : 'Withdraw'} ${plain(id)}${fact ? ` from ${plain(fact.customer)}, ${usd(fact.cents)}` : ''} to ${usd(cents)}. Reason: ${plain(reason)}`
   })
-  const recorded = sent.map(fact => `${facts[fact.kind][0]} ${plain(fact.id)}: ${usd(fact.cents)}, ${plain(fact.customer)}, ` +
+  const lines = sent.map(fact => `${facts[fact.kind][0]} ${plain(fact.id)}: ${usd(fact.cents)}, ${plain(fact.customer)}, ` +
     `${plain(fact.offering)}, ${day(fact.occurredAt)}${fact.kind === 'sale' ? '' : `, on sale ${plain(fact.saleId)}`}${modeNote(fact.mode)}` +
-    (known.has(fact.id) ? ', already recorded' : ''))
+    (known.has(fact.id) ? ', already recorded' : counted.has(fact.id) ? '' : ', counts once its sale is recorded'))
   return { target: { id: plain(data.sourceId ?? 'billing') }, items: [
     'Record what billing already shows. No charge or refund is issued.',
-    ...(Object.keys(facts) as Fact['kind'][]).flatMap(kind => byMode(sent.filter(fact => fact.kind === kind), rows =>
+    ...(Object.keys(facts) as Fact['kind'][]).flatMap(kind => byMode(fresh.filter(fact => fact.kind === kind), rows =>
       `${count(rows.length, facts[kind][1], kind === 'won' || kind === 'lost' ? facts[kind][1] : undefined)}, ${usd(sum(rows))} in all`)),
+    ...fresh.length < sent.length ? [`Already recorded and not counted again: ${sent.length - fresh.length}`] : [],
     ...corrections.length ? [`Correct or withdraw recorded amounts: ${corrections.length}`] : [],
     ...references.length ? [`Link ${count(references.length, 'reference')} from the CRM or from settlements`] : [],
-  ], ...listed([...corrected, ...recorded]) }
+  ], ...listed([...corrected, ...lines]) }
 }
 
 /** An introduction and what is known about it. */

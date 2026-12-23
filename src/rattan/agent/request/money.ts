@@ -1,12 +1,11 @@
-import { plan } from '../../commission/ledger.ts'
-import { commands } from '../../commands.ts'
-import type { Book, Fact } from '../../model.ts'
+import type { Book, Fact, Line } from '../../model.ts'
 import { progress, type Row } from '../../payout/ledger.ts'
-import { byMode, count, day, listed, modeNote, partnerName, plain, sum, usd, type Words } from './words.ts'
+import { byMode, count, day, listed, modeNote, partnerName, plain, recorded, sum, usd, type Words } from './words.ts'
 
-const post: Words = ({ book }) => {
-  const { lines, issues } = plan(book), facts = new Map(book.facts.map(fact => [fact.id, fact]))
-  const partners = [...new Set(lines.map(line => line.partnerId))]
+const post: Words = ({ book, result }) => {
+  const { lines, issues } = result as { lines: Line[]; issues: { saleId: string; reason: string }[] }, facts = recorded(book)
+  const partners = [...new Set(lines.map(line => line.partnerId))], posted = new Set(lines.map(line => line.saleId))
+  const left = issues.filter(issue => !posted.has(issue.saleId)), doubtful = issues.filter(issue => posted.has(issue.saleId))
   const sales = (rows: { saleId: string }[]) => count(new Set(rows.map(row => row.saleId)).size, 'sale')
   return { target: { id: 'programme' }, items: [
     'Post earned commissions and adjustments. No funds move.',
@@ -14,14 +13,16 @@ const post: Words = ({ book }) => {
     ...partners.slice(0, 20).flatMap(id => byMode(lines.filter(line => line.partnerId === id), rows =>
       `${partnerName(book, id)}: ${usd(sum(rows))} for ${sales(rows)}`)),
     ...partners.length > 20 ? [`and ${count(partners.length - 20, 'more partner')}, listed below by sale`] : [],
-    ...issues.length ? [`Left out until resolved: ${sales(issues)}`] : [],
+    ...doubtful.length ? [`Posted although something is open: ${sales(doubtful)}`] : [],
+    ...left.length ? [`Left out until resolved: ${sales(left)}`] : [],
   ], ...listed([
+    ...doubtful.map(issue => `Check first: sale ${plain(issue.saleId)}. ${plain(issue.reason, 1000)}`),
     ...lines.map(line => {
       const fact = facts.get(line.factId), what = fact && fact.kind !== 'sale' ? `, ${line.reason.toLowerCase()} on` : ' on'
       return `${partnerName(book, line.partnerId)}: ${usd(line.cents)}${what} sale ${plain(line.saleId)}` +
         `${fact ? ` from ${plain(fact.customer)}, ${usd(fact.cents)}` : ''}, ${day(line.occurredAt)}, payable from ${day(line.maturesAt)}${modeNote(line.mode)}`
     }),
-    ...issues.map(issue => `Left out: sale ${plain(issue.saleId)}. ${plain(issue.reason)}`),
+    ...left.map(issue => `Left out: sale ${plain(issue.saleId)}. ${plain(issue.reason, 1000)}`),
   ]) }
 }
 
@@ -32,18 +33,16 @@ const holds: Record<NonNullable<Row['hold']>, string> = {
   'nonpositive-balance': 'refunds are as large as the commission', 'below-minimum': 'below the smallest payout',
 }
 function rowWords(book: Book, row: Row) {
-  const sale = book.facts.find(fact => fact.id === row.saleId)
+  const sale = recorded(book).get(row.saleId)
   return `Sale ${plain(row.saleId)}${sale ? ` from ${plain(sale.customer)}, ${usd(sale.cents)}` : ''}, ${day(row.occurredAt)}: ${usd(row.remainingCents)}` +
     (row.hold ? `, not in this payout: ${holds[row.hold]}` : '')
 }
 const payoutName = (book: Book, { partnerId, mode, cents }: { partnerId: string; mode: Fact['mode']; cents: number }) =>
   `${partnerName(book, partnerId)}, ${mode} payout of ${usd(cents)}`
 
-const prepare: Words = async ({ book, data, ctx }) => {
-  // The same preparation on a copy. It names every sum the yes would fix.
-  const result = await commands['payout.prepare'](structuredClone(book), data, ctx) as {
-    partnerId: string; mode: Fact['mode']; cents: number; cutoff: string; offsetCents: number; lines: Row[]; withheld: Row[]
-  }
+type Prepared = { partnerId: string; mode: Fact['mode']; cents: number; cutoff: string; offsetCents: number; lines: Row[]; withheld: Row[] }
+const prepare: Words = ({ book, data, result: prepared }) => {
+  const result = prepared as Prepared
   const held = result.withheld.reduce((total, row) => total + row.remainingCents, 0)
   return { target: { id: String(data.id), name: payoutName(book, result) }, items: [
     'Stage a batch without submitting a payment.',

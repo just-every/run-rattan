@@ -1,5 +1,5 @@
 import { readPlan } from '../../actions/sources.ts'
-import { records, type Invite } from '../../membership/records.ts'
+import { ownerEmail, records, type Invite } from '../../membership/records.ts'
 import type { Data } from '../../model.ts'
 import { termsInWords } from '../../programme/words.ts'
 import { count, day, listed, partnerName, plain, type Words } from './words.ts'
@@ -8,9 +8,12 @@ const sees = (role: unknown) => role === 'finance' ? 'sees earnings and statemen
 const contactList = (value: unknown) => listed((Array.isArray(value) ? value as Data[] : [])
   .map(contact => `${plain(contact?.email)} ${sees(contact?.role)}`))
 
-// The owner's yes covers every rule, so the request shows them all.
-const publish: Words = ({ data }) => ({ target: { id: String(data.id) }, items: [
-  'Publish these partner terms. No partner is told and no money moves.', ...termsInWords(data).map(line => plain(line, 1000))] })
+// The owner's yes covers every rule, so the request shows them all. Today cuts a line after 1,000 characters.
+const publish: Words = ({ data }) => {
+  const rules = termsInWords(data).map(line => plain(line, Infinity)), short = (line: string) => line.length <= 1000
+  return { target: { id: String(data.id) }, items: ['Publish these partner terms. No partner is told and no money moves.', ...rules.filter(short)],
+    ...listed(rules.filter(line => !short(line))) }
+}
 
 const invite: Words = ({ book, data }) => {
   const saved = records(book).find((row): row is Invite => row.kind === 'invite' && row.id === data.id)
@@ -22,7 +25,7 @@ const invite: Words = ({ book, data }) => {
     ...offer.expiresAt === undefined ? [] : [`Open until ${day(offer.expiresAt)}`]] }
 }
 
-const membership: Words = ({ book, data }) => {
+const membership: Words = ({ book, data, after }) => {
   const id = String(data.applicationId === undefined ? data.id : data.partnerId)
   const target = { id: String(data.id ?? data.applicationId), name: plain(data.name ?? partnerName(book, id)) }
   if (data.applicationId !== undefined) return { target: { ...target, email: plain(data.email) }, items: [
@@ -36,7 +39,13 @@ const membership: Words = ({ book, data }) => {
     ...data.endedAt === undefined ? [] : [`Ended on ${day(data.endedAt)}`]], ...contactList(data.contacts) }
   if (data.endedAt !== undefined) return { target, items: [
     'End this partner’s membership. Its contacts lose access. Commission already earned stays owed.', `Ended on ${day(data.endedAt)}`] }
-  return { target, items: ['Change who has access for this partner. The contacts listed replace the present ones.'], ...contactList(data.contacts) }
+  const [owner, next] = [ownerEmail(book, id), ownerEmail(after, id)]
+  return { target: { ...target, name: partnerName(book, id) }, items: [
+    data.contacts === undefined ? 'Change the details of this partner. Who has access stays the same.'
+      : 'Change who has access for this partner. The contacts listed replace the present ones.',
+    ...partnerName(after, id) === partnerName(book, id) ? [] : [`New name: ${partnerName(after, id)}`],
+    ...next === owner ? [] : [`Looked after by ${plain(next)}${owner ? `, until now by ${plain(owner)}` : ''}`],
+  ], ...contactList(data.contacts) }
 }
 
 const assign: Words = ({ book, data }) => {

@@ -1,5 +1,31 @@
 # Rattan changes
 
+## 0.1.33 · 2026-12-23
+
+A payout, a list of sales or any other call that needs your yes now reaches you. Before, your agent was only told to wait, and nothing told you. Its answer now carries business_request. Your agent passes that on once to your Business, which puts the request on your Today. You read a plain title, the partners, the sums in US dollars, each sale behind them and the day, and answer there or on the tool’s own page. A No reaches the agent with your reason. A yes runs the call once, also when it is pressed twice.
+
+For an agent: when a held answer carries business_request, pass its arguments once, unchanged, to the tool it names at the company’s Business. Then repeat the same call to collect the answer. Without business_request, give the owner the approval address. A call with an old revision is now refused at once and reaches nobody. So are most calls that Rattan would refuse after the yes. One export may now be 8 MB, or 1.8 MB when the owner is asked first. Before, it was 1 MB. Rattan sends no message to a customer by a tool, so no tool asks about a first message. See [Bring a request to the owner](https://github.com/just-every/run-rattan/blob/v0.1.33/docs/programme.md#bring-a-request-to-the-owner).
+
+There is no new grant, and no existing grant gains anything. List the tools again, because their descriptions changed. The owner still answers each request, publishes the terms, gives partners sign-in access and makes every payment. Rattan records payments and moves no money.
+
+No way in from another tool has been tried with a real export, so compare first. Whole moves from Rewardful and PartnerStack were tested with invented programmes. FirstPromoter was tested with invented rows only, and other tools not at all.
+
+No known fault loses a record or money. These cases need care:
+
+- A request that waits for a yes ends when anything else is recorded first. Nothing runs and the agent has to ask again, so answer it before entering more.
+- A request reaches Today only when the owner alone can answer it and the agent acts for the owner. If one rule names the sponsor and another the owner for the same call, it stays on the tool’s own page. Name the same person in both.
+- The answer to the agent now names the amount your policy measures, which is every sale and commission on record. It did not before.
+- A batch was paid in part, its remainder moved to a later batch, and then the bank sends the first part back. Rattan refuses that return. Pay the same amount again in finance and keep the bank’s line. The transfer already recorded then stands for that payment.
+- Under introduction-first terms, a checkout with one partner’s code and another’s link credits nobody. For links and codes use terms with code or first.
+- rattan.migration.preview does not warn when two partners claim one customer. Compare the credited partner of such customers with the old tool before the move goes live.
+- A payment made outside Rattan to a partner who has left cannot be recorded. Keep the bank’s line. Rattan still does not pay the old balances of disabled partners.
+- The invitation mail names Rattan and not your company. Tell the partner to expect it.
+- A saved copy of a deployed database holds every record, but a large one cannot be put back with one command. The runbook shows how to check. Note the restore point first.
+
+One new migration, 0053_agent_standing_approvals.sql, only adds a table. It must be applied before the new version answers, which rer deploy does. Before upgrading, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.33/OPERATIONS.md#back-up-the-deployed-database), then answer the requests that wait. After the update a No still closes one, but a yes to a change runs nothing and the agent has to ask again. Close writes and drain old writers while you update.
+
+To undo, first answer waiting requests. Then restore signed v0.1.32 with matching source and keys on the same store and leave the new table in place. Nothing is converted, and v0.1.32 read the same programme. It replays what was approved here. A request asked here and still open can be refused there, but a yes there runs nothing and ends it. One left alone waits again after you return and then runs once. v0.1.32 tells nobody about a new request, so look at /agents yourself. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+
 ## 0.1.32 · 2026-12-23
 
 One yes from the owner can now cover a list of 1 to 100 sales. The request shows each sale with its customer, amount, date and the partner who gets the credit, and the total. A wrong sale is left out with its reason and the others go on. Sending the list again credits nothing twice. A partner is also paid what is due although a newer sale was refunded inside its hold. Before, that refund held back the whole balance.

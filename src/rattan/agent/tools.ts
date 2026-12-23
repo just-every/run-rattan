@@ -21,6 +21,7 @@ import { listDisputes } from '../decision/disputes.ts'
 import { caseRead } from './cases.ts'
 import { listCases } from '../actions/cases.ts'
 import { feed } from '../actions/feed.ts'
+import { HELD_ARGUMENT_BYTES } from '../../modules/agent-door/held-payload.ts'
 import { ToolRefusal, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { withMoneyDisplay, type MoneyDisplay } from '../../modules/agent-door/page-words.ts'
 import { commands as product } from '../commands.ts'
@@ -28,7 +29,7 @@ import { eligibleAdmin, partnerTools, salesIntake } from './discovery.ts'
 import { companyScope, writeAuthority } from './authority.ts'
 import { type Admission, AuthorityChanged, Conflict, current, execute, payoutPreparation, programmeDigest } from '../store.ts'
 import { isCompany, scope } from '../access.ts'
-import { Closed, type Data, type Commands } from '../model.ts'
+import { Closed, type Book, type Context, type Data, type Commands } from '../model.ts'
 import { describe, facts, rosterMeasure } from './catalogue.ts'
 import { checkFields, dataSchema } from './fields.ts'
 import { descriptions as moving } from '../migration/guide.ts'
@@ -133,6 +134,14 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       return readsOffer&&(data.inviteId!==undefined||data.applicationId!==undefined)
         ? {inviteId:data.inviteId,applicationId:data.applicationId} : null
     }
+    /** A partner's revision covers its own records only, so changes to other partners neither show nor stop its call. */
+    function partnerRevision(context:Context,data:Data){
+      if(isCompany(context))return
+      const source=offerInput(data)
+      return (book:Book)=>source?offerRevision(book,source,context):membershipRevision(book,context)
+    }
+    const visibleRevision=async({context,data,book,revision}:{context:Context;data:Data;book:Book;revision:number})=>
+      await partnerRevision(context,data)?.(book)??revision
     async function authorize(args:Data,ctx:ToolContext) {
       const person=await readPerson(ctx.person.id)
       if (!person?.active||person.id!==ctx.person.id||person.role!==ctx.person.role||person.email!==ctx.person.email) throw new ToolRefusal('forbidden',
@@ -255,7 +264,12 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           }
         }
         if(!readOnly&&isCompany(context))asked.set(args,{book,data,ctx:context,revision})
-        if(!requiresPayoutEvidence)return facts(classes,data,book,context)
+        if(!requiresPayoutEvidence){
+          const measured=facts(classes,data,book,context)
+          if(measured.some(row=>!Number.isSafeInteger(row.facts.measure)))throw new ToolRefusal('invalid_arguments',
+            'Every amount must be a whole number of US cents. Nothing was saved.',{reason:'An amount is not a whole number of cents.',next:'Correct the amount and call again. The same idempotency_key still works.'})
+          return measured
+        }
         // Its summary then says that the records moved on, which ends a request that already waits.
         if(args.revision!==revision&&!ctx.approvers.length&&await wasAsked(ctx))return facts(classes,data,book,context)
         try {
@@ -297,14 +311,15 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         // Only a new call reaches this without approvers. One an approval already holds runs as it was approved.
         if(!ctx.approvers.length)checkFields(tool,name,args)
         const request=asked.get(args)
-        if(!request)return partnerRequestWords(name,title,(args.data??{}) as Data)
-        const {revision,...call}=request
         const ended={items:['The records changed after this request was made, so a yes can no longer carry it out. The agent has to ask again.']}
+        const visible=await visibleRevision(request?{...request,context:request.ctx}:await guard(args,ctx))
         // Never ask a person about a call that can no longer run.
-        if(args.revision!==revision){
+        if(args.revision!==visible){
           if(await wasAsked(ctx))return ended
-          throw stale(revision)
+          throw stale(visible)
         }
+        if(!request)return partnerRequestWords(name,title,(args.data??{}) as Data)
+        const {revision:_,...call}=request
         let shown
         try {
           shown=await requestWords(name,title,{...call,payout:payoutBooks.get(args)?.asked})
@@ -312,6 +327,11 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           if(await wasAsked(ctx))return ended
           throw refusedData(name,true,error)
         }
+        // One row keeps the call beside the words the person reads.
+        const bytes=new TextEncoder().encode(JSON.stringify([args,shown])).length
+        if(bytes>HELD_ARGUMENT_BYTES&&!await wasAsked(ctx))throw new ToolRefusal('held_call_too_large',
+          `A person must approve this call. Together with what they have to read it is ${bytes} bytes, and at most ${HELD_ARGUMENT_BYTES} fit. Nothing ran and nobody was asked.`,
+          {max_bytes:HELD_ARGUMENT_BYTES,sent_bytes:bytes,next:'Shorten it, or send it in smaller parts, each with its own idempotency_key.'})
         // Company limits compare the whole programme. A person would read that figure as the price of this one action.
         return requiresPayoutEvidence||!isCompanyAmount(classes)?shown:{...shown,items:[...shown.items??[],
           'The policy amount adds up every sale and commission on record in US dollars. It is not what this action costs.']}
@@ -319,10 +339,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       async run(args,ctx){
         const access=await guard(args,ctx)
         const {context,data,book,revision,snapshot,delegate}=access
-        const source=offerInput(data)
-        const scoped=isCompany(context)?undefined:(snapshot:typeof book)=>
-          source?offerRevision(snapshot,source,context):membershipRevision(snapshot,context)
-        const visible=scoped?await scoped(book):revision
+        const scoped=partnerRevision(context,data)
+        const visible=await visibleRevision(access)
         // Check a cohort revision only after policy admits the read.
         const binding=projection(args)?cohortBinding:paged
         if(binding&&args.revision!==undefined&&args.revision!==revision)throw binding.changed(ctx,revision)

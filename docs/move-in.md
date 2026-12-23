@@ -1,6 +1,16 @@
 # Move an existing programme
 
-An agent can move a programme from Rewardful, FirstPromoter, PartnerStack or another tool with five signed tools. Their descriptions list every field. Partners keep their customers, terms, codes, unpaid balances and the links on your own domain. A link on the old tool’s domain stays behind. The owner makes two decisions: publishing the terms and stopping the old tool. This was tested with one invented Rewardful programme, so rehearse with your own export first. `rattan.migration.preview` changes nothing live.
+An agent can move a programme from Rewardful, FirstPromoter, PartnerStack or another tool with five signed tools. Their descriptions list every field. Partners keep their customers, terms, codes, unpaid balances and the links on your own domain. A link on the old tool’s domain stays behind. The owner makes two decisions: publishing the terms and stopping the old tool. `rattan.migration.preview` changes nothing live.
+
+No way in has been tried with a real export yet, so compare first. Step 2 does that, before anything goes live.
+
+| Way in | Tried with |
+| --- | --- |
+| Rewardful | Invented programmes, through a whole move and the next week |
+| PartnerStack | An invented programme, through a whole move |
+| FirstPromoter | Invented rows only, not a whole move |
+| Another tool | Nothing. Map its columns to the fields the tools list |
+| Shadow close of one sale and refund, at `/app/import` | Invented rows only |
 
 ## 1. Look
 
@@ -8,7 +18,7 @@ Get the export and pick a cutoff, such as the end of a month in UTC. Rewardful s
 
 Send everything to `rattan.migration.preview`. Fix each row in `issues`. `droppedColumns` lists columns nothing read. `carry` shows whether the move would work, what would arrive and each problem by record. `carry` appears once `issues` is empty. Correct the rows and send them again under the same IDs until you reconcile.
 
-The export must fit in one call of 1 MB. CSV strings take less room than lists of objects. The programme itself can go on growing after the move.
+The export must fit in one call. A call can carry 8 MB, or 1.8 MB with the owner’s request when your policy asks the owner first. CSV strings take less room than lists of objects. The programme itself can go on growing after the move.
 
 - Set `noContact` and `email` on a partner who asked to be left alone. They keep earning, and `rattan.partner.invite` refuses that person under any ID.
 - Set `endedAt` on a disabled partner and list their claims in `leave`. Set their links and codes to `retain`. `carry.endedButEarning` names ended partners whose customers would still earn. `owedAtSource` names money those claims already earned. Rattan will not pay it, so settle it with the partner before the old tool closes. Name `incumbent` as the owner of that balance, also when you pay it by hand.

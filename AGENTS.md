@@ -35,6 +35,8 @@ and the [migration tools](docs/programme.md#move-an-existing-programme) for an i
 
 ## Work on Rattan
 
+Before an update, [back up the deployed database](OPERATIONS.md#back-up-the-deployed-database) yourself.
+
 Check [company delegation](docs/programme.md#company-delegation) before using
 the signed door. Business currently signs only for the owner. Use the primary
 scope. Conditional admin pairs require separate signed roster support. Respect no-send decisions and keep

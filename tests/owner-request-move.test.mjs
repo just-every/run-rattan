@@ -1,7 +1,7 @@
 // Leaving another tool: the owner reads who is owed what, and who pays it, before each yes.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { asking } from './owner-request.mjs'
+import { asking, failure } from './owner-request.mjs'
 
 const at = day => `2026-${day}T00:00:00Z`
 const extent = { offering: 'product', termsId: 'plan' }
@@ -20,10 +20,12 @@ const rows = {
 const selection = { migrationId: 'move', reconciliationId: 'close' }
 
 test('the owner reads what each partner is owed and who pays it before a move, a switch and the way back', async t => {
-  const { agreed } = await asking(t)
+  const lab = await asking(t), { agreed } = lab
   const preview = await agreed('migration.preview', { migrationId: 'move', source: 'rewardful', sourceAccount: 'acme', snapshotId: 'export-1', cutoff: at('02-28'), currency: 'USD',
     environment: 'live', snapshotEvidence: 'archive/1', authorityEvidence: 'owner/agreed', gaps: [{ kind: 'historic-click-gap', evidence: 'old/none' }], rows })
   assert.deepEqual([preview.shown.title, preview.result.issues], ['Load an export from the old tool to compare it', []])
+  const early = await lab.s.tool('migration.apply', { data: selection, revision: lab.revision, idempotency_key: 'too-early' })
+  assert.match(failure(early).reason, /matching reconciliation required/, 'Records nobody compared never reach the owner')
   const compared = await agreed('migration.reconcile', { ...selection, closeEvidence: 'finance/close', routeChecks: [],
     balances: people.map(({ id, cents }) => ({ partnerId: id, dueCents: cents / 5, pendingCents: 0, providerHeldCents: 0, settledCents: 0, unresolvedReceipts: 0 })),
     periods: people.map(({ id, cents }) => ({ partnerId: id, period: '2026-01', sales: 1, renewals: 0, refunds: 0, revenueCents: cents, entries: 1, commissionCents: cents / 5, settlements: 0, settledCents: 0 })) })

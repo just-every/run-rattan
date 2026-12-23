@@ -5,7 +5,9 @@ import { names } from '../../view/ledger.ts'
 
 /** A company call as the person who answers it has to see it: the saved records, what was sent and who sent it. */
 export interface Asked { book: Book; data: Data; ctx: Context; payout?: { item: History; evidence: string } }
-export type Words = (asked: Asked) => ApprovalSummary | Promise<ApprovalSummary>
+/** The same call with what it did to a copy of the records, so a person reads the outcome their yes gives. */
+export interface Tried extends Asked { after: Book; result: Data }
+export type Words = (tried: Tried) => ApprovalSummary
 
 /** A sum with its currency. Rattan keeps US dollars only. */
 export const usd = (cents: number) => (cents < 0 ? '-' : '') + 'USD ' +
@@ -32,8 +34,18 @@ export const byMode = <T extends { mode: Fact['mode'] }>(rows: T[], line: (rows:
     return some.length ? [line(some) + modeNote(mode)] : []
   })
 
+// A request names many rows of one book, so index each book once.
+function once<T>(index: (book: Book) => T): (book: Book) => T {
+  const known = new WeakMap<Book, T>()
+  return book => {
+    if (!known.has(book)) known.set(book, index(book))
+    return known.get(book)!
+  }
+}
+const partnerNames = once(names)
+export const recorded = once(book => new Map(book.facts.map(fact => [fact.id, fact])))
 export function partnerName(book: Book, id: unknown): string {
-  return plain(names(book).get(String(id)) ?? id)
+  return plain(partnerNames(book).get(String(id)) ?? id)
 }
 export const saleWords = (sale: Fact) =>
   `${plain(sale.id)}: ${usd(sale.cents)} from ${plain(sale.customer)} on ${day(sale.occurredAt)}${modeNote(sale.mode)}`

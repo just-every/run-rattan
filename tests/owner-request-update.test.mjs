@@ -57,10 +57,11 @@ test('requests waiting at the update can still be answered here, and the way bac
   assert.equal((await again.yes()).approval.state, 'executed', 'Asked again, the refused call reaches the owner and runs')
   const { structuredContent: decision } = await again.again()
 
-  // One of each new record: a decided request, two that wait and the owner's lasting yes, which Rattan itself never asks for.
+  // One of each new record: a decided request, three that wait and the owner's lasting yes, which Rattan itself never asks for.
   const at = { revision: decision.revision }
   const left = await ask('commission.reconcile', undefined, { data: {}, ...at, idempotency_key: 'left' })
   const closed = await ask('claim.resolve', undefined, { data: { saleId: 'pay-2' }, ...at, idempotency_key: 'closed' })
+  const agreed = await ask('claim.resolve', undefined, { data: { saleId: 'pay-4' }, ...at, idempotency_key: 'agreed' })
   await s.env.DB.prepare(`INSERT INTO agent_door_standing_approvals(id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval)
     VALUES('lasting','example-business','rattan-test','business-owner','owner','rattan.example','all','[]','2026-12-23T00:00:00Z','earlier')`).run()
   const lasting = async () => (await s.env.DB.prepare('SELECT * FROM agent_door_standing_approvals').all()).results
@@ -69,12 +70,13 @@ test('requests waiting at the update can still be answered here, and the way bac
   // Back on the released version: outcomes replay, waiting requests are found, and a No there closes one.
   await s.reopen(released)
   assert.deepEqual((await again.again()).structuredContent, decision)
-  for (const request of [left, closed]) {
+  for (const request of [left, closed, agreed]) {
     const reply = await request.again()
     assert.deepEqual([reply.resultType, id(reply)], ['input_required', request.id])
   }
   assert.deepEqual(await left.today(), { status: 404 }, 'The released version answers no Business')
   assert.equal((await answer(closed.id, 'reject', 'Not this one.')).state, 'rejected')
+  assert.equal((await answer(agreed.id, 'approve')).code, 'approval_evidence_changed', 'A yes there runs nothing and ends the request')
   assert.deepEqual({ book: await book(), lasting: await lasting() }, kept)
 
   // Forward again: the No stands, the other request is back on Today and runs once.

@@ -21,14 +21,14 @@ with the signed owner connection and the recipient’s own active installation
 account. Business currently supplies no team roster. Separate partner and
 admin sponsorship in the isolated tests uses a synthetic issuer.
 
-To back up and restore this installation, use:
+To back up and restore the copy on this computer, use:
 
 ```sh
 rer export --output exports/installation.rer
 rer import --input exports/installation.rer --yes
 ```
 
-These commands save and restore a supported installation archive. Archive restore requires an empty destination. For an incumbent programme,
+These commands save and restore a supported installation archive. Archive restore requires an empty destination. For a deployed copy see [Back up the deployed database](#back-up-the-deployed-database). For an incumbent programme,
 use the [migration tools](docs/programme.md#move-an-existing-programme).
 The signed-in shadow close compares one sale and refund.
 
@@ -70,7 +70,7 @@ mail, set `MAIL_PROVIDER=resend` (or `sendgrid` or `cloudflare`), a real verifie
 `MAIL_FROM`, and `MAIL_API_KEY`. Cloudflare additionally needs a declared
 `MAIL_ACCOUNT_ID` binding. Missing enabled-provider inputs still refuse. Do not
 combine `none` with sending credentials. A missing provider never means off.
-See the [deploy kit reference for the pinned release](https://github.com/runeditrun/base/blob/rer-v0.2.263/modules/deploy-kit/README.md#rer-deploy-inputs-the-hosted-owner-secret-changes-and-removal)
+See the [deploy kit reference for the pinned release](https://github.com/runeditrun/base/blob/rer-v0.2.278/modules/deploy-kit/README.md#rer-deploy-inputs-the-hosted-owner-secret-changes-and-removal)
 for account scope, resource ownership, migration, receipt and health checks.
 Local validation does not prove hosted acceptance, provider delivery or remote
 health.
@@ -87,6 +87,48 @@ settings go in the same file the same way. rer binds each of these names as
 given, over the defaults the checkout ships, whether or not `deploy.json` lists
 them. A Worker already deployed keeps the mail settings it holds: change them
 with `rer deploy --env-file FILE --set-secret` and the names that change.
+
+## Back up the deployed database
+
+Do this before every update. The company’s agent may do it itself, on the company’s own Cloudflare account and on managed hosting, with the credentials that deployed the tool. The deploy names the database `run-rattan-production-db`. Another environment has its own name in place of `production`, and `rer deploy --dry-run` prints it.
+
+The quick way back comes first. Note the bookmark this prints:
+
+```sh
+npx wrangler d1 time-travel info run-rattan-production-db
+```
+
+It is a point Cloudflare can restore this database to for a limited time, not a copy to keep. An export refuses a database with a virtual table. Rattan has none, so this lists nothing:
+
+```sh
+npx wrangler d1 execute run-rattan-production-db --remote --command "SELECT name FROM sqlite_master WHERE sql LIKE 'CREATE VIRTUAL%'"
+```
+
+Then save a copy:
+
+```sh
+npx wrangler d1 export run-rattan-production-db --remote --output exports/DATE.sql
+```
+
+- Pick a quiet moment. The tool answers nothing while the export runs.
+- Keep the file and the download link private. They hold partner names, addresses, sales and payouts.
+- Rattan keeps no files in object storage, so the file holds every record. It holds no secrets. Keep `SESSION_SECRET` and `INSTALLATION_KEY` from `.rer/deploy/production.secrets.env`, and `OWNER_EMAIL`, `MAIL_API_KEY` and `RATTAN_STRIPE_WEBHOOK` where the company keeps them. Without the same `INSTALLATION_KEY`, sealed settings cannot be read again.
+
+Put the file back into an **empty** database only, never over one in use:
+
+```sh
+npx wrangler d1 execute EMPTY_DATABASE --remote --file exports/DATE.sql
+```
+
+This works only while no line of the file is longer than 100,000 bytes. A long import or 200 payments recorded in one call make a longer one. Then the command stops with `statement too long` and restores nothing. Check the file when you save it. This prints how many lines are too long:
+
+```sh
+LC_ALL=C awk 'length($0) > 99999 { n++ } END { print n + 0 }' exports/DATE.sql
+```
+
+If it is not 0, the file is still a complete copy that SQLite can open, but the bookmark is the way back. Settle the update within the days that Cloudflare keeps it.
+
+This was tried on a local database with 100 sales: the copy held the same records, the same Worker read them, and no migration was left to apply. Nobody has run the export on managed hosting yet. If it is refused there, keep the bookmark and ask the host for a copy before you update.
 
 ## Programme size
 
@@ -110,7 +152,7 @@ call. A backup that ends at an earlier change reads as the programme was then. R
 the next change instead of being saved over.
 
 v0.1.28 and earlier cannot read a programme once this version has changed it.
-They answer calls on its records with an error and save nothing. Take a backup before
+They answer calls on its records with an error and save nothing. [Take a backup](#back-up-the-deployed-database) before
 upgrading. To go back, close writes and run `scripts/whole-programme.mjs` before
 installing the older version. Its first lines give the commands. It works while
 the whole programme is under 2,000,000 bytes. Past that, stay on this version or
@@ -120,8 +162,10 @@ pays nothing as not reconciled. Export those statements before going back.
 
 ## Agent access on retained stores
 
-Pause imports and writes. Drain old writers. Reconcile each native hold separately before revoking the agent. Check the retained schema and apply missing 0051_agent_review_version.sql then 0052_agent_saved_authority.sql once. Legacy unbound holds cannot execute. Reconcile uncertain work against native evidence without replay. Inspect the applied migration ledger and the review version column, saved authority triggers and Business Stop trigger before admitting traffic. Do not infer a migration from a package version. Preserve cumulative withdrawals across policy changes.
+Close writes. Drain old writers. Reconcile each native hold separately before revoking the agent. Check the retained schema and apply missing 0051_agent_review_version.sql, 0052_agent_saved_authority.sql and 0053_agent_standing_approvals.sql once, in this order and before the new Worker answers. `rer deploy` does this itself.
 
-For an isolated return, keep writes and imports closed. Restore the signed v0.1.21 Worker with its matching source and keys against the forward store. Keep migrations, revisions, reservations, audit, approvals, evidence, replay records and revocations. The older Worker cannot enforce the new authority checks. Verify Pause, Stop and withdrawn access on the upgraded Worker before reopening writes.
+Answer the requests that wait on v0.1.32 or earlier before the update. They never reach the owner’s Today. On `/agents` a No still closes one. A yes to a change ends it as `approval_evidence_changed` and saves nothing, because the request now says more than the owner saw. The agent then asks again under a new `idempotency_key`. Legacy unbound holds cannot execute. Reconcile uncertain work against native evidence without replay. Inspect the applied migration ledger and the review version column, saved authority triggers and Business Stop trigger before admitting traffic. Do not infer a migration from a package version. Preserve cumulative withdrawals across policy changes.
+
+For an isolated return, keep writes closed. Restore the signed v0.1.21 Worker with its matching source and keys against the forward store. Keep migrations, revisions, reservations, audit, approvals, evidence, replay records and revocations. The older Worker cannot enforce the new authority checks. Verify Pause, Stop and withdrawn access on the upgraded Worker before reopening writes.
 
 The normal build leaves `RATTAN_ACTIONS` unbound. Sync and assignment require a separately authorised service. The [disposable verifier](docs/agent-surface.md#reproduce-the-local-lab) supplies its own isolated service. Never deploy its output.
