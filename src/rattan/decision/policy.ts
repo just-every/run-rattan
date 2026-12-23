@@ -158,12 +158,16 @@ function sameEntitlement(a: Eligible, b: Eligible): boolean {
   return a.claim.partnerId === b.claim.partnerId && a.check.terms.id === b.check.terms.id
 }
 
+// The lowest rank wins, and the earliest claim among equals.
+function rank(claim: Claim, precedence: Terms['precedence']): number {
+  if (precedence === 'first') return 0
+  if (precedence === 'introduction') return isNamed(claim) ? 0 : 1
+  return claim.kind === 'code' ? 0 : isNamed(claim) ? 2 : 1
+}
+
 function select(eligible: Eligible[], precedence: Terms['precedence']): Eligible | undefined {
-  let ranked = eligible
-  if (precedence !== 'first') {
-    const preferred = eligible.filter(({ claim }) => isNamed(claim) === (precedence === 'introduction'))
-    if (preferred.length) ranked = preferred
-  }
+  const best = Math.min(...eligible.map(({ claim }) => rank(claim, precedence)))
+  const ranked = eligible.filter(({ claim }) => rank(claim, precedence) === best)
   const first = ranked[0]
   const firstTime = time(first.claim.occurredAt)
   if (ranked.some(row => time(row.claim.occurredAt) === firstTime && !sameEntitlement(row, first))) {
@@ -230,8 +234,9 @@ export function candidateOutcome(candidate: Candidate, decision: Decision, candi
   const partnerReason = corrected ? 'An evidenced correction awarded credit to another eligible claim.'
     : precedence === 'introduction' && isNamed(winner.claim) && !isNamed(claim)
       ? 'A named introduction ranks ahead of link and code claims under these terms.'
-      : precedence === 'code' && !isNamed(winner.claim) && isNamed(claim)
-        ? 'A link or code claim ranks ahead of a named introduction under these terms.'
+      : precedence === 'code' && rank(winner.claim, precedence) < rank(claim, precedence)
+        ? winner.claim.kind === 'code' ? 'A code used at checkout ranks ahead of other claims under these terms.'
+          : 'A link claim ranks ahead of a named introduction under these terms.'
         : 'An earlier eligible claim ranks ahead under these terms.'
   return {
     outcome: 'not_credited' as const,
