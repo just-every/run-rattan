@@ -105,7 +105,10 @@ test('a lost link is recorded as a checkout, because a named claim would earn no
   pay('pay-1',10)
   assert.throws(()=>run('claim.record',{id:'by-mail',partnerId:'linker',customer:'ash',offering:'Annual',kind:'introduction',
     occurredAt:day(5),actor:'linker@example.test',evidence:'mail/ash'}),/Affiliate terms pay for links and codes.*tracking\.observe/)
-  run('tracking.observe',{kind:'checkout',id:'invoice-1',saleId:'pay-1',linkId:link.linker,linkSource:'checkout',occurredAt:day(9),evidence:'mail/ash'})
+  const lost={kind:'checkout',id:'invoice-1',saleId:'pay-1',linkId:link.linker,linkSource:'checkout',occurredAt:day(9),evidence:'mail/ash'}
+  // A mistyped link leaves no record behind, so the right one still finds its place.
+  assert.throws(()=>run('tracking.observe',{...lost,linkId:'link-linker'}),/No link link-linker was issued here.*portal\.read_partner_view/)
+  run('tracking.observe',lost)
   run('tracking.inspect',{saleId:'pay-1'})
   run('claim.resolve',{saleId:'pay-1'})
   run('commission.reconcile')

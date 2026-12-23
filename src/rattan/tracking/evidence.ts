@@ -84,6 +84,8 @@ export const observe:Command=(book,input,ctx)=>{
       }
       // A link that could not be kept must not be dropped in silence.
       if(input.linkId&&!checkout.linkId)throw Error('Supply linkSource "click" with consent true and clickedAt, or linkSource "checkout" for a link your checkout verified. Without consent leave linkId out')
+      // The record stays, so a mistyped link would leave the sale without credit for good.
+      if(checkout.linkId&&!book.extra.tracking?.some(link=>link.id===checkout.linkId))throw Error(`No link ${checkout.linkId} was issued here, so nothing was recorded. The IDs of a partner’s links are in links of portal.read_partner_view`)
       return keepCheckout(book,checkout,ctx)
     }
     default:throw Error('Use destination, code, click or checkout evidence')
