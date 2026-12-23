@@ -189,10 +189,12 @@ function prepare(book: Book, input: Data, ctx: Context) {
     for (const item of history) {
       const state = progress(item)
       if (item.snapshot.supersededBy || state.outstandingCents === 0) continue
-      if (state.pending) throw new Error(`Payout ${item.batch.id} has an unresolved transfer`)
+      if (state.pending) throw new Closed(`Payout ${item.batch.id} has an unresolved transfer`,
+        `First record what became of that transfer on ${item.batch.id} with rattan.payout.record_receipts. Then prepare this payout again.`)
       // A prepared positive batch already carries a payable reference. The
       // finance system may have used it before any receipt reached Rattan.
-      if (state.last?.status !== 'failed') throw new Error(`Payout ${item.batch.id} already reserves this balance`)
+      if (state.last?.status !== 'failed') throw new Closed(`Payout ${item.batch.id} already reserves this balance`,
+        `Pay ${item.batch.id} and record it with rattan.payout.record_receipts. If no money left for it and none will, record status failed with 0 cents on it, then prepare this payout again.`)
       retire.push(item.snapshot)
     }
   }
@@ -300,7 +302,7 @@ function checkTransition(item: History, receipt: Receipt) {
   }
   const earlierDistinctSettlement = status === 'settled' && attempts.length === 0
   if (last && occurredAt < last.occurredAt && !earlierDistinctSettlement) {
-    throw new Error('Receipt predates the last recorded transfer event')
+    throw new Error(`Receipt predates the last recorded transfer event, ${last.status} at ${last.occurredAt}. Use that time or a later one`)
   }
   if (pending) {
     if (last?.evidence !== evidence) throw new Error('Reconcile the pending transfer before recording a replacement')
