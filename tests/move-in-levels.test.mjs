@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { commands } from '../src/rattan/commands.ts'
+import { descriptions } from '../src/rattan/migration/guide.ts'
 import { emptyBook } from '../src/rattan/model.ts'
 
 const cutoff = '2026-12-31T23:59:59Z', id = 'move'
@@ -49,6 +50,20 @@ test('A promoted agency moves in once, keeps what each payment earned and goes o
   await s.run('claim.resolve', { saleId: 'p5' })
   assert.deepEqual((await s.run('commission.reconcile', {})).lines.map(line => [line.termsId, line.cents]), [['gold', 7980]])
   assert.deepEqual((await s.run('report.run', { mode: 'live' })).exceptions, [])
+})
+
+test('Twelve months, entered as the guide says, pay twelve monthly payments and not a thirteenth', async () => {
+  const twelve = Number(descriptions['migration.preview'].match(/(\d+) for twelve months/)[1])
+  const s = programme()
+  await s.run('programme.publish', { ...plan, id: 'silver', programme: 'agencies', rateBps: 1500, renewalDays: twelve, eligibleCustomers: 'new', qualification: 'paid-sale', payoutSchedule: 'monthly', adjustmentRule: 'carry-forward', promotion: 'Facts only.' })
+  await s.run('partner.set_membership', { id: 'castell', name: 'Castell', termsId: 'silver', acceptedAt: '2025-06-20T00:00:00Z', evidence: 'agreement/castell', contacts: [{ email: 'marc@example.com', role: 'sales' }] })
+  await s.run('claim.record', { id: 'c', partnerId: 'castell', customer: 'cus', offering: 'payroll', kind: 'introduction', occurredAt: '2026-01-01T00:00:00Z', actor: 'marc@example.com', evidence: 'mail/c' })
+  s.now = '2027-03-01T09:00:00Z'
+  const facts = Array.from({ length: 13 }, (_, n) => ({ id: 'm' + n, saleId: 'm' + n, kind: 'sale', customer: 'cus', offering: 'payroll', occurredAt: new Date(Date.UTC(2026, n, 20, 16)).toISOString(), cents: 19900, mode: 'live', evidence: 'billing/m' + n }))
+  await s.run('source.reconcile', { facts })
+  for (const { id: saleId } of facts) await s.run('claim.resolve', { saleId })
+  const { lines } = await s.run('commission.reconcile', {})
+  assert.deepEqual([lines.length, lines.at(-1).saleId], [12, 'm11'])
 })
 
 test('A level the records contradict is named before anything moves', async () => {

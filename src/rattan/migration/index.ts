@@ -8,7 +8,7 @@
  *     rows: { terms: [{ campaign_version_id: "campaign-v1", id: "terms-1",
  *       evidence: "archive/row-1", programme: "main", track: "affiliate",
  *       offering: "product", effectiveAt: "2026-01-01T00:00:00Z", windowDays: 30,
- *       holdDays: 30, renewalDays: 365, rateBps: 2000, bounty: 0, minimum: 0,
+ *       holdDays: 30, renewalDays: 364, rateBps: 2000, bounty: 0, minimum: 0,
  *       disclosure: "Affiliate disclosure v1", precedence: "code", bountyRefund: "full" }] } }
  *
  * Tables are terms, partners, claims, facts, entries, settlements, routes and,
