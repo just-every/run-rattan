@@ -28,6 +28,7 @@ import type { Data, Commands } from '../model.ts'
 import { describe, facts, rosterMeasure } from './catalogue.ts'
 import { checkFields, dataSchema } from './fields.ts'
 import { descriptions as moving } from '../migration/guide.ts'
+import { termsInWords } from '../programme/words.ts'
 
 // Saved USD policy facts use cents, whether they measure exposure, a verified
 // batch or a privacy zero. Keep this list independent of today's classes.
@@ -394,6 +395,11 @@ function operationSummary(name:string,title:string,data:Data,payout?:PayoutSumma
   if(name==='claim.resolve')return {target:{id:String(data.saleId)},items:[
     'Resolve referral credit under existing terms.',data.claimId===null?'Withhold credit':String(data.claimId??'Apply the programme rule')]}
   if(name==='commission.reconcile')return {target,items:['Post earned commissions and adjustments. No funds move.']}
+  // The owner's yes covers every rule, so the request shows them all.
+  if(name==='programme.publish')return {target,items:['Publish these partner terms. No partner is told and no money moves.',...termsInWords(data)]}
+  if(name==='migration.rollback')return {target:{id:String(data.migrationId)},items:[
+    'Go back to the old tool. Moved links and codes stop earning here and payouts stop for the moved partners. This account cannot be moved in again.',
+    'From '+String(data.rollbackCutoff)]}
   if(name==='migration.activate')return {target:{id:String(data.migrationId)},items:[
     data.carry?'Make the moved partners, customers, links, codes and unpaid balances live. No payment or message.':'Record the cutover only.',
     'Old tool stops at '+String(data.cutoff)]}

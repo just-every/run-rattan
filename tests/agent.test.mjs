@@ -92,6 +92,30 @@ test('A blocked correction has no effect and the existing held policy resumes on
   assert.equal(changes(),1)
 })
 
+test('The owner reads every partner rule on the page that asks to publish it',async t=>{
+  const {send,adopt,tool,cookie}=await installation(t)
+  const {heldPolicy}=await import('./agent-signing.mjs')
+  await adopt(heldPolicy())
+  const args={revision:0,idempotency_key:'rules',data:{
+    id:'partners-25',programme:'partners',track:'affiliate',offering:'software',effectiveAt:'2025-10-01',
+    windowDays:60,holdDays:30,renewalDays:364,rateBps:2500,bounty:0,minimum:5000,
+    disclosure:'I earn a commission.',precedence:'code',bountyRefund:'full',
+    eligibleCustomers:'new',qualification:'paid-sale',payoutSchedule:'monthly',
+    adjustmentRule:'carry-forward',promotion:'No ads on our name.',
+  }}
+  const pending=await tool('programme.publish',args)
+  const path='/agents/api/approvals/'+encodeURIComponent(pending._meta['com.runeditrun/approval'].id)
+  const {approval}=await (await send(path,undefined,{cookie})).json()
+  const page=await (await send(path.replace('/api',''),undefined,{cookie})).text()
+  for(const rule of ['Partners earn 25% of what the customer pays, after discounts and refunds and without tax',
+    'On the first payment and those in the 364 days after it','New customers only','A click or introduction counts for 60 days',
+    'If two partners claim one customer, a code used at checkout wins','Commission is held for 30 days after each payment',
+    'Smallest payout: $50.00','What partners must tell people: I earn a commission.','How they may promote it: No ads on our name.',
+    'Programme partners, in force from 2025-10-01'])assert.ok(page.includes(rule),rule)
+  assert.equal((await send(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256},{cookie})).ok,true)
+  assert.equal(done(await tool('programme.publish',args,{},undefined,pending.requestState)).revision,1)
+})
+
 test('A changed promotion rule at the company service stops a prepared dispatch',async t=>{
   const {env,adopt,tool}=await installation(t)
   await adopt(autonomousPolicy())
