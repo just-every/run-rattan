@@ -120,7 +120,7 @@
       "executable": false
     },
     "docs/programme.md": {
-      "sha256": "b74a5f3d5a19ed6dc94290d2943ae8e7fd4b722defbe658ea7a2f59254e5ec61",
+      "sha256": "0164be3b8ca39d3680e4ca94a9da07b539d0ae0602b568871c43cc3c660a73dc",
       "executable": false
     },
     "docs/site.json": {
@@ -2451,12 +2451,16 @@
       "sha256": "b9935c0e879ee3b8bcb52205ffbb3e9f727baa22d1ed5382c7eb80e65b17f724",
       "executable": false
     },
+    "src/rattan/agent/standing-call.ts": {
+      "sha256": "5321bb908412d530d14814371180a19ed06dd4822a4b01f0affacce6e7a0b0f4",
+      "executable": false
+    },
     "src/rattan/agent/titles.ts": {
       "sha256": "c29c8d1828b237082e352d3815005dd12e4e0857e7e906c45445139336207bc4",
       "executable": false
     },
     "src/rattan/agent/tools.ts": {
-      "sha256": "3b66d40855ee8a6d5c173b0ec5df958b5428d2ba4cb9a72d80ca67ede131d460",
+      "sha256": "d3f67f05ff211cd25fad0eea34041ac7135d33cc800fedff77ad85743e763afc",
       "executable": false
     },
     "src/rattan/billing/corrections.ts": {
@@ -3108,7 +3112,7 @@
       "executable": false
     },
     "tests/owner-request.test.mjs": {
-      "sha256": "fd40979b301229d5d371c157e56e70e349e9dd082906b810130eaa28eb471b0b",
+      "sha256": "15f9ab7fc690540026cef1d611e6d5a7f7821323d8e199061cfdc9e7ad281b28",
       "executable": false
     },
     "tests/partner-outcome.test.mjs": {

@@ -10,6 +10,7 @@ import { changeSelector, changeUri } from './changes.ts'
 import { recipientSignIn } from '../membership/sign-in.ts'
 import { stale } from './answers.ts'
 import { refusedData, wasAsked } from './refusal.ts'
+import { stillStands } from './standing-call.ts'
 import { partnerRequestWords, requestWords } from './request/index.ts'
 import type { Asked } from './request/words.ts'
 import { titles } from './titles.ts'
@@ -271,9 +272,10 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           return measured
         }
         // Its summary then says that the records moved on, which ends a request that already waits.
-        if(args.revision!==revision&&!ctx.approvers.length&&await wasAsked(ctx))return facts(classes,data,book,context)
+        const moved=args.revision!==revision&&!await stillStands(args.revision,access.snapshot,ctx)
+        if(moved&&!ctx.approvers.length&&await wasAsked(ctx))return facts(classes,data,book,context)
         try {
-          if(args.revision!==revision)throw stale(revision)
+          if(moved)throw stale(revision)
           const posted=exporting?await payoutPreparation(ctx.db,revision,data.id):undefined
           const item=posted
             ?exportEvidence(book,data,context,posted)
@@ -312,9 +314,9 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         if(!ctx.approvers.length)checkFields(tool,name,args)
         const request=asked.get(args)
         const ended={items:['The records changed after this request was made, so a yes can no longer carry it out. The agent has to ask again.']}
-        const visible=await visibleRevision(request?{...request,context:request.ctx}:await guard(args,ctx))
+        const access=await guard(args,ctx),visible=await visibleRevision(request?{...request,context:request.ctx}:access)
         // Never ask a person about a call that can no longer run.
-        if(args.revision!==visible){
+        if(args.revision!==visible&&!(isCompany(access.context)&&await stillStands(args.revision,access.snapshot,ctx))){
           if(await wasAsked(ctx))return ended
           throw stale(visible)
         }
@@ -354,7 +356,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           if(fixedRead.snapshot!==proof.snapshot)throw cohortBinding.changed(ctx,revision)
           return cohortPage(snapshot,input,reader)
         }}:commands
-        if(!readOnly&&args.revision!==visible)throw stale(visible)
+        if(!readOnly&&args.revision!==visible&&!(isCompany(context)&&await stillStands(args.revision,snapshot,ctx)))throw stale(visible)
         const subject=delegate??(!readOnly&&ctx.consent?(await businessMember?.(ctx.person))?.id:null)
         const admission=readOnly?undefined:writeAuthority(ctx,subject??null,context.role==='delegate')
         if(requiresPayoutEvidence&&admission){

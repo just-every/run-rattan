@@ -190,7 +190,9 @@ Business person and native operator have distinct IDs.
   requesting management access. Keep the pair together on renewal. A held
   request waits for its person for 30 days, or the wait company policy sets,
   and does not end with the key that asked. The yes is decided again under the
-  policy then in force and acts once. A held page of the cohort report is the
+  policy then in force and acts once. A newer record of the company ends a
+  held write. A partner's own introduction, draft or dispute does not, as long
+  as the person would still read the same request. A held page of the cohort report is the
   exception: any newer company policy before the yes refuses it, and a further
   page of an opened report also needs its yes before UTC midnight of the day it
   was opened. The agent then asks again. Call the same tool with the same
