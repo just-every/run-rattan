@@ -129,6 +129,7 @@ export function reportLedger(book: Book, filters: Filters, exceptions: ReportExc
       occurredAt: sale.occurredAt, saleInPeriod, collectedCents: sale.cents, basisReconciled,
       grossBasisCents, basisAdjustmentsCents, netBasisCents: sum([grossBasisCents, basisAdjustmentsCents]),
       basisLineIds: periodLines.map(line => line.id),
+      ...(history.length === 0 && credit.exclusions.get(sale.id) === 'outside_renewal_term' && { code: 'outside_renewal_term' }),
       ...(filters.partnerId === null && decision && {
         ...(filters.includeNotes && { decisionReason: decision.reason }), consideredClaimIds: [...decision.considered],
       }),

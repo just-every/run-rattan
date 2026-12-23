@@ -256,7 +256,7 @@ test('Inclusive cohort boundaries, prior collections, non-USD refusals and nativ
 })
 
 test('An earlier purchase in another offering prevents a new customer. Ties and excess refunds reconcile by sale ID', async t => {
-  const { submit, collect, resolve, run, read } = await lab(t)
+  const { submit, collect, resolve, run, read, page } = await lab(t)
   await submit('additional', 'alpha', '03-01')
   const first = sale('sale-a', '03-31', 1000)
   const repeat = sale('sale-b', '03-31', 1200)
@@ -278,5 +278,8 @@ test('An earlier purchase in another offering prevents a new customer. Ties and 
   const throughNow = (await run({ ...march, outcomesThrough: '2099-12-31' })).cohort
   assert.ok(Date.parse(throughNow.cutoff) <= Date.now())
   assert.equal(throughNow.coverage.excludedSales.find(s => s.saleId === 'expired').code, 'outside_renewal_term')
+  const august = await (await page('/app/reports?mode=live&start=2026-08-01&end=2026-08-31')).text()
+  assert.match(august, /<span>Paid after its earning period<\/span><b>\$0\.00/)
+  assert.doesNotMatch(august, /Basis unresolved/)
   assert.deepEqual(throughNow.totals, totals)
 })
