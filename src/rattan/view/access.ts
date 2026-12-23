@@ -4,6 +4,9 @@ import { esc, row } from './frame.ts'
 
 const labels:Record<SignIn,string>={active:'Can sign in',invited:'Link not used yet',lapsed:'The link was not used in time',inactive:'Turned off',none:'No access yet'}
 
+/** A partner contact and what the role lets them see, always of their own partner only. */
+export const contact=(email:string,role:string)=>row(email,role==='finance'?'finance · sees own earnings and payments':'sales · sees own referrals, no amounts')
+
 export function signIn(id:string,status?:SignIn){
   if(!status)return ''
   const label=status==='none'?'Give sign-in access':status==='invited'||status==='lapsed'?'Make a new sign-in link':null
