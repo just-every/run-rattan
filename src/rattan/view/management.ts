@@ -1,7 +1,7 @@
 import type { Batch, Book, Context } from '../model.ts'
 import { receivedCents } from '../payout/received.ts'
 import type { SignIn } from '../membership/sign-in.ts'
-import { signIn } from './access.ts'
+import { contact, signIn } from './access.ts'
 import { records, acceptanceFor } from '../membership/records.ts'
 import { programmeDrafts } from '../programme/drafts.ts'
 import { commands } from '../commands.ts'
@@ -19,7 +19,7 @@ export function partners(book:Book,ctx:Context,access:ReadonlyMap<string,SignIn>
       <span>${esc(t?.track)}<small>${esc(p.termsId.startsWith('shadow-')?p.evidence:p.termsId)}</small></span>
       <span>${p.contacts.length} contacts<small>${p.endedAt&&p.endedAt<=ctx.now?'Ended':'Accepted · '+date(p.acceptedAt)}</small></span></summary>
     <div class="detail">${row('Membership ID',p.id)}${row('Accepted',p.evidence)}${row('Terms version',p.termsId)}
-    ${p.contacts.map(c=>row(c.email,c.role)).join('')||'<p>No contacts assigned.</p>'}
+    ${p.contacts.map(c=>contact(c.email,c.role)).join('')||'<p>No contacts assigned.</p>'}
     <div class="bar"><a href="${query('/app',{partner:p.id})}">Statement</a> <a href="${termLink(p.termsId)}">Terms</a></div></div></details>`
   })
   const entries=records(book)
@@ -28,7 +28,7 @@ export function partners(book:Book,ctx:Context,access:ReadonlyMap<string,SignIn>
     const state=acceptanceFor(book,'invite',o.id)?'Accepted':Date.parse(o.expiresAt)<=Date.parse(ctx.now)?'Expired':'Open'
     const t=book.terms.find(t=>t.id===o.termsId)
     return {open:state==='Open',html:`<details><summary>${esc(o.name)} · ${state}</summary><div class="detail">${t?row('Terms offered',rate(t)+' · '+t.id):''}${row('Expires',date(o.expiresAt))}
-      ${row(o.email,o.role)}${o.resendOf?row('Resent from',o.resendOf):''}
+      ${contact(o.email,o.role)}${o.resendOf?row('Resent from',o.resendOf):''}
       ${entries.map(d=>d.kind==='delivery'&&d.inviteId===o.id?row(date(d.at),d.status):'').join('')}
       ${signIn(o.id,access.get(o.id))}</div></details>`}
   })
