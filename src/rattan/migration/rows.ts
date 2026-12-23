@@ -211,7 +211,7 @@ function parseEntry(f: Fields): Entry {
   const cents = f.int('cents', Number.MIN_SAFE_INTEGER)
   const status = f.choice('status', ['due', 'pending', 'provider-held'])
   if ((cents < 0) !== (adjustsEntryId !== undefined)) throw new Error('invalid adjustment reference: negative cents need adjustsEntryId and other entries leave it out')
-  if (cents < 0 && status !== 'due') throw new Error('adjustment must be due')
+  if (cents < 0 && status === 'provider-held') throw new Error('an adjustment is due or pending, like the entry it adjusts')
   return {
     ...common(f), partnerId: f.text('partnerId'), status, cents, occurredAt: f.date('occurredAt'),
     ...(factId === undefined ? {} : { factId }), ...(adjustsEntryId === undefined ? {} : { adjustsEntryId }),

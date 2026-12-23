@@ -86,9 +86,9 @@ export function validate(rows: Rows, cutoff: string): Issue[] {
     }
     if (row.adjustsEntryId !== undefined) {
       const original = entries.get(row.adjustsEntryId)
-      if (!original || original.cents <= 0 || original.status !== 'due' || original.partnerId !== row.partnerId ||
+      if (!original || original.cents <= 0 || original.status !== row.status || original.partnerId !== row.partnerId ||
           original.occurredAt > row.occurredAt || (fact && fact.saleId !== original.factId)) {
-        issue('entries', row.sourceId, 'adjustment lacks matching original due entry')
+        issue('entries', row.sourceId, 'adjustment lacks its original entry with the same partner, payment and status')
       } else {
         const prior = corrections.get(original.id) ?? 0
         if (-row.cents > original.cents - prior) issue('entries', row.sourceId, 'adjustments exceed original commission')

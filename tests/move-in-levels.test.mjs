@@ -66,6 +66,18 @@ test('An open lead from the move earns when its payment keeps the customer the l
   assert.equal((await s.run('portal.read_partner_view', { partnerId: 'marlow', role: 'finance' })).claims.length, 3)
 })
 
+test('A refund inside the hold moves in as the old tool shows it, still held', async () => {
+  const s = programme(), sale = { ...s.rows.facts[3], transaction_event_key: 'p5', id: 'p5', saleId: 'p5', evidence: 'billing/p5', occurredAt: '2026-12-08T10:00:00Z', saleType: 'renewal', originalSaleId: 'p4' }
+  const { saleType: _, originalSaleId: _original, ...refund } = { ...sale, transaction_event_key: 're5', id: 're5', evidence: 'billing/re5', kind: 'refund', occurredAt: '2026-12-14T10:00:00Z', cents: 9900 }
+  s.rows.facts.push(sale, refund)
+  const entry = (id, cents, more) => ({ commission_key: 'rwd_' + id, id: 'rwd_' + id, evidence: 'rewards/' + id, partnerId: 'marlow', factId: id, cents, status: 'pending', ...more })
+  s.rows.entries.push(entry('p5', 7980, { occurredAt: sale.occurredAt }), entry('re5', -1980, { occurredAt: refund.occurredAt, adjustsEntryId: 'rwd_p5' }))
+  const look = await s.preview()
+  assert.deepEqual([look.issues, look.carry.problems, s.book.extra.migration[0].close.balances[0].pendingCents], [[], [], 6000])
+  const { carried } = await s.goLive()
+  assert.deepEqual([carried.dueCents, carried.heldCents], [27930, 6000])
+})
+
 test('A small balance on the old tool’s last run is reserved and cannot be paid here as well', async () => {
   const s = programme()
   for (const terms of s.rows.terms) terms.minimum = 50000
