@@ -1,5 +1,28 @@
 # Rattan changes
 
+## 0.1.32 · 2026-12-23
+
+One yes from the owner can now cover a list of 1 to 100 sales. The request shows each sale with its customer, amount, date and the partner who gets the credit, and the total. A wrong sale is left out with its reason and the others go on. Sending the list again credits nothing twice. A partner is also paid what is due although a newer sale was refunded inside its hold. Before, that refund held back the whole balance.
+
+If your terms put codes first, later payments follow the terms from this version on, and sales already decided stay as they are. Before, another partner’s earlier link could win over a code used at checkout. To find those sales, call rattan.report.run with mode live, or open Reports, and look in exceptions for stale_credit_decision. Another late change to a sale can give the same code, so compare current and evaluated in rattan.claim.explain. To credit the code, call rattan.claim.resolve with that saleId. To keep the link, add claimId and evidenceId, both the ID of the claim under current. Then resolve the customer’s later sales and run rattan.commission.reconcile. Until you do, the report leaves that sale’s amount out of its net totals, and the customer’s next payment earns nobody commission. rattan.commission.reconcile names that payment in issues.
+
+For a list, send only data.saleIds to rattan.tracking.inspect or rattan.claim.resolve, and read sales and refused. A request to refuse a partner’s own purchase now names the partner and customer. A request to publish terms shows every rule in words. rattan.workspace.read shows the code each sale’s checkout used. A partner’s statement starts with its totals, and open invitations stand above the partner names. After a move, partners see their old link, which is the one that earns. Your website must pass the partner from that link on to checkout once the old tool’s script stops, or the sale earns nothing. If you go back to your old tool, one list names each partner, the payments every transfer covered and what is still owed. This was tested with invented programmes, not with a real account. See [Move an existing programme](https://github.com/just-every/run-rattan/blob/v0.1.32/docs/move-in.md).
+
+There is no new grant, and no existing grant gains anything. List the tools again, because their descriptions and fields changed. The owner still publishes the terms, answers each request, stops the old tool, changes the website, enters the list in the old tool when going back, gives partners sign-in access and makes every payment.
+
+No known fault loses a record or money. These cases need care:
+
+- A batch was paid in part, its remainder moved to a later batch, and then the bank sends the first part back. Rattan refuses that return. Pay the same amount again in finance and keep the bank’s line. The transfer already recorded then stands for that payment.
+- Under introduction-first terms, a checkout with one partner’s code and another’s link credits nobody. The order introduction, then code, then link cannot be set. For links and codes use terms with code or first.
+- rattan.migration.preview does not warn when two partners claim one customer. Compare the credited partner of such customers with the old tool before the move goes live.
+- A payment made outside Rattan to a partner who has left cannot be recorded. Keep the bank’s line, and cancel that balance in the old tool if you go back. Rattan still does not pay the old balances of disabled partners.
+- A request that waits for a yes ends when anything else is recorded first. Nothing runs and the agent has to ask again, so answer it before entering more.
+- The invitation mail names Rattan and not your company. Tell the partner to expect it.
+
+No new migrations. Before upgrading, pause imports, isolate traffic, drain writers and reconcile each native hold. Answer waiting requests first, because one asked on v0.1.31 may be refused here and must then be asked again.
+
+To undo, first answer waiting requests and export each statement prepared on v0.1.32. Then restore signed v0.1.31 with matching source and keys on the same store. Nothing is converted, and the same balances were read there and on return. v0.1.31 keeps sales credited to a code over a link, but its report flags them, and rattan.claim.resolve there would move them back to the link, so do not run it for those customers. Their next payment earns nobody commission there. v0.1.31 refuses data.saleIds, and a yes there to a request asked on v0.1.32 runs nothing. It records payment of a statement prepared while a newer refund was held, but cannot export it, and it holds back the whole balance for the next one. After returning, run rattan.claim.resolve for the sales recorded there, then rattan.commission.reconcile, which brought the trial to the right amounts. If you went back to your old tool on v0.1.31, repeat rattan.migration.rollback here for the full list. Money already sent stays sent, and the difference is carried. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+
 ## 0.1.31 · 2026-12-23
 
 An agent can now move in an agency programme whose partners change level, and go on running it. A partner who moves up keeps its customers, and each payment earns the level the partner had that day. It can record a transfer the bank sent back, so the partner is owed again, and one made before its statement was prepared. If you go back to your old tool, Rattan lists what each payment earned here, what was paid from here and who changed level.
