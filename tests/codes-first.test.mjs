@@ -64,7 +64,10 @@ test('an introduction wins, then a code at checkout, then a link, and each loser
     if(introduced)run('claim.record',{id:'intro',partnerId:'introducer',actor:'introducer@example.test',customer,offering:'Annual',kind:'introduction',occurredAt:day(9),evidence:'crm/intro'},10)
     run('tracking.observe',{kind:'checkout',id:'checkout-'+customer,saleId,...code?{code:'CODER10'}:{},linkId:link.linker,linkSource:'click',
       consent:true,clickedAt:day(5),occurredAt:day(9),evidence:'shop/'+customer})
-    run('tracking.inspect',{saleId})
+    // An older version that did not know these terms left the sale to nobody. Inspected here it finds its partner.
+    if(customer==='birch')book.extra['tracking.attributions'].push({saleId,claimId:null,status:'unattributed',reason:'no-eligible-source',candidates:[{kind:'code',identifier:'CODER10',status:'excluded',reason:'missing-effective-terms'}]})
+    const found=run('tracking.inspect',{saleId}).claimId
+    assert.equal(run('tracking.inspect',{saleId}).claimId,found)
     const {claimId}=run('claim.resolve',{saleId})
     assert.equal(book.claims.find(claim=>claim.id===claimId)?.partnerId,winner,customer)
   }
@@ -164,10 +167,62 @@ test('a wrong code on a recorded checkout is corrected with a reason, and money 
   run('payout.record_receipts',{id:'r3',batchId:'feb',status:'failed',cents:0,evidence:'bank/feb',occurredAt:day(20)})
   assert.equal(run('payout.prepare',{id:'mar-2',partnerId:'linker',mode:'live',cutoff:day(20)}).cents,1000)
 
-  // Corrected back, the first partner earns again under a new claim.
+  // An import that repeats the wrong record does not bring it back.
+  run('tracking.observe',wrong)
+  settle()
+  assert.deepEqual(earned(),{linker:1000,coder:0})
+
+  // Corrected back, the first partner earns again under a new claim. An older correction sent again changes nothing.
   run('tracking.observe',{...wrong,reason:'The first look was right'})
   settle()
-  assert.deepEqual(earned(),{linker:0,coder:1000})
+  run('tracking.observe',right)
+  settle()
+  assert.deepEqual([earned(),record.corrections.length],[{linker:0,coder:1000},2])
+
+  // A code that was added wrongly goes away with the first record and a reason.
+  pay('pay-2',10)
+  const byLink={kind:'checkout',id:'checkout-2',saleId:'pay-2',linkId:link.linker,linkSource:'checkout',occurredAt:day(9),evidence:'shop/2'}
+  run('tracking.observe',byLink)
+  run('tracking.observe',{...wrong,id:'checkout-2b',saleId:'pay-2',evidence:'shop/2b'})
+  const first=run('tracking.observe',{...byLink,reason:'The code was of another order'})
+  assert.deepEqual([first.code,first.linkId,first.alreadyInPayouts],[undefined,link.linker,[]])
+  // The failed payout is no money that went out. The owner reads what is stored, also when it was sent with a stray space.
+  const both={...wrong,code:'CODER10 ',linkId:link.linker,linkSource:'checkout',evidence:'shop/both',reason:'Both. '.repeat(60)}
+  const last=await requestWords('tracking.observe','',{book,data:both,ctx:{actor:'owner@example.test',role:'owner',now:day(20),origin:'https://rattan.test'}})
+  assert.deepEqual([last.items[3],last.items[5]],['From now on: code CODER10 of coder and a link of linker','Already in a payout to linker: USD 10.00 for this sale in mar-2'])
+  assert.ok(last.items.every(item=>item.length<=160))
+})
+
+test('the right partner is paid once the wrong payment has come off, and no other sale pays for it',()=>{
+  const {run,link,pay,earned}=shop('code')
+  const settle=saleId=>{ run('tracking.inspect',{saleId}); run('claim.resolve',{saleId}); run('commission.reconcile') }
+  const checkout=(saleId,partnerId,more)=>{
+    run('tracking.observe',{kind:'checkout',id:'c-'+saleId,saleId,linkId:link[partnerId],linkSource:'checkout',occurredAt:day(9),evidence:'shop/'+saleId,...more})
+    settle(saleId)
+  }
+  const sell=(saleId,on,partnerId)=>{ pay(saleId,on,saleId); checkout(saleId,partnerId) }
+  const close=(id,partnerId,on)=>{
+    const {cents,withheld}=run('payout.prepare',{id,partnerId,mode:'live',cutoff:day(on)},on)
+    if(cents)run('payout.record_receipts',{id:'r-'+id,batchId:id,status:'settled',cents,evidence:'bank/'+id,occurredAt:day(on)},on)
+    return [cents,withheld.map(row=>[row.saleId,row.remainingCents,row.hold])]
+  }
+  sell('one',10,'coder'); sell('own',10,'linker')
+  assert.deepEqual(close('feb','coder',20),[1000,[]])
+  checkout('one','linker',{reason:'Wrong row'})
+  assert.deepEqual(close('early','linker',21),[1000,[['one',1000,'collection-reserved']]])
+  // Taken away and given back, the held share costs the partner nothing on its next sale.
+  checkout('one','coder',{reason:'It was right',evidence:'shop/look-2'})
+  sell('next',22,'linker')
+  assert.deepEqual(close('kept','linker',23),[1000,[['one',1000,'collection-reserved'],['one',-1000,'nonpositive-balance']]])
+  checkout('one','linker',{reason:'Checked with the buyer',evidence:'shop/look-3'})
+  // The next payout of the partner who was paid wrongly takes the sum back. Then the right one is paid, once.
+  sell('two',24,'coder'); sell('three',24,'coder')
+  assert.deepEqual([close('mar','coder',25),close('free','linker',25),close('again','linker',26)],[[1000,[]],[1000,[]],[0,[]]])
+  assert.deepEqual(earned(),{linker:3000,coder:2000})
+  // The bank can still send the first transfer back, and it is paid once more on the same statement.
+  const event=(id,status,more)=>run('payout.record_receipts',{id,batchId:'feb',status,cents:1000,evidence:'bank/feb',occurredAt:day(27),...more},27).status
+  assert.deepEqual([event('back','returned',{returnEvidence:'bank/feb-back'}),event('repeat','settled',{evidence:'bank/feb-2'})],['returned','settled'])
+  assert.deepEqual([close('end-coder','coder',40),close('end-linker','linker',40)],[[0,[]],[0,[]]])
 })
 
 test('a sale an earlier version credited to the link stays, and its next payment names both ways to settle it',()=>{

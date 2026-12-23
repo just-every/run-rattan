@@ -1,5 +1,5 @@
 import { Closed, type Book } from '../model.ts'
-import { cents, changes, plan, snapshotsKey, sum, utc, type History } from './ledger.ts'
+import { cents, changes, plan, snapshotsKey, sum, utc, type History, type PlanRule } from './ledger.ts'
 
 // Native payout records use implicit USD cents, including historical closes.
 // A conflicting declaration on any supporting record invalidates that inference.
@@ -65,11 +65,14 @@ export function verifyBatch(book: Book, item: History, earlier: History[], prepa
   unique(book.terms, new Set(lines.map(line => line.termsId)), prepared?.terms)
   const facts = unique(book.facts, new Set(lines.flatMap(line => [line.saleId, line.factId])), prepared?.facts)
   if (facts.some(fact => cents(fact.cents, 'Source amount') < 0)) throw Error('Invalid payout source')
-  const agrees = (everyRefund: boolean) => {
-    const expected = plan(prepared ?? { ...book, lines }, batch, earlier, everyRefund)
+  // Another partner can be paid for a sale of this batch once its money was taken back. A batch that paid out
+  // still takes a return and the repeated transfer, so nothing prepared after it counts against it.
+  const batches = item.receipts.some(row => row.status === 'settled') ? book.batches.slice(0, book.batches.indexOf(batch) + 1) : book.batches
+  const agrees = (rule: PlanRule) => {
+    const expected = plan(prepared ?? { ...book, lines, batches }, batch, earlier, rule)
     return expected.every((row, i) => row.lineId === evidence[i]?.lineId) && !changes(expected, evidence).length
   }
-  if (!agrees(false) && (amount > 0 || !agrees(true))) {
+  if (!agrees('current') && !agrees('lasting-reserve') && (amount > 0 || !agrees('every-refund'))) {
     throw Error('Reconcile the batch with its commission and source evidence')
   }
 }

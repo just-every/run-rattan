@@ -2,11 +2,17 @@
 
 One page for a jump over any number of versions, forward and back. Find the version you run in `package.json`. Take every row whose version is newer than yours, from the top of each table down. The [changelog](../CHANGELOG.md) holds the full text of each version.
 
-The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a month of invented records, forward, back and forward again. Partners, balances, paid statements, links, open invitations and sign-ins came through. Going back was also tried to v0.1.29, v0.1.28 and v0.1.22. A hosted copy has not been tried.
+Three things matter most:
+
+- **Answer waiting requests before the update.** The update ends the ones left over or lets them run nothing, and nobody is told.
+- **After going back, count on the agent standing still until the owner sends the company policy again**, by pressing Pause in the Business and lifting it, or by saving the policy. A return to v0.1.21 or earlier always needs it. From v0.1.34 to v0.1.33 the agent went on without it in our trial.
+- **The way back is the older version on the same store.** It keeps what was recorded since. If the store itself has to go back, use the restore point, within the days Cloudflare keeps it. Everything recorded after that point is then gone. The saved copy is a way back only when none of its lines is too long, which [the runbook](../OPERATIONS.md#back-up-the-deployed-database) shows how to check.
+
+The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a month of invented records, forward, back and forward again. Partners, balances, paid statements, links, open invitations and sign-ins came through. Going back was also tried to v0.1.29, v0.1.28 and v0.1.22, and from v0.1.34 to v0.1.33 and forward again. A hosted copy has not been tried.
 
 ## Before you start
 
-1. **Ask the owner to answer the requests that wait** under **Agents**. Do it before you stop anything. A yes that records something ends the other requests, so the agent asks those again. The update ends the ones left over or lets them run nothing, and nobody is told.
+1. **Ask the owner to answer the requests that wait** under **Agents**. Do it before you stop anything. On v0.1.33 or earlier a yes that records something ends the other requests, so the agent asks those again.
 2. [Back up the deployed database](../OPERATIONS.md#back-up-the-deployed-database) and note the restore point. On your own computer run `rer export`.
 3. Finish or note each payout that was sent to the bank and has no answer yet. It stays reserved.
 4. Close writes. Stop imports and the agent, and let running calls end. Stripe sends a payment notice again when it gets no answer, and a repeated notice counts once.
@@ -39,6 +45,7 @@ Then open a partner statement at `/app`, a partner’s link and one call of the 
 | v0.1.31 | A grant for `rattan.partner.set_membership` now also covers a change of a partner’s level, which changes what the partner earns. | Owner checks who holds it |
 | v0.1.32 | Under terms that put codes first, a code used at checkout now wins over another partner’s earlier link. Sales already decided stay. The report names those that would differ as `stale_credit_decision`. | Agent looks, owner decides |
 | v0.1.33 | A request for the owner’s yes reaches the owner’s Today when the agent passes `business_request` on to the Business. | Agent |
+| v0.1.34 | A request stays open while other entries are made, and ends only when a yes would do something else. An introduction recorded under affiliate terms and a checkout with a link nobody issued are refused. An existing grant for `rattan.partner.set_membership` now also covers whether a partner who left earns on later payments. | Agent, and the owner checks who holds that grant |
 
 An update sends no message to partners or customers, pays nothing and posts no commission. Commission that comes out of its hold later does so on the agreed day, as before.
 
@@ -55,6 +62,7 @@ A version’s own undo note covers one step only. Over several versions do this,
 
 | Going back past | What the old version cannot do with work done since |
 | --- | --- |
+| [v0.1.34](../CHANGELOG.md#0134--2026-12-23) | Know that later payments earn a partner who left nothing, that a checkout was corrected, or the terms with an introduction, then a code, then a link. For those partners and sales do not run `rattan.claim.resolve`, `rattan.commission.reconcile` or `rattan.payout.prepare`. Export a payment that was recorded with `paid` before its waiting time was over. After you return to v0.1.34, run `rattan.tracking.inspect`, `rattan.claim.resolve` and `rattan.commission.reconcile` for the sales recorded meanwhile. |
 | [v0.1.33](../CHANGELOG.md#0133--2026-12-23) | Tell the owner about a new request. Look at **Agents** yourself. |
 | [v0.1.32](../CHANGELOG.md#0132--2026-12-23) | Keep a sale credited to a code over a link. Do not run `rattan.claim.resolve` for those customers. |
 | [v0.1.31](../CHANGELOG.md#0131--2026-12-23) | Know a partner’s change of level or a returned transfer. While such a partner has customers, do not resolve claims, reconcile commissions or prepare payouts. |
@@ -70,6 +78,6 @@ Payments, refunds, partners, paid statements and links recorded since the update
 ## Only the owner
 
 - Answers waiting requests, before the update and before going back.
-- Signs the policy again after a return to v0.1.21 or earlier.
+- Sends the company policy again after going back, when the agent stands still.
 - Gives a new grant, if the company wants the tool behind it.
 - Pays old balances of an earlier move by hand, and makes every other payment. Rattan moves no money.

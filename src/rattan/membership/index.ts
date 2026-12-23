@@ -66,6 +66,9 @@ function eligibility(book: Book, source: Invite | Application) {
       return { blocked: 'Application is no longer approved for this offer', id: source.partnerId }
     }
   }
+  // An approved application can be accepted by itself. An offer taken back closes that way too, until a new one is prepared.
+  const offered = source.kind === 'application' ? invitations(book).filter(entry => entry.applicationId === source.id).at(-1) : undefined
+  if (offered && withdrawal(book, offered.id)) return { blocked: 'The offer for this application was withdrawn', id: source.partnerId }
   const routed = { ...source }
   const member = routeOffer(book, routed, applications)
   const id = routed.partnerId
@@ -144,14 +147,14 @@ const invitePartner: Command = (book, input, ctx) => {
   const id = required(input.id, 'id')
   const all = invitations(book)
   const previous = all.find(entry => entry.id === id)
-  if (input.deliveryStatus !== undefined) {
-    if (!previous) throw new Error('Unknown invitation')
-    return recordDelivery(book, previous, input.deliveryStatus, required(input.evidence, 'evidence'), actor, at)
-  }
   if (input.withdraw !== undefined) {
     if (!previous) throw new Error('Unknown invitation')
     withdrawInvite(book, previous, inviteStatus(book, previous, at), input, actor, at)
     return structuredClone(inviteView(book, previous, at))
+  }
+  if (input.deliveryStatus !== undefined) {
+    if (!previous) throw new Error('Unknown invitation')
+    return recordDelivery(book, previous, input.deliveryStatus, required(input.evidence, 'evidence'), actor, at)
   }
   if (previous && withdrawal(book, id)) throw new Error('This offer was withdrawn. Prepare a new one under a new id')
   const offer = offerInput(input, id, actor, at)

@@ -376,7 +376,11 @@ this sequence with disposable Business authority and synthetic identities.
    announce the mail. If mail is off, the owner sees that link once and passes it on.
    Call `rattan.partner.read` with `data.inviteId` to check again. `lapsed` means a link was
    sent and not used in time, so ask the person before the owner makes a new one. An agent
-   cannot give this access.
+   cannot give this access. When several offers wait, the owner ticks up to 25 on
+   **Partners** and gives access with one press. The page then names each person who got a
+   link, and each offer that got none with the reason.
+   To take back an offer nobody accepted, call `rattan.partner.invite` with only its `id`,
+   `withdraw: true` and `evidence`. For a changed offer prepare a new one under a new `id`.
    Access follows only from an open offer. It never changes the role of an
    existing account or restores one that was turned off. The link lasts up to
    seven days, even if the offer closes first. Someone who uses it then can sign in and
@@ -612,10 +616,10 @@ reposting is needed.
 
    When the agreement moves a partner to another level, call `partner.set_membership` with `{id, termsId, changedAt, evidence}`, then `commission.reconcile`. Give each level its own programme and terms version, with the same track and offering. Payments from `changedAt` on earn the new rate and use its hold and minimum, also from customers the partner already has. Earlier payments keep theirs, and each customer still earns for as long as the terms it came in under. A change recorded late also reaches customers introduced since `changedAt`. Customers under another agreement or offering keep their own terms. If only new customers should earn the new rate, invite the partner to the new terms instead.
 
-   When a partner leaves, call `partner.set_membership` with `{id, endedAt, evidence}` once that time has passed. A date still ahead is refused. Its contacts lose access, new customers earn it nothing and what it has earned stays owed. Payments of customers it brought before `endedAt` still earn for it until their last month under its terms. No tool stops that. If your rule says that nothing is earned after a partner leaves, agree with the partner first which of the two counts.
+   When a partner leaves, call `partner.set_membership` with `{id, endedAt, evidence}` once that time has passed. A date still ahead is refused. Its contacts lose access, new customers earn it nothing and what it has earned stays owed. Customers it brought who first paid before `endedAt` still earn for it until their last month under its terms. One who had not paid by then earns it nothing. If the agreement ends that too, add `laterPayments: "none"`. Payments from `endedAt` on then earn it nothing, and an earlier payment still earns, however late you record it. What was already posted stays owed. Check with the partner first which of the two you agreed. For a partner who already left, send its same `endedAt` with `laterPayments`, and `"earn"` to undo it. Then run `commission.reconcile`. The report names such payments as `after_partner_left`.
 3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. With separate signed sponsorship a named sales contact could submit through its own `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. A company agent can record prior evidence with the original submitter, who can be any contact of that partner, and add evidenced milestones. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
 4. After qualification, deliver to the authorised CRM. Use `claim.link_crm` with the matching external and read-back references and distinct delivery and read-back evidence. A win is a milestone. A collected payment is separate.
-5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue` and share its `href`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. When a buyer came by one partner's link and used another's code, send both in one record, because the terms decide which earns. If only one was recorded, observe the sale again with the other and the same `occurredAt`, then repeat `tracking.inspect`, `claim.resolve` and `commission.reconcile`. The credit moves and money already posted to the first partner is taken back. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
+5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue` and share its `href`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. When a buyer came by one partner's link and used another's code, send both in one record, because the terms decide which earns. If only one was recorded, observe the sale again with the other and the same `occurredAt`, then repeat `tracking.inspect`, `claim.resolve` and `commission.reconcile`. The credit moves and money already posted to the first partner is taken back. If a recorded code or link is wrong, send the whole right checkout with the same `saleId` and `occurredAt`, new evidence and a `reason`, then repeat the same three calls. The record keeps what stood there before. `alreadyInPayouts` names what of that sale is already listed or paid. Money that went out stays out and comes off the first partner's later payouts. The right partner's share is withheld as `collection-reserved` until that sum has come off, or the payment is recorded as failed or returned, so tell the owner. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
 
 ### Refuse credit for a partner's own business
 
@@ -988,7 +992,9 @@ independently verify the result before continuing.
 
 1. Use [company authority](#company-delegation) and the signed MCP door.
    Preparation and receipt recording use `rattan:payout:manage`. Prepare the
-   eligible balance once with `rattan.payout.prepare`. For an existing batch,
+   eligible balance once with `rattan.payout.prepare`. If the answer has `undecided`,
+   those payments point to this partner and are not in the sum, because nobody settled who
+   earns them. Resolve them first or tell the owner that they are left out. For an existing batch,
    [inspect privately](#export-one-prepared-batch) under `rattan:payout:inspect`
    using `rattan.payout.export` with `data: {id}`. Both calls require the current
    numeric workspace revision and an idempotency key. Match the original ID,
@@ -1016,6 +1022,9 @@ independently verify the result before continuing.
    cents on the returned reference. A batch whose unpaid remainder already moved to a later
    one takes no return. Pay the same amount again in finance and keep the
    bank’s line. The transfer already recorded then stands for that payment.
+   A transfer larger than the amount still outstanding is refused. Record the outstanding
+   amount with that transfer’s reference and keep the rest in a list of your own. The
+   owner takes it off the next payment by hand or asks for it back.
 4. The money rule measures the **whole prepared batch** in USD cents on each
    fresh call, including partial and zero-amount status updates. A USD 15
    batch measures 1500 against a USD 50 maximum of 5000. Sales in any book
@@ -1202,7 +1211,8 @@ Steps 1 and 2 require separate signed partner sponsorship. With current Business
    an open dispute wants one of its sales, `alsoClaimed` names them, their claim and why it
    does not earn. `commission.preview` and `commission.reconcile` say the same earlier, and the
    owner reads it in the request. It stops nothing. A collection already settled to
-   another partner is withheld as `collection-reserved`. In this case the new
+   another partner is withheld as `collection-reserved` until it has come off that partner’s
+   later payouts, or its payment is recorded as failed or returned. In this case the new
    credit is outstanding and unstated. The partner can verify the amount in
    `finance.items` but cannot inspect the other settlement or release the hold.
    A matured commission alone does not authorise another payment.

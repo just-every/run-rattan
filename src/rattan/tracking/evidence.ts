@@ -1,5 +1,5 @@
 import { requireCompany } from '../access.ts'
-import { correctCheckout, held } from './correction.ts'
+import { correctCheckout, held, takenAway } from './correction.ts'
 import { activeLink } from './index.ts'
 import { choice, observedAt } from '../claims/input.ts'
 import type { Book, Command, Context, Data } from '../model.ts'
@@ -19,7 +19,7 @@ function keepCheckout(book:Book,checkout:Data,ctx:Context,reason?:string):Data {
     return record
   }
   const additions=(kept.additions??[]) as Data[]
-  if(same(kept.data)||additions.some(row=>same(row.data)))return kept
+  if(same(kept.data)||additions.some(row=>same(row.data))||takenAway(kept,same))return kept
   const {id:_id,evidence:_evidence,...seen}=checkout
   const adds=(seen.code!==undefined&&kept.code===undefined)||(seen.linkId!==undefined&&kept.linkId===undefined)
   if(!adds||Object.entries(seen).some(([key,value])=>kept[key]!==undefined&&kept[key]!==value)){

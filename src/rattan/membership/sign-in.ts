@@ -36,7 +36,7 @@ export async function recipientSignIn(db: D1Database, book: Book, id: unknown, o
   const next = {
     active: 'The recipient can sign in. Deliver the offer link through the permitted channel. They sign in and accept in person.',
     invited: `The recipient has an unused sign-in link that opens this offer. They use it and accept in person. If it was lost, the owner can make another at ${page}. ${check}`,
-    lapsed: `The recipient was mailed a sign-in link and did not use it in time. Ask whether they still want to join. The owner can make a new one at ${page}. ${check}`,
+    lapsed: `A sign-in link was made for the recipient and not used in time. Ask whether they still want to join. The owner can make a new one at ${page}. ${check}`,
     none: `The recipient cannot sign in yet, so the offer link stops at the sign-in page. Ask the owner to open ${page} and choose Give sign-in access on this offer. This mails the recipient a link to the offer, or shows the owner one link to pass on when mail is off. That mail comes from Rattan's sender address with the subject “You're invited to ${branding.name}”. The text under delivery is for a message you send yourself. If you announce the mail, name this subject. ${check}`,
     inactive: `Sign-in is turned off for this recipient. Ask the owner whether to restore it before delivering the offer. ${check}`,
   }[status]

@@ -20,7 +20,7 @@ export function partners(book:Book,ctx:Context,access:ReadonlyMap<string,SignIn>
       <span>${esc(t?.track)}<small>${esc(p.termsId.startsWith('shadow-')?p.evidence:p.termsId)}</small></span>
       <span>${p.contacts.length} contacts<small>${p.endedAt&&p.endedAt<=ctx.now?'Ended':'Accepted · '+date(p.acceptedAt)}</small></span></summary>
     <div class="detail">${row('Membership ID',p.id)}${row('Accepted',p.evidence)}${row('Terms version',p.termsId)}
-    ${p.contacts.map(c=>contact(c.email,c.role)).join('')||'<p>No contacts assigned.</p>'}
+    ${p.contacts.map(c=>p.endedAt&&p.endedAt<=ctx.now?row(c.email,'no access, the membership has ended'):contact(c.email,c.role)).join('')||'<p>No contacts assigned.</p>'}
     <div class="bar"><a href="${query('/app',{partner:p.id})}">Statement</a> <a href="${termLink(p.termsId)}">Terms</a></div></div></details>`
   })
   const entries=records(book)

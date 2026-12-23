@@ -149,8 +149,9 @@ function rowFor(
 
 // A credit correction replaces commission line IDs. Reservation follows the
 // canonical sale across partners, with test and shadow kept in their own modes.
-function reservedCollections(book: Book, scope: Scope): Set<string> {
-  const foreign = new Set<string>()
+// It ends once a later payout took the whole share back from the partner who was paid (not lasting).
+function reservedCollections(book: Book, scope: Scope, lasting: boolean): Set<string> {
+  const foreign = new Set<string>(), kept = new Map<string, { saleId: string; paid: boolean; cents: number }>()
   const snapshots = new Map((book.extra[snapshotsKey] as (Snapshot & Record<string, unknown>)[] | undefined ?? [])
     .map(snapshot => [snapshot.batchId, snapshot]))
   const saleByLine = new Map(book.lines.map(line => [line.id, line.saleId]))
@@ -167,20 +168,38 @@ function reservedCollections(book: Book, scope: Scope): Set<string> {
     const receipts = book.receipts.filter(receipt => receipt.batchId === batch.id)
     const state = progress({ batch, snapshot, receipts })
     const unresolved = !snapshot.supersededBy && state.outstandingCents > 0 && state.last?.status !== 'failed'
-    for (const { row, settled } of allocations(snapshot.rows, state.settledCents)) {
-      if (settled > 0 || unresolved && row.payableCents > 0) foreign.add(row.saleId)
+    for (const { row, settled, appliedOffset } of allocations(snapshot.rows, state.settledCents)) {
+      if (unresolved && row.payableCents > 0) foreign.add(row.saleId)
+      const key = JSON.stringify([batch.partnerId, row.saleId]), share = kept.get(key) ?? { saleId: row.saleId, paid: false, cents: 0 }
+      kept.set(key, { ...share, paid: share.paid || settled > 0, cents: sum([share.cents, settled, appliedOffset]) })
     }
   }
+  for (const { saleId, paid, cents } of kept.values()) if (paid && (lasting || cents > 0)) foreign.add(saleId)
   return foreign
+}
+
+// A statement keeps the rules it was prepared under, so that it can still be checked. 'lasting-reserve' is the rule
+// up to v0.1.33: a reserve never ended, and held a share back without what was taken off it.
+export const planRules = ['current', 'lasting-reserve', 'every-refund'] as const
+export type PlanRule = typeof planRules[number]
+
+// What a partner earned on a reserved sale waits as a whole, so a share taken away again costs it nothing on other
+// sales. Where more is taken off than was earned, it was paid for that sale itself and the difference comes off.
+function reserve(rows: Row[], reserved: Set<string>, heldBySale: Map<string, number>) {
+  const net = new Map<string, number>(), open = rows.filter(row => row.hold === null && reserved.has(row.saleId))
+  for (const row of open) net.set(row.saleId, sum([net.get(row.saleId) ?? 0, row.remainingCents]))
+  // A refund keeps the label it had up to v0.1.33, so that version can check such a statement too.
+  for (const row of open) if (net.get(row.saleId)! >= 0) row.hold = row.remainingCents > 0 ? 'collection-reserved' : 'nonpositive-balance'
+  for (const [saleId, cents] of net) if (cents >= 0) heldBySale.set(saleId, sum([heldBySale.get(saleId) ?? 0, cents]))
 }
 
 // A refund still in its hold takes back a commission that is held too. It stops
 // the rest of the balance only when that sale's own held commission cannot cover it.
-// Closes prepared before this rule withheld for any held refund (everyRefund).
-export function plan(book: Book, scope: Scope, history: History[], everyRefund = false): Row[] {
-  const heldBySale = new Map<string, number>()
+// Closes prepared before this rule withheld for any held refund ('every-refund').
+export function plan(book: Book, scope: Scope, history: History[], rule: PlanRule = 'current'): Row[] {
+  const heldBySale = new Map<string, number>(), lasting = rule !== 'current'
   const used = usedAmounts(history)
-  const reserved = reservedCollections(book, scope)
+  const reserved = reservedCollections(book, scope, lasting)
   const terms = new Map(book.terms.map(term => [term.id, term]))
   const facts = new Map(book.facts.map(fact => [fact.id, fact]))
   const otherScopeIds = new Set(book.batches
@@ -198,9 +217,10 @@ export function plan(book: Book, scope: Scope, history: History[], everyRefund =
       heldBySale.set(row.saleId, sum([heldBySale.get(row.saleId) ?? 0, row.remainingCents]))
     }
     if (row.remainingCents === 0 || (row.hold === 'after-cutoff' && row.remainingCents > 0)) continue
-    if (row.hold === null && row.remainingCents > 0 && reserved.has(row.saleId)) row.hold = 'collection-reserved'
+    if (lasting && row.hold === null && row.remainingCents > 0 && reserved.has(row.saleId)) row.hold = 'collection-reserved'
     rows.push(row)
   }
+  if (!lasting) reserve(rows, reserved, heldBySale)
 
   rows.sort((a, b) => a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 :
     a.lineId < b.lineId ? -1 : a.lineId > b.lineId ? 1 : 0)
@@ -210,7 +230,7 @@ export function plan(book: Book, scope: Scope, history: History[], everyRefund =
   const net = gross - offset
   const minimum = scope.paidBySource || scope.paidOutside ? 0 : eligible.reduce((max, row) => Math.max(max, row.minimumCents ?? 0), 0)
   const pendingOffset = rows.some(row => row.hold !== null && row.remainingCents < 0 &&
-    (everyRefund || heldBySale.get(row.saleId)! < 0))
+    (rule === 'every-refund' || heldBySale.get(row.saleId)! < 0))
 
   for (const row of eligible) {
     if (pendingOffset) row.hold = 'pending-offset'

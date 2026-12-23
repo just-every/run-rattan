@@ -23,7 +23,7 @@ const invite: Words = ({ book, data }) => {
   if (data.withdraw !== undefined) return { target: { id: String(data.id), name: `${plain(offer.name ?? data.id)}, offer withdrawn` }, items: [
     'Take this offer back. Nobody can accept it any more. Rattan tells nobody, so have the person told if they already know of it.',
     ...offer.email === undefined ? [] : [`Offered to ${plain(offer.email)}`],
-    'A sign-in link they already have shows them only that the offer is closed.'] }
+    'With a sign-in link they already have, they can still read the closed offer.'] }
   return { target: { id: String(data.id), name: plain(offer.name ?? data.id), ...offer.email === undefined ? {} : { email: plain(offer.email) } }, items: [
     data.deliveryStatus === undefined ? 'Prepare an invitation without sending it or accepting terms.' : 'Record the observed delivery outcome.',
     ...data.deliveryStatus === undefined ? [] : [plain(data.deliveryStatus)],
@@ -39,14 +39,14 @@ function ending(book: Book, after: Book, id: string, target: { id: string; name:
     'End this partner’s place in Rattan only. The old tool pays it, so end its account there too if it leaves for good. Its contacts lose access here.', `Ended on ${last}`] }
   const kept = new Set(choice?.saleIds), posted = book.lines.filter(line => line.partnerId === id && kept.has(line.saleId))
   return { target: { ...target, name: `${target.name}, ${left ? 'what it earns after leaving' : 'membership ends'}` }, items: [
-    left ? 'This partner has already left. Choose what later payments of its customers earn it. Commission already posted stays owed.'
+    left ? 'This partner has already left. Choose what later payments of its customers earn it. Commission already posted is not taken back.'
       : 'End this partner’s membership. Its contacts lose access. Commission already earned stays owed.',
     `Ended on ${last}`,
     ...choice?.laterPayments === 'none' ? [
       'Later payments earn it nothing: every payment from that day on, also from customers it brought and whatever its terms say.',
       'Check first that your agreement with this partner allows that.',
-      `Already posted for payments since that day, and still owed: ${posted.length ? byMode(posted, rows => usd(sum(rows))).join(', ') : 'nothing'}`]
-      : ['New customers no longer earn for it. Customers it brought before that day go on earning for it under its terms.']] }
+      `Already posted for payments since that day, and not taken back: ${posted.length ? byMode(posted, rows => usd(sum(rows))).join(', ') : 'nothing'}`]
+      : ['New customers no longer earn for it. Customers it brought who first paid before that day go on earning for it under its terms.']] }
 }
 
 const membership: Words = ({ book, data, after }) => {
@@ -86,7 +86,10 @@ const material: Words = ({ book, data }) => ({
   target: { id: String(data.id ?? data.version), name: plain(data.title ?? data.brandName ?? data.kind) },
   items: [data.partnerId === undefined ? 'Every partner it applies to can read it on the partner page. No message is sent.'
     : `${partnerName(book, data.partnerId)} can read it on the partner page. No message is sent.`,
-  `Version ${plain(data.version)}`, ...data.source === undefined ? [] : [`Source: ${plain(data.source)}`], ...data.url === undefined ? [] : [plain(data.url, 1000)]],
+  `Version ${plain(data.version)}`,
+  ...data.kind === 'settings' ? [data.statementSharing === 'detail' ? 'Partners read the sale ID, the basis and the reason of each of their own entries.' : 'Partners read only the date and the amount of each of their own entries.',
+    `Partners send their questions to ${plain(data.disputeEmail)}`] : [],
+  ...data.source === undefined ? [] : [`Source: ${plain(data.source)}`], ...data.url === undefined ? [] : [plain(data.url, 1000)]],
   ...data.text === undefined ? {} : { text: String(data.text) } })
 
 const billing: Words = ({ data }) => ({ target: { id: String(data.sourceId) }, items: [

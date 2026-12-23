@@ -1,5 +1,6 @@
 import type { Close } from '../../migration/close.ts'
 import type { Rows } from '../../migration/rows.ts'
+import { joinedHere } from '../../migration/since-cutover.ts'
 import type { Book, Data } from '../../model.ts'
 import { count, day, listed, partnerName, plain, usd, type Words } from './words.ts'
 
@@ -54,9 +55,8 @@ const activate: Words = ({ book, data }) => {
 }
 
 /** The old tool cannot pay a partner it has no account for. */
-function joinedHere(book: Book, move: Stage) {
-  const known = new Set(move.rows?.partners?.map(row => row.id)), sold = new Set(move.rows?.terms?.map(row => row.offering))
-  const names = book.partners.filter(row => !known.has(row.id) && sold.has(book.terms.find(terms => terms.id === row.termsId)?.offering ?? '')).map(row => plain(row.name))
+function stayHere(book: Book, move: Stage) {
+  const names = joinedHere(book, move.rows).map(row => plain(row.name))
   return names.length ? [`Joined here, so the old tool does not know them and they stay here: ${names.join(', ')}`] : []
 }
 
@@ -80,7 +80,7 @@ const rollback: Words = ({ book, data, result }) => {
   const { items, lines } = sinceCutover ? handedBack(sinceCutover.owed, since, day(move.manifest.cutoff)) : shares(book, move, move.activation?.plan.funding ?? [], false)
   return { target: { id: move.id }, items: [
     'Go back to the old tool. Moved links and codes stop earning here and payouts stop for the moved partners. This account cannot be moved in again. No payment or message.',
-    'From ' + since, ...joinedHere(book, move), ...sinceCutover ? [] : [`Agreed at the switch on ${day(move.manifest.cutoff)}:`], ...items], ...listed(lines) }
+    'From ' + since, ...stayHere(book, move), ...sinceCutover ? [] : [`Agreed at the switch on ${day(move.manifest.cutoff)}:`], ...items], ...listed(lines) }
 }
 
 export const moves: Record<string, Words> = { 'migration.apply': apply, 'migration.activate': activate, 'migration.rollback': rollback }

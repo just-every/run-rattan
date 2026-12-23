@@ -278,7 +278,10 @@ const inspect: Commands[string] = (book, input, ctx) => {
   const checkouts = records(book, 'tracking.checkouts').filter(checkout => checkout.saleId === saleId)
   const additions = (checkouts[0]?.additions ?? []) as Data[]
   const corrections = ((checkouts[0]?.corrections ?? []) as Data[]).length
-  if (previous && (previous.additions ?? 0) === additions.length && (previous.corrections ?? 0) === corrections) return structuredClone(previous)
+  const answered = previous && (previous.additions ?? 0) === additions.length && (previous.corrections ?? 0) === corrections ? previous : undefined
+  // A version that did not know the order of credit in these terms left the sale without a partner. That is looked at again.
+  const unknownTerms = answered?.claimId === null && (answered.candidates as Candidate[]).some(row => row.status === 'excluded' && row.reason === 'missing-effective-terms')
+  if (answered && !unknownTerms) return structuredClone(answered)
 
   const sale = book.facts.find(fact => fact.id === saleId && fact.saleId === saleId && fact.kind === 'sale')
   if (!sale || !Number.isSafeInteger(sale.cents) || sale.cents <= 0 || !nonempty(sale.evidence)) {
@@ -306,6 +309,7 @@ const inspect: Commands[string] = (book, input, ctx) => {
   const evidence = required(checkout.evidence, 'checkout evidence')
   const candidates = consider(book, checkout, occurredAt, sale)
   const { winner, reason } = choose(candidates)
+  if (answered && !winner) return structuredClone(answered)
   // The same partner by the same means keeps the claim it has.
   const before = winner && previous?.claimId ? book.claims.find(claim => claim.id === previous.claimId) : undefined
   const standing = before && before.partnerId === winner?.partnerId && before.kind === winner.kind && before.termsId === winner.termsId && before.occurredAt === winner.occurredAt

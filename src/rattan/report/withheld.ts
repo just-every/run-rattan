@@ -1,5 +1,5 @@
 import type { Batch, Book, Context, Data, Line, Receipt } from '../model.ts'
-import { changes, plan, snapshotsKey, type History, type Snapshot } from '../payout/ledger.ts'
+import { changes, plan, planRules, snapshotsKey, type History, type Snapshot } from '../payout/ledger.ts'
 import { earliest, receivedCents } from '../payout/received.ts'
 import { nonblank, sum, utc } from './filters.ts'
 
@@ -132,8 +132,8 @@ function verify(book: Book, batch: Batch, lines: Map<string, Line>, ctx: ReportC
 
   const original = { ...book, lines: posted.lines, batches: earlier, receipts: posted.receipts,
     extra: { [snapshotsKey]: snapshots } }
-  return [false, true].some(everyRefund => {
-    const expected = plan(original, batch, history, everyRefund)
+  return planRules.some(rule => {
+    const expected = plan(original, batch, history, rule)
     return expected.length === snapshot.rows.length && expected.every(row =>
       row.hold !== null && row.payableCents === 0 && lines.get(row.lineId)?.partnerId === batch.partnerId)
       && changes(expected, snapshot.rows).length === 0

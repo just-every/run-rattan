@@ -9,6 +9,14 @@ import { stillOwed } from './still-owed.ts'
 
 export const billedHere = (book: Book) => new Set(book.extra.billing?.[0]?.owned as string[] | undefined)
 
+/** Partners of a moved offering whom the old tool has no account for. Later terms for something else leave them on this list. */
+export function joinedHere(book: Book, rows: Partial<Rows> | undefined) {
+  const known = new Set(rows?.partners?.map(row => row.id)), offerings = new Set(rows?.terms?.map(row => row.offering))
+  const sold = new Set(book.terms.filter(row => offerings.has(row.offering)).map(row => row.id))
+  const brought = new Set(book.claims.filter(claim => offerings.has(claim.offering)).map(claim => claim.partnerId))
+  return book.partners.filter(row => !known.has(row.id) && (sold.has(row.termsId) || brought.has(row.id)))
+}
+
 interface Move { id: string; rows: Rows; since: string; recordedBefore: string[] | undefined; left: Parameters<typeof stillOwed>[3] }
 
 // The old tool marks one commission at a time as paid, so name what each transfer paid for. The parts add up to the transfer.
@@ -38,9 +46,6 @@ export function sinceCutover(book: Book, { id: migrationId, rows, since, recorde
   const open = new Set(issues.map(issue => issue.saleId))
   const earned = new Map<string, number>(), all = [...book.lines, ...lines]
   for (const line of all) earned.set(line.factId, sum([earned.get(line.factId) ?? 0, line.cents]))
-  const known = new Set(rows.partners.map(row => row.id)), sold = new Set(book.terms.filter(row => offerings.has(row.offering)).map(row => row.id))
-  // Joined here for the same offering, so the old tool has no account for them. Their links, customers and balance stay here.
-  const joined = book.partners.filter(row => !known.has(row.id) && sold.has(row.termsId))
   // A record dated before the cutover can still arrive after it.
   const paymentsOf = (credited: (partnerId: string | null) => boolean) => book.facts.filter(fact => fact.mode === 'live' && fact.cents > 0 && offerings.has(fact.offering) && fact.occurredAt < until &&
       (fact.occurredAt > since || (billed.has(fact.id) && !before.has(fact.id))))
@@ -68,7 +73,8 @@ export function sinceCutover(book: Book, { id: migrationId, rows, since, recorde
     paidByHand: book.batches.filter(batch => partners.has(batch.partnerId) && paidThere(batch) > 0)
       .map(batch => ({ batchId: batch.id, ...named(batch.partnerId), cents: paidThere(batch), occurredAt: batch.paidOutside!.occurredAt })),
     owed: stillOwed(book, all, partners, left, until).map(({ partnerId, ...cents }) => ({ ...named(partnerId), ...cents })),
-    joinedHere: joined.map(({ id, termsId, acceptedAt }) => ({ ...named(id), termsId, acceptedAt,
+    // Their links, customers and balance stay here.
+    joinedHere: joinedHere(book, rows).map(({ id, termsId, acceptedAt }) => ({ ...named(id), termsId, acceptedAt,
       owedCents: stillOwed(book, all, new Set([id]), [], until)[0]?.owedCents ?? 0, payments: paymentsOf(partnerId => partnerId === id) })),
   }
 }

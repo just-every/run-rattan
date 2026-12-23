@@ -47,7 +47,7 @@ test('the sums and warnings in a request are those of its outcome', async t => {
 
   // A partner who leaves keeps earning on customers it brought. The owner reads that before the yes.
   assert.ok((await about({ endedAt: '2026-06-06T00:00:00Z' })).shown.lines.includes(
-    'New customers no longer earn for it. Customers it brought before that day go on earning for it under its terms.'))
+    'New customers no longer earn for it. Customers it brought who first paid before that day go on earning for it under its terms.'))
 })
 
 test('a customer written another way than in the introduction is named before a partner goes unpaid', async t => {

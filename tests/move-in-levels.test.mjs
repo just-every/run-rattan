@@ -80,6 +80,9 @@ test('Going back names what each payment earned here and who changed level', asy
   await s.run('claim.record', { id: 'wren-1', partnerId: 'wren', customer: 'cus_wren', offering: 'payroll', kind: 'introduction', occurredAt: '2027-04-10T00:00:00Z', actor: 'wren@example.com', evidence: 'mail/wren' })
   await s.run('source.reconcile', { facts: [{ ...sale('hers', '2027-04-15'), customer: 'cus_wren' }] })
   await s.run('claim.resolve', { saleId: 'hers' })
+  // Terms for another product since then leave her sale here.
+  s.book.terms.push({ ...s.book.terms.find(row => row.id === 'silver'), id: 'other', programme: 'other', offering: 'hr' })
+  s.book.partners.find(row => row.id === 'wren').termsId = 'other'
   const back = { migrationId: 'move', rollbackCutoff: '2027-08-01T09:00:00Z', rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' }
   // The owner is asked with what is owed on that day, not with the sums agreed at the switch.
   const asked = await requestWords('migration.rollback', '', { book: s.book, data: back, ctx: { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test' } })
@@ -88,7 +91,7 @@ test('Going back names what each payment earned here and who changed level', asy
   const { sinceCutover } = await s.run('migration.rollback', back)
   // The old tool has no account for a partner who joined here, so she is named apart and is still paid here.
   const [{ payments: [hers], ...wren }, ...others] = sinceCutover.joinedHere
-  assert.deepEqual([wren, hers.id, hers.commissionCents, others], [{ partnerId: 'wren', partnerName: 'Wren', termsId: 'silver', acceptedAt: '2027-04-01T00:00:00Z', owedCents: 1500 }, 'hers', 1500, []])
+  assert.deepEqual([wren, hers.id, hers.commissionCents, others], [{ partnerId: 'wren', partnerName: 'Wren', termsId: 'other', acceptedAt: '2027-04-01T00:00:00Z', owedCents: 1500 }, 'hers', 1500, []])
   await s.run('commission.reconcile', {})
   assert.equal((await s.run('payout.prepare', { id: 'wren-paid-here', partnerId: 'wren', mode: 'live', cutoff: '2027-08-01T00:00:00Z' })).cents, 1500)
   assert.deepEqual(sinceCutover.payments.map(row => [row.id, row.partnerId, row.commissionCents]), [['in', 'marlow', 1500], ['over', 'marlow', 0], ['unknown', null, null]])

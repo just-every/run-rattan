@@ -61,7 +61,8 @@ const inspect: Words = tried => {
 
 /** A checkout recorded with the wrong code or link. What was already listed for payment is named, because a yes does not call it back. */
 const correct: Words = ({ book, data, result }) => {
-  const kept = book.extra['tracking.checkouts']?.find(row => row.saleId === data.saleId), sale = recorded(book).get(String(data.saleId))
+  // The call trims what it is sent, so read the record it makes.
+  const kept = book.extra['tracking.checkouts']?.find(row => row.saleId === result.saleId), sale = recorded(book).get(String(result.saleId))
   const link = (row: Data) => {
     const partnerId = book.extra.tracking?.find(link => link.id === row.linkId)?.partnerId
     return row.linkId ? `a link of ${partnerId ? partnerName(book, partnerId) : 'nobody here'}` : undefined
@@ -72,12 +73,12 @@ const correct: Words = ({ book, data, result }) => {
   }
   const by = (row: Data = {}) => [code(row), link(row)].filter(Boolean).join(' and ') || 'neither a code nor a link'
   const listedFor = result.alreadyInPayouts as ReturnType<typeof inPayouts>
-  return { target: { id: String(data.saleId) }, items: [
+  return { target: { id: String(result.saleId) }, items: [
     'Correct how one sale came in. The earlier record is kept. No credit or reward changes until the credit is decided and posted again.',
-    ...sale ? [saleWords(sale)] : [], `Until now: ${by(kept)}`, `From now on: ${by(data)}`, `Reason: ${plain(data.reason)}`,
+    ...sale ? [saleWords(sale)] : [], `Until now: ${by(kept)}`, `From now on: ${by(result)}`, `Reason: ${plain(data.reason, 150)}`,
     ...listedFor.map(row => `Already in a payout to ${partnerName(book, row.partnerId)}: ${usd(row.cents)} for this sale in ${plain(row.batchId)}`),
     ...listedFor.length ? ['Money that went out stays out. If the credit moves, that sum comes off the later payouts of the partner who got it.',
-      'The right partner’s share then waits here until that payment is recorded as failed or sent back.'] : []] }
+      'The right partner’s share then waits here until that sum has come off, or the payment is recorded as failed or sent back.'] : []] }
 }
 
 const facts: Record<Fact['kind'], [string, string]> = {

@@ -85,6 +85,13 @@ test('application approval and invitation reconcile to one membership per verifi
   const approval = { ...application, outcome: 'approved', evidence: 'review/3' }
   assert.throws(() => call(book, 'set_membership', approval), /verified identity/)
   call(book, 'set_membership', { ...approval, identityEvidence: 'email-verification/3' })
+  // An offer taken back cannot be accepted through its application either, until a new one is prepared.
+  call(book, 'invite', { ...invite, id: 'first-offer', applicationId: application.applicationId })
+  const back = { id: 'first-offer', withdraw: true, evidence: 'note/changed-plan' }
+  assert.throws(() => call(book, 'invite', { ...back, deliveryStatus: 'sent' }), /send only id, withdraw true and evidence/)
+  call(book, 'invite', back)
+  assert.throws(() => call(book, 'record_acceptance', applyAssent, recipient), /offer for this application was withdrawn/)
+  assert.equal(call(book, 'read', { applicationId: application.applicationId }, recipient).status, 'revoked')
   const prepared = call(book, 'invite', { ...invite, applicationId: application.applicationId })
   assert.equal(prepared.invitation.partnerId, application.partnerId)
   call(book, 'record_acceptance', assent, recipient)

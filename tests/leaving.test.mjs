@@ -30,7 +30,7 @@ test('later payments of a partner who left earn nothing when the owner chooses s
   // Without the choice a partner who left goes on earning, as in every version before.
   const { shown: usual } = await agreed('partner.set_membership', end)
   assert.equal(usual.subject, 'North Agency, membership ends')
-  assert.ok(usual.lines.includes('New customers no longer earn for it. Customers it brought before that day go on earning for it under its terms.'))
+  assert.ok(usual.lines.includes('New customers no longer earn for it. Customers it brought who first paid before that day go on earning for it under its terms.'))
   await post(pay('usual', 13))
   assert.deepEqual(await totals(), { before: 10000, posted: 10000, usual: 10000 })
 
@@ -38,14 +38,18 @@ test('later payments of a partner who left earn nothing when the owner chooses s
   const { shown } = await agreed('partner.set_membership', { ...end, evidence: 'agreement/clause-9', laterPayments: 'none' })
   assert.equal(shown.subject, 'North Agency, what it earns after leaving')
   assert.deepEqual(shown.lines.slice(1, 5), ['Ended on Feb 10, 2026', 'Later payments earn it nothing: every payment from that day on, also from customers it brought and whatever its terms say.',
-    'Check first that your agreement with this partner allows that.', 'Already posted for payments since that day, and still owed: USD 200.00'])
+    'Check first that your agreement with this partner allows that.', 'Already posted for payments since that day, and not taken back: USD 200.00'])
   const { issues } = await post(pay('later', 14), pay('late record', 9), { ...pay('back', 15), saleId: 'posted', kind: 'refund', cents: 50000 })
   assert.deepEqual(issues, [])
+  // Payments that can no longer earn, and a dispute answer that fits nothing, are no open question about who earns.
+  await agreed('claim.record', { id: 'late intro', partnerId: 'north', actor: 'sales@north.example', customer: 'Birch', offering: 'Annual', kind: 'introduction', occurredAt: '2026-01-21T00:00:00Z', evidence: 'crm/2' })
+  await agreed('source.reconcile', { facts: [pay('unpaid before', 12, { customer: 'Birch' }), pay('unresolved', 16)] })
   // A payment from before that day still earns, however late it is recorded, and a refund still takes back its share.
-  assert.deepEqual(await totals(), { before: 10000, posted: 5000, usual: 10000, later: 0, 'late record': 10000 })
+  assert.deepEqual(await totals(), { before: 10000, posted: 5000, usual: 10000, later: 0, 'late record': 10000, 'unpaid before': 0, unresolved: 0 })
   const page = await (await s.request(new Request('https://rattan.test/app/reports?mode=live', { headers: { cookie: s.cookie } }))).text()
   assert.match(page, /<span>Paid after its partner left<\/span><b>\$0\.00/)
-  assert.equal((await agreed('payout.prepare', { id: 'last', partnerId: 'north', mode: 'live', cutoff: on(28) })).result.cents, 35000)
+  const last = (await agreed('payout.prepare', { id: 'last', partnerId: 'north', mode: 'live', cutoff: on(28) })).result
+  assert.deepEqual([last.cents, last.undecided], [35000, undefined])
 
   // A choice can be taken back. Asked again it changes nothing.
   await agreed('partner.set_membership', { ...end, laterPayments: 'earn' })
