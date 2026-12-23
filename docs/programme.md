@@ -293,8 +293,11 @@ Each write takes the latest `revision` and a fresh `idempotency_key` beside `dat
 7. **Read back.** Call `rattan.report.run({mode:"live"})`. `balances.heldCents`
    waits for the hold period and `balances.maturedOutstandingCents` is ready to
    stage. `rattan.payout.prepare` lists anything it cannot stage under
-   `withheld`, with the reason in `hold` and the date in `maturesAt`. Preparing
-   pays nothing. The owner approves and initiates payment in finance.
+   `withheld`, with the reason in `hold` and the date in `maturesAt`.
+   `pending-offset` means the balance waits for a refund that is not due yet and
+   takes back commission that already is. That refund is listed beside it with
+   its own date. Check this before you tell a partner what the next payment is.
+   Preparing pays nothing. The owner approves and initiates payment in finance.
 
 ## Prepare the first invitation
 
