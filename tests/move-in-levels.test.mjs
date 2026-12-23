@@ -84,7 +84,7 @@ test('Going back names what each payment earned here and who changed level', asy
   // The owner is asked with what is owed on that day, not with the sums agreed at the switch.
   const asked = await requestWords('migration.rollback', '', { book: s.book, data: back, ctx: { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test' } })
   assert.deepEqual([asked.items.slice(1), asked.text], [['From Aug 1, 2027', 'Joined here, so the old tool does not know them and they stay here: Wren',
-    'Owed up to Aug 1, 2027, for the old tool to pay once the payments since the switch are entered there: USD 294.30 for 1 partner'], 'Marlow: USD 294.30'])
+    'Owed up to Aug 1, 2027, for the old tool to pay once the payments since Dec 31, 2026 are entered there: USD 294.30 for 1 partner'], 'Marlow: USD 294.30'])
   const { sinceCutover } = await s.run('migration.rollback', back)
   // The old tool has no account for a partner who joined here, so she is named apart and is still paid here.
   const [{ payments: [hers], ...wren }, ...others] = sinceCutover.joinedHere

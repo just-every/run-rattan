@@ -59,13 +59,14 @@ function joinedHere(book: Book, move: Stage) {
 }
 
 /** What the partners are owed on the day of the return. The sums agreed at the switch are long paid by then. */
-function handedBack(owed: Owed[], from: string) {
+function handedBack(owed: Owed[], from: string, moved: string) {
   const some = (rows: Owed[], key: 'owedCents' | 'leftThereCents', words: string) =>
     rows.length ? [`${words}: ${usd(total(rows, key))} for ${count(rows.length, 'partner')}`] : []
-  const left = owed.filter(row => row.leftThereCents)
+  const left = owed.filter(row => row.leftThereCents), plus = owed.filter(row => row.owedCents > 0), minus = owed.filter(row => row.owedCents < 0)
   return { items: [
-    ...some(owed.filter(row => row.owedCents > 0), 'owedCents', `Owed up to ${from}, for the old tool to pay once the payments since the switch are entered there`),
-    ...some(owed.filter(row => row.owedCents < 0), 'owedCents', 'Paid too much because of a later refund, to come off the next payment there'),
+    ...some(plus, 'owedCents', `Owed up to ${from}, for the old tool to pay once the payments since ${moved} are entered there`),
+    ...some(minus, 'owedCents', 'Paid too much because of a later refund, to come off the next payment there'),
+    ...plus.length && minus.length ? [`Both together: ${usd(total(owed, 'owedCents'))}`] : [],
     ...some(left, 'leftThereCents', 'Never moved here. Settle it by hand if that is not done yet'),
   ], lines: owed.map(row => `${plain(row.partnerName)}: ${[
     ...row.owedCents || !row.leftThereCents ? [usd(row.owedCents)] : [], ...row.leftThereCents ? [usd(row.leftThereCents) + ' never moved here'] : []].join(', ')}`) }
@@ -74,7 +75,7 @@ function handedBack(owed: Owed[], from: string) {
 const rollback: Words = ({ book, data, result }) => {
   const move = stage(book, data.migrationId), since = day(data.rollbackCutoff)
   const { sinceCutover } = result as { sinceCutover?: { owed: Owed[] } }
-  const { items, lines } = sinceCutover ? handedBack(sinceCutover.owed, since) : shares(book, move, move.activation?.plan.funding ?? [])
+  const { items, lines } = sinceCutover ? handedBack(sinceCutover.owed, since, day(move.manifest.cutoff)) : shares(book, move, move.activation?.plan.funding ?? [])
   return { target: { id: move.id }, items: [
     'Go back to the old tool. Moved links and codes stop earning here and payouts stop for the moved partners. This account cannot be moved in again. No payment or message.',
     'From ' + since, ...joinedHere(book, move), ...sinceCutover ? [] : [`Agreed at the switch on ${day(move.manifest.cutoff)}:`], ...items], ...listed(lines) }
