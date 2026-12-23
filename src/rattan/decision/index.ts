@@ -19,8 +19,8 @@
  * decision journal in extra.decision and disputes in extra['decision.disputes'].
  * The host saves changes atomically and calls commission.reconcile.
  */
-import { isCompany, requireCompany } from '../access.ts'
-import type { Book, Commands, Context, Data, Decision, Fact } from '../model.ts'
+import { isCompany, requireCompany, withinLimit } from '../access.ts'
+import { OwnEntry, type Book, type Commands, type Context, type Data, type Decision, type Fact } from '../model.ts'
 import { disputedSale } from './disputes.ts'
 import { candidateOutcome, evaluatePolicy, findSale, hasEvidence } from './policy.ts'
 
@@ -222,6 +222,8 @@ function resolve(book: Book, input: Data, ctx: Context): Decision {
   return decision
 }
 
+const openDisputes = 20
+
 function recordDispute(book: Book, input: Data, ctx: Context): Data {
   checkInput(input, ['saleId', 'claimId', 'evidence'])
   const saleId = readId(input, 'saleId')
@@ -230,6 +232,7 @@ function recordDispute(book: Book, input: Data, ctx: Context): Data {
   if (!claims.some(claim => claim.id === claimId)) throw new Error('Claim outcome not found.')
   const evidence = input.evidence
   if (!Object.hasOwn(input, 'evidence') || !hasEvidence(evidence)) throw new Error('Dispute evidence is required.')
+  withinLimit(input, ctx)
 
   const record = { saleId, claimId, partnerId, evidence, ...attribution(ctx) }
   const disputes = book.extra['decision.disputes'] ??= []
@@ -237,6 +240,11 @@ function recordDispute(book: Book, input: Data, ctx: Context): Data {
     && row.partnerId === record.partnerId && row.actor === record.actor && row.evidence === evidence)
   if (previous && typeof previous.occurredAt === 'string') {
     return { ...record, occurredAt: previous.occurredAt }
+  }
+  const decidedAt = String(latestResolution(book, saleId)?.occurredAt ?? '')
+  if (disputes.filter(row => row.saleId === saleId && row.partnerId === partnerId && row.actor === record.actor
+    && String(row.occurredAt) >= decidedAt).length >= openDisputes) {
+    throw new OwnEntry(`You entered ${openDisputes} disputes about this sale since it was decided. Write to the company about anything further.`)
   }
   disputes.push(record)
   return { ...record }

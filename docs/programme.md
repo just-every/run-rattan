@@ -1145,7 +1145,9 @@ Steps 1 and 2 require separate signed partner sponsorship. With current Business
 2. Call `claim.explain({partnerId, saleId})` for the relevant sale. Check the
    outcome for your claim and use this read's opaque revision for
    `claim.record_dispute({partnerId, saleId, claimId, evidence})`. Supply a
-   nonblank evidence reference. Read back your submission in `disputes`.
+   nonblank evidence reference of at most 2,000 characters, the limit for every
+   text a partner enters. One contact can enter 20 disputes about a sale until
+   the company decides it differently. Read back your submission in `disputes`.
    These steps use `rattan:portal:read`, `rattan:claim:read` and
    `rattan:claim:manage`. The last scope is shared. A partner cannot adjudicate.
 3. **Company agent** reads `claim.explain({saleId})` for both candidates, the dispute

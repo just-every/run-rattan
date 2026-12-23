@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { emptyBook } from '../src/rattan/model.ts'
+import { refusedData } from '../src/rattan/agent/refusal.ts'
 import { listDisputes } from '../src/rattan/decision/disputes.ts'
 import { commands, decide } from '../src/rattan/decision/index.ts'
 
@@ -197,6 +198,16 @@ test('partner explanations and evidenced disputes stay within their authenticate
   assert.deepEqual(response.disputes, [recorded])
   assert.doesNotMatch(JSON.stringify(response), /promo|affiliate|checkout-code-source|customer#1|collected-payment-source/)
   assert.deepEqual(explain(book, sale, owner).disputes, [recorded])
+
+  // A partner's entries have a size and a number. The limit names only its own text, so it can be read at every door.
+  assert.throws(() => dispute(book, { ...input, evidence: 'x'.repeat(2001) }, sales), /evidence has 2001 characters and at most 2000 fit/)
+  for (let i = 1; i < 20; i++) dispute(book, { ...input, evidence: 'source-' + i }, sales)
+  let full
+  try { dispute(book, { ...input, evidence: 'one more' }, sales) } catch (error) { full = refusedData('claim.record_dispute', false, error) }
+  assert.match(full.message, /You entered 20 disputes about this sale/)
+  assert.deepEqual(dispute(book, input, sales), recorded, 'An entry sent again is still answered')
+  resolve(book, { ...sale, claimId: 'reg', evidenceId: 'reg' }, { ...owner, now: date(23) })
+  assert.equal(dispute(book, { ...input, evidence: 'after the new decision' }, { ...sales, now: date(24) }).evidence, 'after the new decision')
 })
 
 test('an unpaid or unsupported collection cannot establish credit', () => {

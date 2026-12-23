@@ -46,6 +46,8 @@ export interface Book {
 export interface Context {
   actor: string; now: string; origin: string; partnerId?: string; role: 'owner' | 'delegate' | 'sales' | 'finance'
 }
+/** A refusal about the caller's own text or entries. It names no other record, so a partner can read it too. */
+export class OwnEntry extends Error {}
 /** A refusal that no corrected data can lift. next says what to do instead of sending the call again. */
 export class Closed extends Error {
   readonly next: string

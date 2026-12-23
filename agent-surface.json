@@ -194,7 +194,7 @@
         "sales",
         "finance"
       ],
-      "description": "A partner submits its own evidence with data.partnerId, saleId, claimId and evidence, using its membership revision."
+      "description": "A partner submits its own evidence with data.partnerId, saleId, claimId and evidence (at most 2,000 characters), using its membership revision."
     },
     {
       "name": "rattan.claim.resolve",

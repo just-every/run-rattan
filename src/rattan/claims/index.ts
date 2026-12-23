@@ -38,7 +38,7 @@
  * Partner-scoped callers use host-issued IDs and can record only their own
  * introductions or registrations as verified sales contacts.
  */
-import { isCompany, requireCompany } from '../access.ts'
+import { isCompany, requireCompany, withinLimit } from '../access.ts'
 import { countsFrom, recordExclusion, withdrawExclusion } from '../decision/policy.ts'
 import { termsInForce } from '../membership/levels.ts'
 import type { Book, Claim, Commands, Context, Data } from '../model.ts'
@@ -109,6 +109,7 @@ function expiresAt(book: Book, termsId: string, occurredAt: string): string {
 
 function submit(book: Book, input: Data, ctx: Context, draft: boolean): Data {
   fields(input, draft ? [...baseFields, ...detailFields] : [...baseFields, ...detailFields, 'evidence'])
+  withinLimit(input, ctx)
   const partnerId = text(input, 'partnerId')
   const actor = email(input, 'actor')
   const occurredAt = draft && value(input, 'occurredAt') === undefined
