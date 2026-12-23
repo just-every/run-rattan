@@ -56,6 +56,18 @@ test('the applied terms select the effective claim and the pure decision conside
   assert.equal(decide(book, 'sale/1').claimId, 'promo')
 })
 
+test('a code used at checkout earns the customer over an earlier link when the terms put codes first', () => {
+  const book = fixture('code'), [, promo] = book.claims
+  book.partners.push({ ...book.partners[1], id: 'linker', name: 'Linker' })
+  book.claims = [{ ...promo, id: 'click', partnerId: 'linker', kind: 'link', occurredAt: date(2) }, { ...promo, occurredAt: date(8) }]
+  assert.equal(decide(book, 'sale/1').claimId, 'promo')
+  resolve(book, { saleId: 'sale/1' }, owner)
+  const [click] = explain(book, { saleId: 'sale/1' }, owner).candidates
+  assert.match(click.reason, /^A code used at checkout ranks ahead of other claims under these terms\./)
+  book.terms[1].precedence = 'first'
+  assert.equal(decide(book, 'sale/1').claimId, 'click')
+})
+
 test('conflicting terms and simultaneous claims leave competing entitlements unresolved', () => {
   const book = fixture()
   book.terms[1].precedence = 'code'
