@@ -430,7 +430,7 @@ function missedAtSource(book: Book, stage: Stage, until: string) {
   const partners = new Set(stage.rows.partners.map(row => row.id))
   const offerings = new Set(stage.rows.terms.map(row => row.offering))
   const before = new Set(stage.recordedBefore), billed = billedHere(book)
-  const claims = byId(book.claims), batches = byId(book.batches)
+  const claims = byId(book.claims), batches = byId(book.batches), lines = byId(book.lines)
   const creditOf = new Map(book.decisions.map(row => [row.saleId, row.claimId === null ? undefined : claims.get(row.claimId)?.partnerId]))
   return {
     // A record dated before the cutover can still arrive after it.
@@ -439,9 +439,12 @@ function missedAtSource(book: Book, stage: Stage, until: string) {
       .map(({ id, saleId, kind, customer, cents, occurredAt }) => ({ id, saleId, kind, customer, cents, occurredAt, partnerId: creditOf.get(saleId) ?? null }))
       .filter(row => row.partnerId === null || partners.has(row.partnerId)),
     receipts: book.receipts.flatMap(({ id, batchId, status, cents, occurredAt }) => {
-      const partnerId = batches.get(batchId)?.partnerId
-      return partnerId && partners.has(partnerId) && occurredAt > since && ![`${stage.id}/paid/`, `${stage.id}/incumbent/`].some(own => batchId.startsWith(own))
-        ? [{ id, batchId, partnerId, status, cents, occurredAt }] : []
+      const batch = batches.get(batchId), partnerId = batch?.partnerId
+      if (!batch || !partnerId || !partners.has(partnerId) || occurredAt <= since ||
+          [`${stage.id}/paid/`, `${stage.id}/incumbent/`].some(own => batchId.startsWith(own))) return []
+      // The old tool marks one commission at a time as paid, so name what the statement covers.
+      const covers = batch.lineIds.map(lineId => lines.get(lineId)!).map(line => ({ id: line.factId, commissionCents: line.cents }))
+      return [{ id, batchId, partnerId, status, cents, occurredAt, covers }]
     }),
   }
 }
