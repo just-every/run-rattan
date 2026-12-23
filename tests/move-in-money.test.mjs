@@ -73,6 +73,7 @@ test('A refund the old tool ignored stays ignored when a billing feed sends it a
   await s.run('commission.reconcile', {})
   assert.equal(earned(), before)
   const { discrepancies } = await s.run('source.inspect', {})
+  await assert.rejects(async () => s.run('source.inspect', { limit: 500 }), /limit is 1 to 200/)
   assert.deepEqual(discrepancies.items.map(row => [row.id, row.reason]), [[refund.id, 'left_at_previous_tool']])
 })
 
