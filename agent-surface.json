@@ -650,7 +650,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Preview the partner page. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:portal:read and rattan:company:portal.preview on one bearer. The extra alone fails."
+      "description": "Check a publication before partners read it. Takes the same data as portal.publish_material and changes nothing. To see a partner’s own page use portal.read_partner_view. Only a separately signed, eligible roster admin needs both rattan:portal:read and rattan:company:portal.preview on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.portal.publish_material",
@@ -670,7 +670,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Publish material on the partner page. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:portal:manage and rattan:company:portal.publish_material on one bearer. The extra alone fails."
+      "description": "Publish what partners read on their page, in data. kind \"settings\" sets the page itself with version (your own label), brandName, disputeEmail, optional logoUrl and statementSharing: \"summary\" shows each entry with its date and amount, \"detail\" adds the sale ID, the basis and the reason. No setting shows the customer. kind \"asset\" needs id, version, title, source and url (HTTPS), \"product_fact\" text and supported (true or false) in place of url, and \"disclosure\" text. partnerId or termsId narrows who reads it. To replace an entry supply expectedVersion, the version it has now. Check it first with portal.preview. Only a separately signed, eligible roster admin needs both rattan:portal:manage and rattan:company:portal.publish_material on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.portal.read_partner_view",
