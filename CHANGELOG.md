@@ -1,5 +1,39 @@
 # Rattan changes
 
+## 0.1.34 · 2026-12-23
+
+Update today. This version holds only mends and no new feature. It closes faults in who earns credit for a sale, in payouts after a refund or dispute, in payments recorded twice, in requests that wait for your yes and in how much a partner can store. Some of them could lead you to pay commission that was not earned. The review behind it looked at credit, refunds, payouts and billing messages. It did not cover the web pages, invitations, sign-in and access.
+
+There is no migration and nothing new to grant. No existing grant gains anything. List the tools again, because some descriptions changed.
+
+**Look once, after the update.** The update changes no record. A decision made before it stands until you make it again, so look at these three before the next payout:
+
+1. **Credit given earlier.** Call rattan.report.run with mode live, or open Reports, and look in exceptions for stale_credit_decision. Compare current and evaluated in rattan.claim.explain. countsFrom shows when a partner entered its claim. If you hold your own evidence of the earlier introduction, first record it with rattan.claim.record under a new ID. Then call rattan.claim.resolve with that saleId, resolve the customer’s later sales and run rattan.commission.reconcile. Until you do, that customer’s next payment can earn nobody commission.
+2. **Refunds and disputes.** Call rattan.commission.preview and read issues. Each names a sale, the refund or dispute that is not counted yet and how to clear it. Then read discrepancies in rattan.source.inspect. An event_id_conflict from before the update holds no payout, because its contents were not kept. Look that event up in your billing tool and record any refund it reported. Compare both lists, and any missing_individual_refund_evidence, adjustment_allocation_required and adjustment_sale_mismatch, with payouts already made. Once a refund is counted, the difference is carried to the partner’s next statement.
+3. **Payments recorded twice.** Read possibleDuplicates in rattan.source.inspect. Each entry names two payments of one customer within a day and how to take one off if they are the same. Separate payments need nothing.
+
+**What honest users notice.**
+
+- An introduction that a partner enters itself counts from when it was entered, whatever date it gives. If the payment is already on record it earns nothing, and the decision says why. You can credit an earlier introduction by recording it yourself under a new ID with your own evidence.
+- A partner’s payout waits while a refund or dispute of one of its sales is not counted. The reason names the sale, the ID and the call that clears it. A dispute you won holds nothing.
+- rattan.commission.preview, rattan.commission.reconcile and the request for your yes name payments that may be one payment recorded twice. Nothing is blocked.
+- A text that a partner enters can have 2,000 characters. One contact can enter 20 disputes about a sale until you decide it differently. The answer says so, and longer evidence can be kept elsewhere and named.
+- A request that waits for your yes no longer ends when a partner enters an introduction, a draft or a dispute, as long as you would still read the same request. A new record of the company still ends it.
+
+These cases need care:
+
+- An introduction entered after the payment, but before you recorded that payment, still earns. The decision says that it came after the payment, so read the reason before you pay. rattan.report.pipeline shows when each introduction was entered.
+- One open refund or dispute holds the whole payout of that partner, not only the sale.
+- If you entered a refund total by hand and your billing tool later sends the single refund, both count. Correct the entry made by hand to 0.
+- A payment that was moved in and arrives again from Stripe cannot be withdrawn. Take it off with a refund entry whose evidence names the other payment.
+- If a claim ID is already in use, record the introduction under another ID.
+- A name in a request can hold a character that looks like a space. If a name looks odd, compare the ID.
+- The other cases listed under 0.1.33 below still apply.
+
+Before upgrading, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.34/OPERATIONS.md#back-up-the-deployed-database) and answer the requests that wait. One left open can still be answered here, but if the request now says more than you read, a yes runs nothing and the agent has to ask again. Close writes and drain old writers while you update.
+
+To undo, restore signed v0.1.33 with matching source and keys on the same store. Nothing is converted. In a trial with invented records v0.1.33 read the same programme and balances, and so did this version on return. v0.1.33 does not know these mends: it offers payouts that are held here, names no payment recorded twice and decides credit by the earlier rule. So prepare no payout and do not run rattan.claim.resolve there. If you did, resolve those sales again after returning, then run rattan.commission.reconcile. A billing message that conflicts there keeps no contents. A request asked here can be answered there. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+
 ## 0.1.33 · 2026-12-23
 
 A payout, a list of sales or any other call that needs your yes now reaches you. Before, your agent was only told to wait, and nothing told you. Its answer now carries business_request. Your agent passes that on once to your Business, which puts the request on your Today. You read a plain title, the partners, the sums in US dollars, each sale behind them and the day, and answer there or on the tool’s own page. A No reaches the agent with your reason. A yes runs the call once, also when it is pressed twice.
