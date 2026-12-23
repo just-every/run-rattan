@@ -112,15 +112,23 @@ const reconcile: Words = ({ book, data, after }) => {
 const claim: Words = ({ book, data }) => {
   const known = book.claims.find(row => row.id === data.claimId), customer = known?.customer ?? data.customer
   const partnerId = known?.partnerId ?? data.partnerId
+  // These two decide whether anybody earns, so say that and not the words of the record.
+  const act = data.exclusion === 'self_referral' ? 'This partner earns nothing on this customer, because it is the partner’s own purchase.'
+    : data.exclusion ? 'No partner earns on this customer, because your company already knew it.'
+      : data.reinstates ? 'This partner can earn on this customer again. The earlier decision against it is taken back.' : undefined
+  if (act) return { target: { id: String(data.claimId ?? data.id) }, items: [act,
+    ...partnerId === undefined ? [] : [`Partner: ${partnerName(book, partnerId)}`],
+    ...customer === undefined ? [] : [`Customer: ${plain(customer)}`],
+    ...known ? [`Introduced on ${day(known.occurredAt)} for ${plain(known.offering)}`] : [],
+    `Evidence: ${plain(data.evidence)}`,
+    'Credit already given stays until the sales are decided again.'] }
   return { target: { id: String(data.claimId ?? data.id) }, items: [
     'Record referral evidence under existing terms. No new commitment or contact.',
     ...partnerId === undefined ? [] : [`Partner: ${partnerName(book, partnerId)}`],
     ...customer === undefined ? [] : [`Customer: ${plain(customer)}`],
     ...known ? [`Introduced on ${day(known.occurredAt)} for ${plain(known.offering)}`]
       : data.occurredAt === undefined ? [] : [`Introduced on ${day(data.occurredAt)} for ${plain(data.offering)}`],
-    plain(data.status ?? data.kind), plain(data.id),
-    ...data.exclusion ? ['Exclude from credit: ' + plain(data.exclusion)] : [],
-    ...data.reinstates ? ['Withdraw the exclusion ' + plain(data.reinstates)] : []] }
+    plain(data.status ?? data.kind), plain(data.id)] }
 }
 
 export const sales: Record<string, Words> = {

@@ -133,8 +133,9 @@ test('the approver sees an exclusion and its withdrawal, and a competing partner
   held.rules=held.rules.filter(rule=>rule.class!=='commitment')
   held.rules.push({id:'ask',class:'commitment',do:'approval',approver:['role:owner'],wait:'PT1H'})
   await s.adopt(held)
-  for(const [data,shown] of [[exclude('E-2',dated),'Exclude from credit: self_referral'],
-    [{...reinstate('W-1','E-1'),...dated},'Withdraw the exclusion E-1']]) {
+  for(const [data,shown] of [[exclude('E-2',dated),'This partner earns nothing on this customer, because it is the partner’s own purchase.'],
+    [exclude('E-3',{...dated,exclusion:'existing_opportunity'}),'No partner earns on this customer, because your company already knew it.'],
+    [{...reinstate('W-1','E-1'),...dated},'This partner can earn on this customer again. The earlier decision against it is taken back.']]) {
     const pending=await attempt('claim.record',data)
     assert.equal(pending.resultType,'input_required',JSON.stringify(pending))
     const path='/agents/api/approvals/'+pending._meta['com.runeditrun/approval'].id
