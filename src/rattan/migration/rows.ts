@@ -140,14 +140,21 @@ class Fields {
     this.used.add(column)
     return (this.allowSameName || owns(this.names, name)) && owns(this.columns, column) ? this.columns[column] : undefined
   }
-  text(name: string, max?: number): string { return string(this.value(name), name, max) }
+  // A custom export is read only where mapping names the column, so say that rather than that the value is missing.
+  needed(name: string): unknown {
+    if (!this.allowSameName && !owns(this.names, name)) {
+      throw new Error(`mapping does not name a column for ${name}. With source custom it names one for every field, sourceId included, also where both names are the same`)
+    }
+    return this.value(name)
+  }
+  text(name: string, max?: number): string { return string(this.needed(name), name, max) }
   optional(name: string): string | undefined {
     const value = this.value(name)
     return value === undefined || value === '' ? undefined : string(value, name)
   }
-  date(name: string): string { return date(this.value(name), name) }
-  int(name: string, min?: number, max?: number): number { return integer(this.value(name), name, min, max) }
-  choice<T extends string>(name: string, values: readonly T[]): T { return oneOf(this.value(name), name, values) }
+  date(name: string): string { return date(this.needed(name), name) }
+  int(name: string, min?: number, max?: number): number { return integer(this.needed(name), name, min, max) }
+  choice<T extends string>(name: string, values: readonly T[]): T { return oneOf(this.needed(name), name, values) }
 }
 
 function common(f: Fields): Row {
