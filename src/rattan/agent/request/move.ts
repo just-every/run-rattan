@@ -61,7 +61,7 @@ const rollback: Words = ({ book, data }) => {
   const move = stage(book, data.migrationId), { items, lines } = shares(book, move, move.activation?.plan.funding ?? [])
   return { target: { id: move.id }, items: [
     'Go back to the old tool. Moved links and codes stop earning here and payouts stop for the moved partners. This account cannot be moved in again.',
-    'From ' + day(data.rollbackCutoff), ...joinedHere(book, move), 'At the switch it was agreed:', ...items], ...listed(lines) }
+    'From ' + day(data.rollbackCutoff), ...joinedHere(book, move), `At the switch on ${day(move.manifest.cutoff)} this was agreed. It is history, and a yes pays none of it again:`, ...items], ...listed(lines) }
 }
 
 export const moves: Record<string, Words> = { 'migration.apply': apply, 'migration.activate': activate, 'migration.rollback': rollback }

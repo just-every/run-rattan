@@ -52,5 +52,5 @@ test('the owner reads what each partner is owed and who pays it before a move, a
   const { lines: returned, ...rollback } = (await agreed('migration.rollback', { migrationId: 'move', rollbackCutoff: at('03-03'), rollbackEvidence: 'owner/back', fundingEvidence: 'finance/back' })).shown
   assert.deepEqual([rollback, returned.slice(0, 6)], [{ title: 'Go back to the old partner tool', text: text.split('\n').sort().join('\n') }, [
     'Go back to the old tool. Moved links and codes stop earning here and payouts stop for the moved partners. This account cannot be moved in again.',
-    'From Mar 3, 2026', 'At the switch it was agreed:', ...shares]])
+    'From Mar 3, 2026', 'At the switch on Feb 28, 2026 this was agreed. It is history, and a yes pays none of it again:', ...shares]])
 })
