@@ -172,6 +172,38 @@ test('A balance the old tool pays is reserved whole or the move stops, and a sma
   assert.deepEqual(owed.find(row => row.partnerId === found.partnerId), { partnerId: found.partnerId, partnerName: name, owedCents: 0, leftThereCents: 1 })
 })
 
+test('A refund the old tool took off a later payment is not taken off again here', async () => {
+  const s = programme(), entries = new Map(s.rows.entries.map(row => [row.id, row])), payouts = new Map()
+  for (const row of s.rows.settlements.filter(row => row.status === 'settled')) {
+    const { partnerId } = entries.get(row.entryId), key = partnerId + row.occurredAt
+    payouts.set(key, [...payouts.get(key) ?? [], { ...row, partnerId }])
+  }
+  // A customer gets its money back after the partner was paid. The next payment was sent smaller by exactly that.
+  let first, later
+  for (const early of payouts.values()) for (const late of payouts.values()) for (const row of early) {
+    const entry = entries.get(row.entryId)
+    if (!first && late[0].partnerId === row.partnerId && late[0].occurredAt > row.occurredAt && total(late) > entry.cents && row.cents === entry.cents && entry.factId &&
+      !s.stopped.has(row.partnerId) && !s.rows.facts.some(fact => fact.kind === 'refund' && fact.saleId === entry.factId)) [first, later] = [entry, late]
+  }
+  assert.ok(first)
+  const { partnerId } = first, sale = s.rows.facts.find(row => row.id === first.factId), at = later[0].occurredAt
+  const before = await programme().activate()
+  s.rows.facts.push({ ...sale, payment_event_id: 'late_refund', id: 'late_refund', kind: 'refund', occurredAt: at, saleType: undefined, originalSaleId: undefined })
+  s.rows.entries.push({ ...first, commission_id: 'late_back', id: 'late_back', factId: 'late_refund', occurredAt: at, cents: -first.cents, adjustsEntryId: first.id })
+  const off = { ...s.rows.settlements.find(row => row.id === later[0].id), payout_allocation_id: 'late_off', id: 'late_off', entryId: 'late_back', cents: -first.cents }
+  // Part of a refund, or the same one twice, would leave the books and the bank apart.
+  for (const wrong of [[{ ...off, cents: 1 - first.cents }], [off, { ...off, payout_allocation_id: 'again', id: 'again' }]]) {
+    s.rows.settlements.push(...wrong)
+    assert.match((await s.preview()).issues.map(row => row.reason).join(), /exactly its cents, once/)
+    s.rows.settlements.splice(-wrong.length)
+  }
+  s.rows.settlements.push(off)
+  const live = await s.activate()
+  assert.deepEqual([live.carried.dueCents, live.carried.heldCents], [before.carried.dueCents, before.carried.heldCents])
+  const batch = s.book.batches.find(row => row.partnerId === partnerId && row.mode === 'live' && row.cutoff === new Date(at).toISOString())
+  assert.equal(s.book.receipts.find(row => row.batchId === batch.id).cents, total(later) - first.cents)
+})
+
 test('A request to move or to go back lasts through a day and another programme’s sale, and ends when a sum in it changes', async () => {
   const s = programme(), { run } = s, asked = {}
   await run('programme.publish', { ...publication, id: 'other', programme: 'other', track: 'affiliate', offering: 'other-product', effectiveAt: '2029-01-01T00:00:00Z', windowDays: 30, holdDays: 0,

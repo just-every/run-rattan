@@ -22,19 +22,23 @@ function allocate(book: Book, lines: Line[], scope: Scope) {
 
 /** One settled statement for each payment a partner already received. */
 export function settlePaid(book: Book, move: Move, { lines, facts, entries }: Opening, ctx: Context, problems: string[]) {
-  const payments = new Map<string, { partnerId: string; at: string; cents: number; evidence: string; sales: Set<string> }>()
+  const payments = new Map<string, { partnerId: string; at: string; cents: number; evidence: string; sales: Set<string>; refunds: Set<string> }>()
+  // A refund the old tool took off a later payment belongs to that one, not to the payment of its own sale.
+  const takenOff = new Set<string>()
   for (const row of move.rows.settlements) {
     const entry = entries.get(row.entryId)!
     const saleId = entry.factId && facts.get(entry.factId)!.saleId
     if (row.status !== 'settled' || !saleId || !lines.some(line => line.saleId === saleId)) continue
     const key = JSON.stringify([entry.partnerId, row.occurredAt])
-    const payment = payments.get(key) ?? { partnerId: entry.partnerId, at: row.occurredAt, cents: 0, evidence: row.evidence, sales: new Set() }
+    const payment = payments.get(key) ?? { partnerId: entry.partnerId, at: row.occurredAt, cents: 0, evidence: row.evidence, sales: new Set(), refunds: new Set() }
     payment.cents += row.cents
-    payment.sales.add(saleId)
+    if (row.cents < 0) { payment.refunds.add(entry.factId!); takenOff.add(entry.factId!) }
+    else payment.sales.add(saleId)
     payments.set(key, payment)
   }
-  for (const { partnerId, at, cents, evidence, sales } of [...payments.values()].sort((a, b) => a.at < b.at ? -1 : Number(a.at !== b.at))) {
-    const covered = lines.filter(line => line.partnerId === partnerId && sales.has(line.saleId) && line.occurredAt <= at)
+  for (const { partnerId, at, cents, evidence, sales, refunds } of [...payments.values()].sort((a, b) => a.at < b.at ? -1 : Number(a.at !== b.at))) {
+    const covered = lines.filter(line => line.partnerId === partnerId && (refunds.has(line.factId) ||
+      sales.has(line.saleId) && line.occurredAt <= at && !takenOff.has(line.factId)))
     // The money has gone out, so a payment under the minimum still counts as paid.
     const scope = { partnerId, mode: 'live', cutoff: at, paidBySource: true } as const
     const paid = allocate(book, covered, scope)

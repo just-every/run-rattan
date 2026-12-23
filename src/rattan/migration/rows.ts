@@ -225,9 +225,12 @@ function parseEntry(f: Fields): Entry {
   }
 }
 function parseSettlement(f: Fields): Settlement {
+  // Negative cents are a refund taken off this payment.
+  const cents = f.int('cents', Number.MIN_SAFE_INTEGER)
+  if (cents === 0) throw new Error('invalid cents: a payment is never 0')
   return {
     ...common(f), entryId: f.text('entryId'), occurredAt: f.date('occurredAt'),
-    status: f.choice('status', ['submitted', 'settled', 'failed', 'unknown']), cents: f.int('cents', 1),
+    status: f.choice('status', ['submitted', 'settled', 'failed', 'unknown']), cents,
   }
 }
 function parseRoute(f: Fields): Route {

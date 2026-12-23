@@ -100,9 +100,14 @@ export function validate(rows: Rows, cutoff: string): Issue[] {
   const receipts = new Map<string, number>()
   for (const row of rows.settlements) {
     const entry = entries.get(row.entryId)
-    if (!entry || entry.status === 'pending' || entry.cents < row.cents ||
+    if (!entry || entry.status === 'pending' || (entry.cents > 0 && entry.cents < row.cents) ||
         row.occurredAt < entry.occurredAt || row.occurredAt > cutoff) {
       issue('settlements', row.sourceId, 'receipt lacks matching payable entry and dates')
+    } else if (row.cents < 0 || entry.cents < 0) {
+      // A refund taken off this payment. It comes off once and whole.
+      if (row.cents !== entry.cents || row.status !== 'settled' || entry.factId === undefined || receipts.has(entry.id)) {
+        issue('settlements', row.sourceId, 'only a refund taken off a payment has negative cents. Give its own entry, status settled and exactly its cents, once')
+      } else receipts.set(entry.id, row.cents)
     } else if (row.status !== 'failed') {
       const prior = receipts.get(entry.id) ?? 0
       if (row.cents > entry.cents - prior) issue('settlements', row.sourceId, 'settled and unresolved receipts exceed entry')

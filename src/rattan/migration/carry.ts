@@ -156,13 +156,13 @@ function postCommission(book: Book, move: Move, sales: ImportedFact[], problems:
   const entries = byId(rows.entries)
   for (const row of rows.settlements) {
     const factId = entries.get(row.entryId)!.factId
-    if (row.status === 'settled' && factId) paidAt.set(facts.get(factId)!.saleId, row.occurredAt)
+    if (row.status === 'settled' && factId) paidAt.set(row.cents < 0 ? factId : facts.get(factId)!.saleId, row.occurredAt)
   }
   const audits = new Map(result.audit.map(row => [row.lineId, row]))
   for (const line of result.lines) {
     if (!carried.has(line.saleId)) continue
     const entry = source.get(line.saleId)?.[0]
-    const paid = paidAt.get(line.saleId)
+    const paid = paidAt.get(line.factId) ?? paidAt.get(line.saleId)
     if (entry?.status === 'pending' && line.maturesAt <= cutoff) problems.push(`sale ${line.saleId} is pending at the source and its hold has ended. Take a fresh export`)
     if (entry?.status === 'due' && line.maturesAt > cutoff) line.maturesAt = cutoff
     if (paid && line.occurredAt <= paid && line.maturesAt > paid) line.maturesAt = paid
