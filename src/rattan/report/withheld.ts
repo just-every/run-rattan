@@ -1,5 +1,6 @@
 import type { Batch, Book, Context, Data, Line, Receipt } from '../model.ts'
 import { changes, plan, snapshotsKey, type History, type Snapshot } from '../payout/ledger.ts'
+import { receivedCents } from '../payout/received.ts'
 import { nonblank, sum, utc } from './filters.ts'
 
 interface Preparation {
@@ -86,7 +87,7 @@ function supportsAllocation(batch: Batch, snapshot: Snapshot, lines: Map<string,
   const selected = snapshot.rows.filter(row => row.hold === null)
   return selected.length === batch.lineIds.length && new Set(batch.lineIds).size === selected.length
     && sum(selected.map(row => row.payableCents)) === batch.cents
-    && sum(events.filter(event => event.status === 'settled').map(event => event.cents)) <= batch.cents
+    && sum(events.map(receivedCents)) <= batch.cents
     && selected.every((row, i) => {
       const line = lines.get(row.lineId)
       return row.lineId === batch.lineIds[i] && line?.partnerId === batch.partnerId

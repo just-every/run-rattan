@@ -1,4 +1,5 @@
 import type { Book, Line, Receipt } from '../model.ts'
+import { receivedCents } from '../payout/received.ts'
 import { receiptTimes, verifiedWithholding, type ReportContext } from './withheld.ts'
 import { nonblank, sum, utc } from './filters.ts'
 import type { Filters } from './filters.ts'
@@ -71,7 +72,7 @@ export function settlements(
     for (const receipt of supported || filters.partnerId === null ? batchReceipts.values() : []) {
       if (ambiguousReceiptIds.has(receipt.id) || !nonblank(receipt.evidence)
         || !Number.isSafeInteger(receipt.cents) || receipt.cents < 0
-        || (receipt.status === 'settled' && receipt.cents === 0)
+        || ((receipt.status === 'settled' || receipt.status === 'returned') && receipt.cents === 0)
         || utc(receipt.occurredAt)! < cutoff) {
         exceptions.push({ code: 'receipt_not_reconciled', recordId: receipt.id, partnerId: batch.partnerId })
         continue
@@ -79,22 +80,22 @@ export function settlements(
       evidencedReceipts.push(receipt)
     }
 
-    const recordedSettledCents = sum(evidencedReceipts
-      .filter(receipt => receipt.status === 'settled').map(receipt => receipt.cents))
+    const recordedSettledCents = sum(evidencedReceipts.map(receivedCents))
     const overBatch = supported && recordedSettledCents > batch.cents
     if (overBatch) {
       exceptions.push({ code: 'settlement_exceeds_batch', recordId: batch.id, partnerId: batch.partnerId })
     }
     for (const receipt of evidencedReceipts) {
       const inPeriod = filters.inPeriod(receipt.occurredAt)
-      const settledCents = receipt.status === 'settled' ? receipt.cents : 0
+      const settledCents = receivedCents(receipt)
       receiptRows.push({
         id: receipt.id, batchId: batch.id, partnerId: batch.partnerId, status: receipt.status,
         occurredAt: receipt.occurredAt, cents: receipt.cents, recordedSettledCents: settledCents,
         reconciledSettledCents: supported && !overBatch ? settledCents : 0,
-        inPeriod, ...(filters.includeNotes && { evidence: receipt.evidence }),
+        inPeriod, ...(filters.includeNotes && {
+          evidence: receipt.evidence, ...(receipt.returnEvidence && { returnEvidence: receipt.returnEvidence }) }),
       })
-      if (inPeriod && (receipt.status === 'failed' || receipt.status === 'unknown')) {
+      if (inPeriod && (receipt.status === 'failed' || receipt.status === 'returned' || receipt.status === 'unknown')) {
         exceptions.push({ code: 'receipt_' + receipt.status, recordId: receipt.id, partnerId: batch.partnerId })
       }
     }

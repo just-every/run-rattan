@@ -16,6 +16,10 @@
  * outstanding balance if unreported) or verified failure closes the remainder.
  * Submitted and unknown receipts can use zero cents when the amount is
  * unreported. feeCents is an optional verified deduction from settled cents.
+ * A settled transfer the bank sent back is recorded as returned, with the same
+ * evidence, its whole settled amount and returnEvidence, the bank's record of the
+ * return. The batch owes that amount again. Pay it
+ * on the same batch, or record failed with zero cents to leave it to the next one.
  *
  * A partner/mode has one open balance at a time. Terms minima apply to the net
  * balance using the highest included minimum. Known offsets outside the cutoff
@@ -27,7 +31,7 @@ import { isCompany } from '../access.ts'
 import type { Batch, Book, Commands, Context, Data, Receipt } from '../model.ts'
 import { requireUSD, verifyBatch } from './evidence.ts'
 import type { History, Row, Scope, Snapshot } from './ledger.ts'
-import { allocations, cents, changes, hasPayableChanges, plan, progress, snapshotsKey, sum, utc } from './ledger.ts'
+import { allocations, cents, changes, hasPayableChanges, plan, progress, receiptTotal, snapshotsKey, sum, utc } from './ledger.ts'
 
 const RECEIPTS = 'payout.receipts'
 type ReceiptRecord = { receiptId: string; recordedAt: string; recordedBy: string; feeCents: number | null }
@@ -70,11 +74,23 @@ function historyFor(book: Book, scope: Pick<Scope, 'partnerId' | 'mode'>): Histo
     })
 }
 
+// A bank can return a transfer after the next batch was prepared. That batch keeps the history it was planned on.
+function asPrepared(book: Book, item: History, preparedAt: string): History {
+  const recordedAt = new Map((book.extra[RECEIPTS] as ReceiptRecord[] | undefined ?? [])
+    .map(record => [record.receiptId, record.recordedAt]))
+  const later = item.receipts.findIndex(row => row.status === 'returned' && recordedAt.get(row.id)! > preparedAt)
+  // Only a batch nothing had replaced can take a return.
+  return later < 0 ? item
+    : { ...item, snapshot: { ...item.snapshot, supersededBy: null }, receipts: item.receipts.slice(0, later) }
+}
+
 function selectHistory(book: Book, batch: Batch) {
   const history = historyFor(book, batch)
   const index = history.findIndex(item => item.batch.id === batch.id)
   if (index < 0) throw new Error('Unknown payout batch')
-  return { item: history[index], earlier: history.slice(0, index) }
+  const item = history[index]
+  return { item, later: history.slice(index + 1),
+    earlier: history.slice(0, index).map(prior => asPrepared(book, prior, item.snapshot.preparedAt)) }
 }
 
 function findBatch(book: Book, id: string): Batch {
@@ -136,11 +152,11 @@ function statement(
     offsetCents: sum(selected.map(({ row }) => Math.max(-row.remainingCents, 0))),
     settledCents, outstandingCents, availableToSubmitCents, receipts, feesUnknown,
     recordedFeeCents: sum(settled.map(receipt => receipt.feeCents ?? 0)),
-    netSettledCents: feesUnknown ? null : sum(settled.map(receipt => receipt.netCents ?? 0)),
+    netSettledCents: feesUnknown ? null : settledCents - sum(settled.map(receipt => receipt.feeCents ?? 0)),
   }
 }
 
-const statuses: ReadonlySet<unknown> = new Set(['submitted', 'settled', 'failed', 'unknown'])
+const statuses: ReadonlySet<unknown> = new Set(['submitted', 'settled', 'failed', 'returned', 'unknown'])
 
 function prepare(book: Book, input: Data, ctx: Context) {
   requireOperator(ctx)
@@ -201,7 +217,7 @@ export function exportEvidence(book: Book, input: Data, ctx: Context,
                                posted: { book: Book; preparedBy: string; preparedAt: string }) {
   requireOperator(ctx)
   const id = exportId(input)
-  const { item, earlier: prior } = selectHistory(book, findBatch(book, id))
+  const { item, earlier: prior, later } = selectHistory(book, findBatch(book, id))
   const { item: original, earlier } = selectHistory(posted.book, findBatch(posted.book, id))
   const now = utc(ctx.now, 'Context time')
   // Supersession is the only later change to the preparation itself.
@@ -217,11 +233,9 @@ export function exportEvidence(book: Book, input: Data, ctx: Context,
   // next positive close in this scope can replace a failed remainder.
   if (item.batch.cents > 0) {
     if (JSON.stringify(prior) !== JSON.stringify(earlier)) throw Error('Prior payout history changed')
-    const state = progress(item)
-    const next = book.batches.slice(book.batches.indexOf(item.batch) + 1).find(batch =>
-      batch.mode === item.batch.mode && batch.partnerId === item.batch.partnerId && batch.cents > 0)
-    const replacement = state.outstandingCents > 0 ? next : undefined
-    if (replacement && state.last?.status !== 'failed' ||
+    const replacement = later.find(({ batch, snapshot }) => batch.cents > 0 &&
+      progress(asPrepared(book, item, snapshot.preparedAt)).outstandingCents > 0)?.batch
+    if (replacement && progress(item).last?.status !== 'failed' ||
         item.snapshot.supersededBy !== (replacement?.id ?? null)) throw Error('Invalid payout replacement')
   } else if (item.snapshot.supersededBy !== null) throw Error('Invalid payout replacement')
   return item
@@ -243,7 +257,7 @@ function exportStatement(book: Book, input: Data, ctx: Context) {
 }
 
 function parseReceipt(input: Data) {
-  inputKeys(input, ['id', 'batchId', 'status', 'cents', 'evidence', 'occurredAt', 'feeCents'])
+  inputKeys(input, ['id', 'batchId', 'status', 'cents', 'evidence', 'returnEvidence', 'occurredAt', 'feeCents'])
   const id = textField(input, 'id')
   const batchId = textField(input, 'batchId')
   const evidence = textField(input, 'evidence')
@@ -251,14 +265,19 @@ function parseReceipt(input: Data) {
   const status = field(input, 'status')
   if (!statuses.has(status)) throw new Error('Invalid payout receipt status')
   const amount = cents(field(input, 'cents'), 'Receipt amount')
-  if (amount < 0 || (status === 'settled' && amount === 0)) throw new Error('Invalid receipt amount')
+  if (amount < 0 || ((status === 'settled' || status === 'returned') && amount === 0)) throw new Error('Invalid receipt amount')
   const feeCents = Object.hasOwn(input, 'feeCents') ? cents(field(input, 'feeCents'), 'Receipt fee') : null
   if (feeCents !== null && (status !== 'settled' || feeCents < 0 || feeCents > amount)) {
     throw new Error('Invalid settlement fee')
   }
   const occurredAt = utc(field(input, 'occurredAt'), 'Receipt occurrence')
   if (!id.trim() || !batchId.trim()) throw new Error('Receipt and batch IDs are required')
-  const receipt: Receipt = { id, batchId, evidence, status: status as Receipt['status'], cents: amount, occurredAt }
+  const returnEvidence = field(input, 'returnEvidence')
+  if ((status === 'returned') !== (typeof returnEvidence === 'string' && returnEvidence.trim() !== '')) {
+    throw new Error('returnEvidence is the bank’s own record of a returned transfer. Give it with status returned and leave it out otherwise')
+  }
+  const receipt: Receipt = { id, batchId, evidence, status: status as Receipt['status'], cents: amount, occurredAt,
+    ...(status === 'returned' ? { returnEvidence: returnEvidence as string } : {}) }
   return { receipt, feeCents }
 }
 
@@ -267,6 +286,14 @@ function checkTransition(item: History, receipt: Receipt) {
   const state = progress(item)
   const { last, outstandingCents, pending } = state
   const attempts = item.receipts.filter(row => row.evidence === evidence)
+  if (status === 'returned') {
+    if (pending) throw new Error('Reconcile the pending transfer before recording a return')
+    if (amount !== receiptTotal(attempts)) {
+      throw new Error('A return needs the evidence and the whole settled amount of the transfer that came back')
+    }
+    if (attempts.some(row => occurredAt < row.occurredAt)) throw new Error('Return predates its transfer')
+    return
+  }
   if (outstandingCents <= 0 || last?.status === 'failed') {
     throw new Error('Payout is closed to additional receipts')
   }
@@ -291,9 +318,9 @@ function checkTransition(item: History, receipt: Receipt) {
     }
   } else {
     // A completed partial transfer can be followed by verified closure of
-    // the unpaid remainder on that same reference. It cannot settle twice.
-    const closingRemainder = status === 'failed' && amount === 0 && last?.status === 'settled' &&
-      last.evidence === evidence
+    // the unpaid remainder on that same reference. So can a returned one. It cannot settle twice.
+    const closingRemainder = status === 'failed' && amount === 0 &&
+      (last?.status === 'settled' || last?.status === 'returned') && last.evidence === evidence
     if (attempts.length > 0 && !closingRemainder) throw new Error('Transfer evidence already has a terminal receipt')
     if (amount > outstandingCents) throw new Error('Receipt exceeds outstanding payout cents')
   }

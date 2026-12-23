@@ -33,8 +33,9 @@ export interface Batch {
   paidBySource?: true
 }
 export interface Receipt {
-  id: string; batchId: string; status: 'submitted' | 'settled' | 'failed' | 'unknown'
+  id: string; batchId: string; status: 'submitted' | 'settled' | 'failed' | 'returned' | 'unknown'
   cents: number; evidence: string; occurredAt: string
+  returnEvidence?: string // the bank's own record of a returned transfer, beside the transfer it undoes
 }
 export interface Book {
   terms: Terms[]; partners: Partner[]; claims: Claim[]; facts: Fact[]; decisions: Decision[]

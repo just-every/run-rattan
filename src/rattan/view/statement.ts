@@ -45,7 +45,7 @@ function history(book:Book,r:Statement){
   const claims=book.claims.filter(c=>c.partnerId===r.partner.id&&!linked.has(c.id)&&!book.decisions.some(d=>d.considered.includes(c.id)))
   return `<h2>Settlement history</h2>${r.batches.map(b=>`<section class="panel">
     <a href="${query('/app/payouts',{batch:b.id})}">${esc(b.id)}</a>${row('Batch cut-off · '+date(b.cutoff),money(b.cents))}
-    ${book.receipts.filter(rc=>rc.batchId===b.id).map(rc=>row((rc.status==='unknown'?'Outcome unknown':rc.status)+' · '+date(rc.occurredAt)+' · '+rc.evidence,money(rc.cents))).join('')}</section>`).join('')||'<p>'+noBatches+'</p>'}
+    ${book.receipts.filter(rc=>rc.batchId===b.id).map(rc=>row((rc.status==='unknown'?'Outcome unknown':rc.status)+' · '+date(rc.occurredAt)+' · '+(rc.returnEvidence??rc.evidence),money(rc.cents))).join('')}</section>`).join('')||'<p>'+noBatches+'</p>'}
     <h2>Referral history</h2>${claims.map(c=>`<details><summary>${esc(c.kind)} · ${esc(c.offering)} · ${esc(c.occurredAt.slice(0,10))}</summary>
     <div class="detail">${row('Claim',c.evidence)}${milestones(book,c).map(m=>row(date(m.at),m.title)).join('')}</div></details>`).join('')||'<p>No unlinked referrals.</p>'}
     <footer>Amounts use the programme terms in effect for each referral. Dates are in UTC.</footer>`

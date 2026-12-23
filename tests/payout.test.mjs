@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { emptyBook } from '../src/rattan/model.ts'
-import { commands } from '../src/rattan/payout/index.ts'
+import { commands, exportEvidence } from '../src/rattan/payout/index.ts'
+import { commands as portal } from '../src/rattan/portal/index.ts'
+import { commands as report } from '../src/rattan/report/index.ts'
 
 const cutoff = '2026-06-30T23:59:59Z'
 const accrued = '2026-06-01T12:00:00Z'
@@ -146,6 +148,51 @@ test('credits incremental verified settlements and keeps unknown fees visible', 
   assert.equal(done.netSettledCents, null)
   assert.equal(book.receipts.length, 4)
   assert.equal(prepare(book, 'next period').cents, 0)
+})
+
+test('a transfer the bank sent back is owed again and paid once more on the same batch', () => {
+  const book = setup()
+  line(book, 'sale', 7470)
+  prepare(book, undefined, {}, { ...owner, now: '2026-07-01T10:00:00Z' })
+  record(book, event('paid', 7470, { evidence: 'bank:29', occurredAt: '2026-07-01T11:00:00Z', feeCents: 0 }), { ...owner, now: '2026-07-01T12:00:00Z' })
+  const back = event('back', 7470, { status: 'returned', evidence: 'bank:29', returnEvidence: 'bank:30 account closed', occurredAt: '2026-07-02T09:00:00Z' })
+  assert.throws(() => record(book, { ...back, returnEvidence: ' ' }), /own record of a returned transfer/)
+  assert.throws(() => record(book, { ...back, evidence: 'bank:30' }), /came back/)
+  assert.throws(() => record(book, { ...back, cents: 7000 }), /whole settled amount/)
+  const owed = record(book, back)
+  assert.deepEqual([owed.status, owed.settledCents, owed.outstandingCents, owed.availableToSubmitCents], ['returned', 0, 7470, 7470])
+  assert.deepEqual(record(book, back), owed)
+  assert.throws(() => record(book, { ...back, id: 'again' }), /came back/)
+  assert.throws(() => prepare(book, 'second'), /reserves/)
+  const view = () => portal['portal.read_partner_view'](book, {}, finance).finance
+  const recorded = () => report['report.run'](book, { mode: 'live' }, owner).balances.recordedSettledCents
+  assert.deepEqual([view().balance.settledCents, view().balance.outstandingCents, recorded()], [0, 7470, 0])
+
+  assert.throws(() => record(book, event('same reference', 7470, { evidence: 'bank:29' })), /terminal/)
+  assert.equal(record(book, event('repaid', 7470, { evidence: 'bank:31', occurredAt: '2026-07-03T09:00:00Z', feeCents: 0 })).netSettledCents, 7470)
+  assert.deepEqual([view().balance.settledCents, view().balance.outstandingCents, recorded()], [7470, 0, 7470])
+  assert.deepEqual(view().statements[0].receipts.map(row => row.status), ['settled', 'returned', 'settled'])
+})
+
+test('a return noticed after the next batch leaves that batch intact and can go on the one after', () => {
+  const book = setup(), at = day => ({ ...owner, now: `2026-${day}T12:00:00Z` })
+  line(book, 'june', 1000)
+  prepare(book, 'one', {}, at('07-01'))
+  const posted = { book: structuredClone(book), preparedBy: owner.actor, preparedAt: '2026-07-01T12:00:00.000Z' }
+  record(book, event('paid one', 1000, { batchId: 'one', evidence: 'bank:1', occurredAt: '2026-07-01T12:00:00Z' }), at('07-01'))
+  line(book, 'july', 500, { occurredAt: '2026-07-10T00:00:00Z' })
+  prepare(book, 'two', { cutoff: '2026-07-31T00:00:00Z' }, at('08-01'))
+  const second = { book: structuredClone(book), preparedBy: owner.actor, preparedAt: '2026-08-01T12:00:00.000Z' }
+  record(book, event('back', 1000, { batchId: 'one', status: 'returned', evidence: 'bank:1', returnEvidence: 'bank:3', occurredAt: '2026-07-03T12:00:00Z' }), at('08-02'))
+  const paid = record(book, event('paid two', 500, { batchId: 'two', evidence: 'bank:2', occurredAt: '2026-08-02T12:00:00Z' }), at('08-02'))
+  assert.deepEqual([paid.stale, paid.outstandingCents], [false, 0])
+  exportEvidence(book, { id: 'one' }, at('08-03'), posted)
+  exportEvidence(book, { id: 'two' }, at('08-03'), second)
+
+  record(book, event('closed', 0, { batchId: 'one', status: 'failed', evidence: 'bank:1', occurredAt: '2026-08-03T12:00:00Z' }), at('08-03'))
+  assert.equal(prepare(book, 'three', { cutoff: '2026-08-31T00:00:00Z' }, at('09-01')).cents, 1000)
+  exportEvidence(book, { id: 'one' }, at('09-02'), posted)
+  exportEvidence(book, { id: 'two' }, at('09-02'), second)
 })
 
 test('blocks stale and uncertain replacements and reconciles the original transfer before reuse', () => {

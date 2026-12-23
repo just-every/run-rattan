@@ -63,7 +63,7 @@ export function payouts(book:Book,ctx:Context,params:URLSearchParams){
   const help=toolLink('payout','Record receipts · Agent guide')
   if(!batch)return split(main+'<p>No batches prepared.</p>',help)
   const receipts=book.receipts.filter(r=>r.batchId===batch.id)
-  const items=receipts.map(r=>row((r.status==='unknown'?'Outcome unknown':r.status)+' · '+date(r.occurredAt)+' · '+r.evidence,money(r.cents))).join('')
+  const items=receipts.map(r=>row((r.status==='unknown'?'Outcome unknown':r.status)+' · '+date(r.occurredAt)+' · '+(r.returnEvidence??r.evidence),money(r.cents))).join('')
   const lines=batch.lineIds.map(id=>{
     const l=book.lines.find(l=>l.id===id&&l.partnerId===batch.partnerId&&l.mode===batch.mode)
     if(!l)return row(id,'Needs reconciliation')

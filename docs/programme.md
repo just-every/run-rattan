@@ -941,6 +941,12 @@ independently verify the result before continuing.
    For `submitted` or `unknown`, use the declared amount or zero if unreported.
    Never retry an uncertain payment. After finance verifies the unpaid
    remainder will never settle, record `failed` with zero cents.
+   When the bank sends back a transfer already recorded as settled, record
+   `returned` with the same `evidence`, its whole settled amount, the date it
+   came back and `returnEvidence`, the bank’s own line for the return. The
+   batch owes that amount again and the partner sees the return. Record the
+   repeated transfer on the same batch with its own reference. To leave the amount to the next batch, record `failed` with zero
+   cents on the returned reference.
 4. The money rule measures the **whole prepared batch** in USD cents on each
    fresh call, including partial and zero-amount status updates. A USD 15
    batch measures 1500 against a USD 50 maximum of 5000. Sales in any book

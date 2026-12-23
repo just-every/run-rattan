@@ -33,9 +33,7 @@ export function paper(view:ReturnType<typeof partnerView>){
   const header=`<div class="eyebrow">Partner programme</div><h1>${esc(view.partnerName)}</h1>
     <p class="lead">${esc(view.terms?.programme??'')} · ${esc(view.terms?.offering??'')}</p>`
   if(!finance)return header+'<h2>Sales access</h2><p>Follow your submissions and see current materials.</p>'
-  const receipts=finance.statements.flatMap(s=>s.receipts)
-  const paid=receipts.filter(r=>r.status==='settled').reduce((n,r)=>n+r.cents,0)
-  const {accruedCents,heldCents}=finance.earnings
+  const {accruedCents,heldCents}=finance.earnings,paid=finance.balance.settledCents
   // A partner knows its customers by the day it brought them, not by the company's payment reference.
   const own=new Map(view.claims.map(c=>[c.id,c.kind+' of '+c.occurredAt.slice(0,10)]))
   const source=(l:typeof finance.items[number])=>'saleId' in l?[own.get(l.claimId!),money(l.basis!)+' '+(l.reason??'adjustment'),l.saleId]:[]
@@ -44,6 +42,6 @@ export function paper(view:ReturnType<typeof partnerView>){
     ${row('Earned',money(accruedCents))}${row('On hold',money(heldCents))}
     ${row('Recorded settlements',money(paid))}${row('Outstanding · USD',money(accruedCents-paid))}
     <h3>Settlement history</h3>${finance.statements.map(s=>row('Prepared · '+s.cutoff.slice(0,10),money(s.cents))+
-      s.receipts.map(r=>row((r.status==='unknown'?'Outcome unknown':r.status)+' · '+r.occurredAt.slice(0,10),money(r.cents))).join('')).join('')||
+      s.receipts.map(r=>row((r.status==='unknown'?'Outcome unknown':r.status==='returned'?'returned by the bank':r.status)+' · '+r.occurredAt.slice(0,10),money(r.cents))).join('')).join('')||
         '<p>No batches prepared. A statement alone does not show payment.</p>'}</article>`
 }

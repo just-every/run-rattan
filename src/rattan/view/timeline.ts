@@ -85,7 +85,7 @@ function events(book:Book,s:Sale,now:string,index:number){
     const snapshot=book.extra['payout.batches']?.find(row=>row.batchId===b.id)
     items.push({at:String(snapshot?.preparedAt??b.cutoff),title:snapshot?'Batch prepared':'Batch cut-off',detail:esc(b.id)})
     for(const r of book.receipts.filter(r=>r.batchId===b.id))items.push({at:r.occurredAt,title:'Batch · '+(r.status==='unknown'?'outcome unknown':r.status),
-      detail:esc(r.evidence)+' · '+money(r.cents)+' across the batch'})
+      detail:esc(r.returnEvidence??r.evidence)+' · '+money(r.cents)+' across the batch'})
   }
   return items.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))
 }

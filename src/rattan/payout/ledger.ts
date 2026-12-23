@@ -1,4 +1,5 @@
 import type { Batch, Book, Line, Receipt } from '../model.ts'
+import { receivedCents } from './received.ts'
 
 type Hold = 'immature' | 'after-cutoff' | 'missing-terms' | 'missing-source' |
   'changed-scope' | 'collection-reserved' | 'pending-offset' | 'nonpositive-balance' | 'below-minimum'
@@ -66,8 +67,8 @@ export function inFlight(receipt: Receipt): boolean {
   return receipt.status === 'submitted' || receipt.status === 'unknown'
 }
 
-function receiptTotal(receipts: Receipt[]): number {
-  return sum(receipts.filter(row => row.status === 'settled').map(row => row.cents))
+export function receiptTotal(receipts: Receipt[]): number {
+  return sum(receipts.map(receivedCents))
 }
 
 export function progress({ batch, receipts }: History) {
@@ -81,7 +82,7 @@ export function progress({ batch, receipts }: History) {
   const attemptSettledCents = receiptTotal(attempt)
   const attemptRemainingCents = declaredCents === undefined ? outstandingCents : declaredCents - attemptSettledCents
   const report = reports.at(-1)
-  const pending = report !== undefined && last?.status !== 'failed' && attemptRemainingCents > 0
+  const pending = report !== undefined && last?.status !== 'failed' && last?.status !== 'returned' && attemptRemainingCents > 0
   const status = pending ? report.status : last?.status ?? 'prepared'
   return { last, status, settledCents, outstandingCents, pending, declaredCents, attemptSettledCents, attemptRemainingCents }
 }

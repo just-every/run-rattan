@@ -1,4 +1,5 @@
 import type { Book, Fact, Line } from '../model.ts'
+import { receivedCents } from '../payout/received.ts'
 import { millis } from './validation.ts'
 
 function sumCents(amounts: number[]): number {
@@ -88,8 +89,7 @@ export function financeView(book: Book, partnerId: string, sharing: 'summary' | 
     })),
   }))
 
-  const settled = statements.flatMap(statement => statement.receipts)
-    .filter(receipt => receipt.status === 'settled').map(receipt => receipt.cents)
+  const settled = statements.flatMap(statement => statement.receipts).map(receivedCents)
   const inStatement = new Set(statements.flatMap(statement => statement.items.map(item => item?.id)))
   const accrued = sumCents(lines.map(line => line.cents))
   return {
