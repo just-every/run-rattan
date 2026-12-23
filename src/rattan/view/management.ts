@@ -26,7 +26,8 @@ export function partners(book:Book,ctx:Context,access:ReadonlyMap<string,SignIn>
   const offers=entries.flatMap(o=>{
     if(o.kind!=='invite')return []
     const state=acceptanceFor(book,'invite',o.id)?'Accepted':Date.parse(o.expiresAt)<=Date.parse(ctx.now)?'Expired':'Open'
-    return {open:state==='Open',html:`<details><summary>${esc(o.name)} · ${state}</summary><div class="detail">${row('Expires',date(o.expiresAt))}
+    const t=book.terms.find(t=>t.id===o.termsId)
+    return {open:state==='Open',html:`<details><summary>${esc(o.name)} · ${state}</summary><div class="detail">${t?row('Terms offered',rate(t)+' · '+t.id):''}${row('Expires',date(o.expiresAt))}
       ${row(o.email,o.role)}${o.resendOf?row('Resent from',o.resendOf):''}
       ${entries.map(d=>d.kind==='delivery'&&d.inviteId===o.id?row(date(d.at),d.status):'').join('')}
       ${signIn(o.id,access.get(o.id))}</div></details>`}
