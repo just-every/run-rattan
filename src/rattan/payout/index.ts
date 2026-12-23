@@ -19,7 +19,8 @@
  *
  * A partner/mode has one open balance at a time. Terms minima apply to the net
  * balance using the highest included minimum. Known offsets outside the cutoff
- * hold that balance until eligible. Offsets are applied once at first settlement.
+ * hold that balance until eligible, unless the refunded sale's own held
+ * commission covers them. Offsets are applied once at first settlement.
  * The host reconciles source lines and verifies external receipt identities and
  * status before calling these commands.
  */

@@ -103,6 +103,29 @@ test('prepares an itemized close and gives only the assigned finance contact its
   assert.equal(prepare(book, 'shadow-close', { mode: 'shadow' }).cents, 333)
 })
 
+test('a refund inside its hold does not stop the pay a partner earned on other sales', () => {
+  const book = setup()
+  const held = { occurredAt: '2026-06-20T00:00:00Z', maturesAt: '2026-07-20T00:00:00Z' }
+  line(book, 'earned', 10875)
+  line(book, 'held sale', 975, held)
+  line(book, 'held refund', -975, { ...held, saleId: 'held sale' })
+  const batch = prepare(book)
+  assert.equal(batch.cents, 10875)
+  assert.deepEqual(batch.withheld.map(row => [row.lineId, row.hold]), [['held refund', 'immature'], ['held sale', 'immature']])
+  // A sale and its refund after the cutoff leave the prepared payout as it was.
+  const later = { occurredAt: '2026-07-01T00:00:00Z', maturesAt: '2026-07-31T00:00:00Z' }
+  line(book, 'later sale', 400, later)
+  line(book, 'later refund', -400, { ...later, saleId: 'later sale' })
+  assert.equal(statement(book).lines.some(row => row.hold), false)
+  assert.equal(record(book, event('paid', 10875)).status, 'settled')
+
+  // A refund of a commission that is already due still waits for its own date.
+  const owed = setup()
+  line(owed, 'earned', 1000)
+  line(owed, 'refund', -250, { ...held, saleId: 'earned' })
+  assert.deepEqual(prepare(owed).withheld.map(row => row.hold), ['pending-offset', 'immature'])
+})
+
 test('credits incremental verified settlements and keeps unknown fees visible', () => {
   const book = setup()
   line(book, 'sale', 1000)

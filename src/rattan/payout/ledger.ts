@@ -173,7 +173,11 @@ function reservedCollections(book: Book, scope: Scope): Set<string> {
   return foreign
 }
 
-export function plan(book: Book, scope: Scope, history: History[]): Row[] {
+// A refund still in its hold takes back a commission that is held too. It stops
+// the rest of the balance only when that sale's own held commission cannot cover it.
+// Closes prepared before this rule withheld for any held refund (everyRefund).
+export function plan(book: Book, scope: Scope, history: History[], everyRefund = false): Row[] {
+  const heldBySale = new Map<string, number>()
   const used = usedAmounts(history)
   const reserved = reservedCollections(book, scope)
   const terms = new Map(book.terms.map(term => [term.id, term]))
@@ -189,6 +193,9 @@ export function plan(book: Book, scope: Scope, history: History[]): Row[] {
     if (ids.has(line.id)) throw new Error(`Duplicate commission line ${line.id}`)
     ids.add(line.id)
     const row = rowFor(line, scope, facts, terms, used.get(line.id) ?? 0, otherScopeIds.has(line.id))
+    if (row.hold === 'immature' || row.hold === 'after-cutoff' || row.hold !== null && row.remainingCents < 0) {
+      heldBySale.set(row.saleId, sum([heldBySale.get(row.saleId) ?? 0, row.remainingCents]))
+    }
     if (row.remainingCents === 0 || (row.hold === 'after-cutoff' && row.remainingCents > 0)) continue
     if (row.hold === null && row.remainingCents > 0 && reserved.has(row.saleId)) row.hold = 'collection-reserved'
     rows.push(row)
@@ -201,7 +208,8 @@ export function plan(book: Book, scope: Scope, history: History[]): Row[] {
   let offset = sum(eligible.filter(row => row.remainingCents < 0).map(row => -row.remainingCents))
   const net = gross - offset
   const minimum = eligible.reduce((max, row) => Math.max(max, row.minimumCents ?? 0), 0)
-  const pendingOffset = rows.some(row => row.hold !== null && row.remainingCents < 0)
+  const pendingOffset = rows.some(row => row.hold !== null && row.remainingCents < 0 &&
+    (everyRefund || heldBySale.get(row.saleId)! < 0))
 
   for (const row of eligible) {
     if (pendingOffset) row.hold = 'pending-offset'
