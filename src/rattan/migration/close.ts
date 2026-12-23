@@ -28,9 +28,10 @@ export function validate(rows: Rows, cutoff: string): Issue[] {
       issue('claims', row.sourceId, 'missing or inconsistent claim membership or terms')
     } else if (level) {
       issue('claims', row.sourceId, level)
-    } else if (row.occurredAt > cutoff || row.occurredAt < partner.acceptedAt ||
-               row.occurredAt < rule.effectiveAt || (partner.endedAt && row.occurredAt >= partner.endedAt)) {
-      issue('claims', row.sourceId, 'claim outside evidenced membership or terms')
+    } else if (row.occurredAt < rule.effectiveAt) {
+      issue('claims', row.sourceId, `introduced before its terms took effect on ${rule.effectiveAt}. If the agreement also covers earlier customers, give the day its rules first applied`)
+    } else if (row.occurredAt > cutoff || row.occurredAt < partner.acceptedAt || (partner.endedAt && row.occurredAt >= partner.endedAt)) {
+      issue('claims', row.sourceId, 'claim outside the dates of its membership or after the cutoff')
     }
   }
 

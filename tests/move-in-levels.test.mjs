@@ -111,6 +111,7 @@ test('A level the records contradict is named before anything moves', async () =
   assert.match(await reasons({ partners: [{ ...rows.partners[0], termsId: 'silver' }] }), /level at the cutoff/)
   assert.match(await reasons({ claims: [{ ...rows.claims[0], termsId: 'gold' }, rows.claims[1]] }), /was on silver when this customer was introduced/)
   assert.match(await reasons({ levels: [{ ...rows.levels[0], changedAt: '2027-01-02T00:00:00Z' }] }), /outside the membership or snapshot dates/)
+  assert.match(await reasons({ terms: rows.terms.map(row => ({ ...row, effectiveAt: '2026-08-01T00:00:00Z' })), levels: rows.levels }), /before its terms took effect on 2026-08-01/)
   // Without the change the old payments do not add up, and the preview says so.
   const { levels: _, ...unlevelled } = rows
   const flat = await s.preview({ ...unlevelled, claims: rows.claims.map(row => ({ ...row, termsId: 'gold' })) })
