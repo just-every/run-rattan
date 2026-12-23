@@ -134,6 +134,8 @@ test('custom CSV maps only declared columns and reports an unmapped row', () => 
   assert.equal(result.issues[0].row, 2)
   assert.equal(result.close, null)
   assert.throws(() => run(book, 'reconcile', control()), /preview validation/)
+  const unnamed = run(emptyBook(), 'preview', { ...request, source: 'custom', rows: { terms: request.rows.terms }, mapping: { terms: { sourceId: 'campaign_version_id' } } })
+  assert.match(unnamed.issues[0].reason, /^mapping does not name a column for \w+\. With source custom/)
 })
 
 test('shadow discrepancies and route mismatches block apply until a fresh reconciliation matches', () => {
