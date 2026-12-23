@@ -11,8 +11,8 @@ export const askOwner = (...rules) => {
   return { ...policy, rules: [...rules, ...policy.rules] }
 }
 
-export async function asking(t) {
-  const s = await companyStore(t)
+export async function asking(t, actions) {
+  const s = await companyStore(t, undefined, actions)
   await s.adopt(askOwner())
   let revision = 0
   const owner = async (path, body) => (await s.send('/agents/api/' + path, body, { cookie: s.cookie })).json()

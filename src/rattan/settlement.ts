@@ -1,3 +1,4 @@
+import { duplicateNotices } from './billing/duplicates.ts'
 import { plan } from './commission/ledger.ts'
 import { contested } from './decision/rivals.ts'
 import { commands as payout, planReceipt } from './payout/index.ts'
@@ -51,8 +52,9 @@ export const prepare:Command=(book,input,ctx)=>{
   available(book,input.partnerId,input.mode)
   const result=statement(book,payout['payout.prepare'](book,input,ctx) as Data)
   const there=paidThere(result as unknown as Batch)
-  return {...result,...undecidedFor(book,plan(book).issues,String(result.partnerId),result.mode as Fact['mode'],String(result.cutoff)),...(there>0&&{paidAtOldTool:{cents:there,stillOpenCents:openThere(book,String(result.partnerId))}}),...contested(book,(result.lines as {saleId:string;remainingCents:number}[])
-    .map(row=>({saleId:row.saleId,partnerId:String(result.partnerId),cents:row.remainingCents})))}
+  const paying=(result.lines as {saleId:string;remainingCents:number}[]).map(row=>({saleId:row.saleId,partnerId:String(result.partnerId),cents:row.remainingCents}))
+  return {...result,...undecidedFor(book,plan(book).issues,String(result.partnerId),result.mode as Fact['mode'],String(result.cutoff)),...(there>0&&{paidAtOldTool:{cents:there,stillOpenCents:openThere(book,String(result.partnerId))}}),
+    ...duplicateNotices(book,paying),...contested(book,paying)}
 }
 
 function checkSubmission(book:Book,input:Data){

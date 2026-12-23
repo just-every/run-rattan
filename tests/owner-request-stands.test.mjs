@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { asking, askOwner, failure, terms } from './owner-request.mjs'
+import { member } from './recipient.mjs'
 import { savedBook } from './saved.mjs'
 
 const on = day => new Date(Date.UTC(2026, 1, day)).toISOString()
@@ -10,8 +11,8 @@ const paid = (id, customer, day, cents, more) => ({ id, saleId: id, kind: 'sale'
 const claim = (partnerId, customer, occurredAt = '2026-01-20T00:00:00Z') => ({ id: partnerId + '-' + customer, partnerId, actor: `sales@${partnerId}.example`, customer, offering: 'Annual', kind: 'introduction', occurredAt, evidence: 'crm/1' })
 
 /** Two partners with a customer and a paid sale each. Every call carries the latest revision. */
-async function programme(t) {
-  const lab = await asking(t), db = lab.s.env.DB
+async function programme(t, actions) {
+  const lab = await asking(t, actions), db = lab.s.env.DB
   const input = async data => ({ data, revision: await db.prepare('SELECT coalesce(max(revision),0) AS n FROM rattan_revisions').first('n'), idempotency_key: crypto.randomUUID() })
   const ask = async (name, data) => lab.ask(name, data, await input(data)), agreed = async (name, data) => lab.agreed(name, data, await input(data))
   await agreed('programme.publish', terms)
@@ -48,6 +49,27 @@ test('a payout, its receipt and an introduction outlast a week of sales, and the
   assert.equal((await receipt.yes()).approval.state, 'executed')
   const { batches, receipts, claims } = await book()
   assert.deepEqual([batches.map(row => row.cents), receipts.map(row => [row.batchId, row.cents]), claims.at(-1).customer], [[10000], [['feb', 10000]], 'Cedar'])
+})
+
+test('a request that reads another service outlasts what a partner enters and ends with a new company record', async t => {
+  const plan = { id: 'case', revision: 'r1', partnerId: 'north', claimId: 'north-Alder', kind: 'introduction', disposition: 'allowed', channel: 'mail', authorityEvidence: 'terms', purpose: 'Introduce',
+    audience: ['buyer@alder.example', 'sales@north.example'], dueAt: '2099-01-01T00:00:00Z', validUntil: '2099-02-01T00:00:00Z', proof: 'delivery', factIds: [], materialIds: [] }
+  const { s, ask, agreed, sell, book } = await programme(t, async () => Response.json({ plan, materials: [], evidence: [] }))
+  await agreed('partner.set_membership', { id: 'south', contacts: [{ email: 'south@example.test', role: 'sales' }], evidence: 'agreement/contacts' })
+  await s.adopt(askOwner({ id: 'partner', class: '*', agent: 'agent-south', do: 'autonomous' }))
+  const { token } = await member(s, 'south')
+  const ended = await ask('handoff.sync', { caseId: 'case' })
+  await sell(paid('b2', 'Birch', 10, 7000))
+  assert.equal((await ended.today()).state, 'ended')
+
+  const waiting = await ask('handoff.sync', { caseId: 'case' })
+  const { revision } = (await s.tool('partner.read', { data: { partnerId: 'south' } }, token)).structuredContent
+  const entered = await s.tool('claim.record', { data: { ...claim('south', 'Cedar'), actor: 'south@example.test' }, revision, idempotency_key: 'entry' }, token)
+  assert.ok(entered.structuredContent, JSON.stringify(failure(entered)))
+  assert.equal((await waiting.today()).state, 'pending')
+  assert.equal((await waiting.yes()).approval.state, 'executed')
+  const { extra, claims } = await book()
+  assert.deepEqual([extra['actions.plans'].map(row => row.id), claims.at(-1).customer], [['case'], 'Cedar'])
 })
 
 test('a request ends when its sum, a rival or the policy limit changed, and the agent reads what changed', async t => {

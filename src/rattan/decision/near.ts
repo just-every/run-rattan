@@ -22,10 +22,13 @@ function subject(row: Claim | Fact): string {
   return key
 }
 
+/** The same customer and offering, also when one of them is written another way. */
+export const sameSubject = (a: Claim | Fact, b: Claim | Fact): boolean => subject(a) === subject(b)
+
 /** Claims that differ from this sale only in how the customer or offering is written. None when a claim fits as written. */
 export function nearClaims(book: Book, sale: Fact): NearClaim[] {
   if (!plainName(sale.customer) || book.claims.some(claim => claim.customer === sale.customer && claim.offering === sale.offering)) return []
-  return book.claims.filter(claim => subject(claim) === subject(sale)).map(({ id, partnerId, customer, offering }) => ({
+  return book.claims.filter(claim => sameSubject(claim, sale)).map(({ id, partnerId, customer, offering }) => ({
     claimId: id, partnerId, partnerName: book.partners.find(partner => partner.id === partnerId)?.name ?? partnerId, customer, offering }))
 }
 

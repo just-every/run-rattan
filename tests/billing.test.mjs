@@ -6,6 +6,8 @@ import {
   commands, ingestStripeWebhook, recordStripeLineRead, uncountedReturns, verifyStripeWebhook,
 } from '../src/rattan/billing/index.ts'
 import { plan } from '../src/rattan/commission/ledger.ts'
+import { commands as all } from '../src/rattan/commands.ts'
+import { requestWords } from '../src/rattan/agent/request/index.ts'
 
 const now = '2026-02-01T00:00:00.000Z'
 const time = Date.parse(now) / 1000
@@ -289,6 +291,21 @@ test('money that went back holds its sale until the amount is counted', async ()
   await deliver(book, event('twin', 'checkout.session.completed', checkout('pi_twin'), Date.parse(sale.occurredAt) / 1000 + 60))
   const named = () => inspect(book).possibleDuplicates.items.map(row => row.saleIds)
   assert.deepEqual(named(), [['pi_hand']])
+  // Both are posted. The payout names the pair too, and so does the owner's request.
+  reconcile(book, { facts: [{ ...sale, id: 're_hand', kind: 'refund', cents: 0, evidence: 'credit note' }] })
+  book.terms.push({ id: 'terms', programme: 'main', track: 'agency', offering: 'basic', effectiveAt: '2026-01-01T00:00:00Z',
+    windowDays: 90, holdDays: 0, renewalDays: 90, rateBps: 2000, bounty: 0, minimum: 0, disclosure: 'Paid.', precedence: 'first', bountyRefund: 'full' })
+  book.partners.push({ id: 'partner', name: 'Agency', termsId: 'terms', acceptedAt: '2026-01-02T00:00:00Z', evidence: 'agreement', contacts: [{ email: 'partner@example.test', role: 'sales' }] })
+  book.claims.push({ id: 'intro', partnerId: 'partner', customer: 'cus_one', offering: 'basic', kind: 'introduction',
+    occurredAt: '2026-01-10T00:00:00Z', actor: 'partner@example.test', evidence: 'crm-1', termsId: 'terms' })
+  for (const { saleId } of book.facts.filter(fact => fact.kind === 'sale')) all['claim.resolve'](book, { saleId }, owner)
+  all['commission.reconcile'](book, {}, owner)
+  const payout = { id: 'last', partnerId: 'partner', mode: 'test', cutoff: now }
+  const { cents, notices } = all['payout.prepare'](structuredClone(book), payout, owner)
+  assert.deepEqual([cents, notices.map(row => row.saleIds)], [4000, [['pi_hand']]])
+  const { items, text } = await requestWords('payout.prepare', '', { book, data: payout, ctx: owner })
+  assert.ok(items.includes('May be one payment recorded twice: 1 sale'), items.join('\n'))
+  assert.match(text, /Check first: sale .*pi_twin.* and pi_hand are from the same customer within a day/)
   reconcile(book, { corrections: [{ id: 'pi_hand', cents: 0, reason: 'Same payment as pi_twin', evidence: 'note' }] })
   assert.deepEqual(named(), [])
 })

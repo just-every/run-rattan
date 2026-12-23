@@ -20,6 +20,13 @@ An introduction recorded under affiliate terms is now refused, because it would 
 
 A partner whose share was held because another was paid for the sale is now paid, once the wrong payment has come off that other partner's later payouts. Before, it was held for good.
 
+Two rules of 0.1.34 reach further:
+
+- An introduction that a partner enters itself earns nothing once a payment of that customer is on file, also when that payment is recorded again or an older one is added later. You can credit an earlier introduction with your own evidence, as before.
+- rattan.payout.prepare and the request for your yes name payments that may be one payment recorded twice, also for a payment you made by hand.
+
+Decisions made before the update stand. If report.run lists stale_credit_decision under exceptions, compare with rattan.claim.explain and decide again.
+
 There is no new grant, and no existing grant reaches a new tool. The fields above belong to the grants for their tools, so check who holds rattan:partner:manage and rattan:payout:manage. Clients list the tools again, because descriptions and fields changed. The owner still answers each request, publishes the terms, gives partners sign-in access and makes every payment. Rattan records payments and moves no money.
 
 No way in from another tool has been tried with a real export, so compare first. Whole moves from Rewardful and PartnerStack were tested with invented programmes. FirstPromoter was tested with invented rows only, and other tools not at all.
@@ -41,16 +48,17 @@ No known fault of this version loses a record or money. These cases need care:
 
 No new migration. Before the update, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.35/OPERATIONS.md#back-up-the-deployed-database) and answer the requests that wait. Close writes and drain old writers while you update. [Update and go back](https://github.com/just-every/run-rattan/blob/v0.1.35/docs/updating.md) has the steps from any version.
 
-To undo, first answer waiting requests. Then restore signed v0.1.34 with matching source and keys on the same store. Nothing is converted, and v0.1.34 read the same programme on a local store. It has the same mends and does not know the new records, so there:
+To undo, first answer waiting requests, and export each payment you recorded with paid. Then restore signed v0.1.34 with matching source and keys on the same store. Nothing is converted, and v0.1.34 read the same programme on a local store. It does not know the new records, so there:
 
 - It pays a partner who left for later payments, although you chose none. Do not run rattan.commission.reconcile or rattan.payout.prepare while such a partner has customers who pay.
 - It can give a corrected checkout back to the wrong partner. Do not resolve those customers' sales.
 - It credits nobody under introduction-code-link.
+- It decides by the time of the one payment it looks at. Do not resolve a sale you recorded again or added later.
 - It cannot export a payment that was recorded with paid before its waiting time was over.
 - It cannot export a payout to the right partner of a corrected checkout, once you made it on v0.1.35 after the wrong payment had come off. The record stays, and v0.1.35 exports it again.
 - An offer you took back can still be accepted there when it came from an approved application. Tell that person before the undo.
 
-Any other offer you took back reads as expired there and cannot be accepted. After you return to v0.1.35, run rattan.tracking.inspect, rattan.claim.resolve and rattan.commission.reconcile for the sales recorded meanwhile. In our trial that put every credit right. If the agent stands still after the undo, the owner sends the company policy again. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
+Any other offer you took back reads as expired there and cannot be accepted. After you return to v0.1.35, run rattan.tracking.inspect, rattan.claim.resolve and rattan.commission.reconcile for the sales recorded meanwhile. In our trial with a partner who left, a payment by hand and a corrected checkout that put every credit right. If the agent stands still after the undo, the owner sends the company policy again. Keep schema, journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations. Never replay an approval or reset usage. Verify Pause, Stop, withdrawal and evidence before any separately authorised reopening.
 
 ## 0.1.34 · 2026-12-23
 

@@ -9,6 +9,8 @@ import { candidateOutcome, findSale } from './policy.ts'
 
 export interface Rival {
   partnerId: string; partnerName: string; claimId: string; kind: string; occurredAt: string
+  /** The partner entered it itself, later than the date it gives. It counts from here. */
+  enteredAt?: string
   reason: string; disputedAt?: string
 }
 /** One customer and offering, however many of its payments are in the same payout. */
@@ -57,6 +59,7 @@ function claimedTwice(book: Book, lines: { saleId: string; partnerId: string }[]
       if (check.status !== 'eligible' && !disputedAt) continue
       const outcome = candidateOutcome(candidate, decision, candidates, !!correction)
       row.alsoClaimedBy.push({ partnerId: claim.partnerId, partnerName: name(claim.partnerId), claimId: claim.id, kind: claim.kind, occurredAt: claim.occurredAt,
+        ...(candidate.countsFrom && { enteredAt: candidate.countsFrom }),
         reason: winner === claim.partnerId ? 'With the evidence on file now, the terms credit this claim. Read claim.explain for the sale before you pay.'
           : outcome.partnerReason ?? outcome.reason,
         ...(disputedAt && { disputedAt }) })

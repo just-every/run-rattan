@@ -10,14 +10,23 @@ function rivals(result: Data) {
   const sales = new Set(rows.flatMap(row => row.saleIds)).size, others = [...new Set(rows.flatMap(row => row.alsoClaimedBy.map(rival => plain(rival.partnerName))))]
   return {
     items: rows.length ? [`Look first: ${others.length > 3 ? count(others.length, 'other partner') : others.join(', ')} also claimed ${count(sales, 'sale')} in here`] : [],
-    lines: rows.flatMap(row => row.alsoClaimedBy.map(rival => `Also claimed: ${plain(rival.partnerName)}, ${rival.kind} on ${day(rival.occurredAt)}, for ${plain(row.customer)}, ` +
+    lines: rows.flatMap(row => row.alsoClaimedBy.map(rival => `Also claimed: ${plain(rival.partnerName)}, ${rival.kind} on ${day(rival.occurredAt)}${rival.enteredAt ? `, which it entered itself on ${day(rival.enteredAt)}` : ''}, for ${plain(row.customer)}, ` +
       `sale ${row.saleIds.slice(0, 5).map(id => plain(id)).join(', ')}${row.saleIds.length > 5 ? ` and ${row.saleIds.length - 5} more` : ''}. ` +
       `Credited to ${plain(row.partnerName)}. ${rival.reason}${rival.disputedAt ? ` Disputed on ${day(rival.disputedAt)}, no ruling since.` : ''}`)),
   }
 }
 
+/** A payment that was recorded by hand and that the billing source delivered as well. */
+function pairs(result: Data) {
+  const notices = (result.notices ?? []) as { factId: string; saleIds: string[] }[]
+  return {
+    items: notices.length ? [`May be one payment recorded twice: ${count(notices.length, 'sale')}`] : [],
+    lines: notices.map(({ factId, saleIds }) => `Check first: sale ${plain(factId)} and ${saleIds.slice(0, 5).map(id => plain(id)).join(', ')} are from the same customer within a day. They may be one payment.`),
+  }
+}
+
 const post: Words = ({ book, result }) => {
-  const { lines, issues, notices = [] } = result as { lines: Line[]; issues: { saleId: string; reason: string }[]; notices?: { factId: string; saleIds: string[] }[] }
+  const { lines, issues } = result as { lines: Line[]; issues: { saleId: string; reason: string }[] }, twice = pairs(result)
   const facts = recorded(book)
   const partners = [...new Set(lines.map(line => line.partnerId))], posted = new Set(lines.map(line => line.saleId))
   const left = issues.filter(issue => !posted.has(issue.saleId)), doubtful = issues.filter(issue => posted.has(issue.saleId))
@@ -31,11 +40,11 @@ const post: Words = ({ book, result }) => {
     ...partners.length > 20 ? [`and ${count(partners.length - 20, 'more partner')}, listed below by sale`] : [],
     ...doubtful.length ? [`Posted although something is open: ${sales(doubtful)}`] : [],
     ...left.length ? [`Left out until resolved: ${sales(left)}`] : [],
-    ...notices.length ? [`May be one payment recorded twice: ${count(notices.length, 'sale')}`] : [],
+    ...twice.items,
     ...claimed.items,
   ], ...listed([
     ...claimed.lines,
-    ...notices.map(({ factId, saleIds }) => `Check first: sale ${plain(factId)} and ${saleIds.slice(0, 5).map(id => plain(id)).join(', ')} are from the same customer within a day. They may be one payment.`),
+    ...twice.lines,
     ...doubtful.map(issue => `Check first: sale ${plain(issue.saleId)}. ${plain(issue.reason, 1000)}`),
     ...lines.map(line => {
       const fact = facts.get(line.factId), what = fact && fact.kind !== 'sale' ? `, ${line.reason.toLowerCase()} on` : ' on'
@@ -64,7 +73,7 @@ type Prepared = { partnerId: string; mode: Fact['mode']; cents: number; cutoff: 
   outstandingCents: number; undecided?: Undecided[]; paidOutside?: PaidOutside; paidAtOldTool?: { cents: number; stillOpenCents: number } }
 const prepare: Words = ({ book, data, result: prepared }) => {
   const result = prepared as Prepared, { paidOutside: paid, paidAtOldTool: there, undecided = [] } = result
-  const held = result.withheld.reduce((total, row) => total + row.remainingCents, 0), claimed = rivals(prepared)
+  const held = result.withheld.reduce((total, row) => total + row.remainingCents, 0), claimed = rivals(prepared), twice = pairs(prepared)
   return { target: { id: String(data.id), name: payoutName(book, paid ? { ...result, cents: paid.cents } : result) }, items: [
     ...paid ? ['Record a payment that already went out. No funds move.', `Paid: ${usd(paid.cents)} on ${day(paid.occurredAt)}, reference ${plain(paid.evidence)}`]
       : ['Stage a batch without submitting a payment.'],
@@ -76,9 +85,10 @@ const prepare: Words = ({ book, data, result: prepared }) => {
     ...result.offsetCents ? [`Refunds already taken off: ${usd(result.offsetCents)}`] : [],
     ...result.withheld.length ? [`Not in this payout: ${usd(held)} in ${count(result.withheld.length, 'commission')}`] : [],
     ...undecided.length ? [`Look first: ${count(undecided.length, 'payment')} may belong to this partner and ${undecided.length === 1 ? 'is' : 'are'} not in this sum, because the credit is not settled`] : [],
+    ...twice.items,
     ...claimed.items,
   ], ...listed([...undecided.map(row => `Credit not settled: sale ${plain(row.saleId)} from ${plain(row.customer)}, ${usd(row.cents)}, ${day(row.occurredAt)}. ${plain(row.reason)}`),
-    ...claimed.lines, ...[...result.lines, ...result.withheld].map(row => rowWords(book, row))]) }
+    ...claimed.lines, ...twice.lines, ...[...result.lines, ...result.withheld].map(row => rowWords(book, row))]) }
 }
 
 const outcomes: Record<string, string> = {

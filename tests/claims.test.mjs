@@ -121,6 +121,32 @@ test('a partner’s own entry counts from when it was entered and the company vo
   assert.equal(record(book, opened, at(owner, 18)).exclusion, 'existing_opportunity')
 })
 
+test('a payment that takes the place of another, or an older one, does not make a late entry earn', () => {
+  const at = (ctx, day) => ({ ...ctx, now: `2026-02-${day}T10:00:00Z` })
+  const sale = { customer: 'Example Co', offering: 'Pro', id: 'pay', saleId: 'pay', kind: 'sale', mode: 'live',
+    cents: 10000, occurredAt: '2026-02-14T10:00:00Z', evidence: 'bank/1' }
+  const next = { ...sale, id: 'pay-2', saleId: 'pay-2', evidence: 'bank/2' }
+  const withdrawn = [{ id: 'pay', cents: 0, reason: 'Recorded again', evidence: 'note' }]
+  const credited = (precedence, first, change) => {
+    const book = bookWithMembership()
+    book.terms[0].precedence = precedence
+    billing['source.reconcile'](book, { facts: [{ ...sale, ...first }] }, at(owner, 15))
+    record(book, submission, at(sales, 16))
+    billing['source.reconcile'](book, change, at(owner, 17))
+    return ['pay', 'pay-2'].map(id => decide(book, id).claimId)
+  }
+  for (const precedence of ['first', 'introduction', 'code', 'introduction-code-link']) {
+    // One payment recorded again, the second time as the claim writes the customer.
+    for (const first of [{}, { customer: 'EXAMPLE CO LTD.' }]) {
+      assert.deepEqual(credited(precedence, first, { corrections: withdrawn, facts: [next] }), [null, null], precedence)
+    }
+    assert.deepEqual(credited(precedence, {}, { facts: [{ ...next, occurredAt: '2026-02-12T10:00:00Z' }] }), [null, null], precedence)
+    // Somebody else's payment, and one withdrawn long before, say nothing about this customer.
+    assert.deepEqual(credited(precedence, { customer: 'Birch' }, { facts: [next] }), [null, submission.id], precedence)
+    assert.deepEqual(credited(precedence, { occurredAt: '2026-02-11T10:00:00Z' }, { corrections: withdrawn, facts: [next] }), [null, submission.id], precedence)
+  }
+})
+
 test('contact details require explicit evidenced consent and sharing alone cannot record delegated outreach', () => {
   const book = bookWithMembership()
   const contact = { contactEmail: 'buyer@example.test', contactName: 'Buyer' }

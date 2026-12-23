@@ -60,7 +60,7 @@ type Reference = {
   occurredAt: string
   evidence: string
 }
-type Issue = { saleId: string; reason: string }
+type Issue = { saleId: string; factId: string; reason: string }
 type LinkedReference = Authority & { reference: Reference }
 type Failure = { sourceId: string; reason: string; count: number; lastAt: string }
 type State = {
@@ -199,13 +199,13 @@ function project(book: Book, data: State) {
   for (const { id, kind, saleIds, settledBy, mode } of reported) {
     const saleId = saleIds.find(name => { const sale = saleFor(name); return sale?.kind === 'sale' && sale.mode === mode })
     if (!saleId || settledBy.some(name => settled.has(name) || candidates.has(name))) continue
-    uncounted.push({ saleId, reason: `The billing source reported a ${kind} that is not counted yet, ${id}. `
+    uncounted.push({ saleId, factId: id, reason: `The billing source reported a ${kind} that is not counted yet, ${id}. `
       + `Record it with source.reconcile: kind "${kind}", exactly that id, this saleId and the cents without tax that are not on file yet, or 0 if there are none. Then run commission.reconcile`
       + (kind === 'dispute' ? '. Record how it ends the same way, as kind "won" or "lost" with its own id' : '') })
   }
   for (const { fact } of accepted.values()) {
     if (fact.kind === 'sale' || fact.kind === 'won' || !fact.cents || settled.has(fact.id) || saleFor(fact.saleId)?.kind !== 'sale') continue
-    uncounted.push({ saleId: fact.saleId, reason: `The recorded ${fact.kind} ${fact.id} does not fit this sale, so it is not counted. `
+    uncounted.push({ saleId: fact.saleId, factId: fact.id, reason: `The recorded ${fact.kind} ${fact.id} does not fit this sale, so it is not counted. `
       + 'Send data.corrections to source.reconcile with its right cents, or 0 to withdraw it. Then record it under a new id with the customer, offering and mode of the sale' })
   }
   return { facts, owned: generated.map(fact => fact.id), discrepancies, links, origins, uncounted }

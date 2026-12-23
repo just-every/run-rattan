@@ -2,7 +2,7 @@
 // RATTAN_BUILT_WORKER=1 runs the emitted Worker.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { asking, terms } from './owner-request.mjs'
+import { asking, failure, terms } from './owner-request.mjs'
 import { savedBook } from './saved.mjs'
 
 const on = day => new Date(Date.UTC(2026, 1, day)).toISOString()
@@ -58,4 +58,29 @@ test('later payments of a partner who left earn nothing when the owner chooses s
   const ends = async () => (await savedBook(s.env.DB)).extra.membership.filter(row => row.kind === 'end').length, before = await ends()
   await agreed('partner.set_membership', { ...end, laterPayments: 'earn' })
   assert.equal(await ends(), before)
+})
+
+test('a refund that is not counted holds the last payment to a partner who left, by hand too, and only that partner’s', async t => {
+  const lab = await asking(t), { s, agreed } = lab
+  await agreed('programme.publish', { ...terms, bountyRefund: 'prorate' })
+  for (const [id, day] of [['north', '20'], ['south', '25']]) {
+    await agreed('partner.set_membership', { id, name: id + ' agency', termsId: terms.id, acceptedAt: '2026-01-05T00:00:00Z', evidence: 'agreement/' + id, contacts: [{ email: `sales@${id}.example`, role: 'sales' }] })
+    await agreed('claim.record', { id: 'intro-' + id, partnerId: id, actor: `sales@${id}.example`, customer: 'Alder & Voss', offering: 'Annual', kind: 'introduction', occurredAt: `2026-01-${day}T00:00:00Z`, evidence: 'crm/' + id })
+  }
+  await agreed('source.reconcile', { facts: [pay('one', 1)] })
+  await agreed('claim.resolve', { saleId: 'one' })
+  await agreed('commission.reconcile', {})
+  await agreed('partner.set_membership', { ...end, laterPayments: 'none' })
+  await agreed('source.reconcile', { facts: [pay('back', 11, { saleId: 'one', kind: 'refund', cents: 40000, customer: 'Alder and Voss' })] })
+  const last = (id, how) => ({ id, partnerId: 'north', mode: 'live', ...how }), paid = { cents: 6000, evidence: 'bank/last', occurredAt: on(12) }
+  for (const how of [{ cutoff: on(28) }, { paid }]) {
+    const held = await s.tool('payout.prepare', { data: last('held', how), revision: lab.revision, idempotency_key: crypto.randomUUID() })
+    assert.match(failure(held).reason, /Sale one: The recorded refund back does not fit this sale.*Send data\.corrections to source\.reconcile/)
+  }
+  // Who earns the sale is settled, so the other partner's statement does not call it open.
+  const other = (await agreed('payout.prepare', { ...last('other', { cutoff: on(28) }), partnerId: 'south' })).result
+  assert.deepEqual([other.cents, other.undecided], [0, undefined])
+  await agreed('source.reconcile', { corrections: [{ id: 'back', cents: 0, reason: 'Customer written another way', evidence: 'note' }], facts: [pay('back-2', 11, { saleId: 'one', kind: 'refund', cents: 40000 })] })
+  await agreed('commission.reconcile', {})
+  assert.equal((await agreed('payout.prepare', last('last', { paid }))).result.cents, 6000)
 })

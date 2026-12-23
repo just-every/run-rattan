@@ -3,6 +3,7 @@ import { paymentRecordedAt } from '../billing/recorded.ts'
 import { claimTermsId, termsChanges, termsInForce } from '../membership/levels.ts'
 import { precedences, type Book, type Claim, type Data, type Decision, type Fact, type Terms } from '../model.ts'
 import { withdrawnClaims } from '../tracking/correction.ts'
+import { sameSubject } from './near.ts'
 
 type Check =
   | { status: 'eligible'; terms: Terms }
@@ -198,6 +199,16 @@ function select(eligible: Eligible[], precedence: Terms['precedence']): Eligible
   return first
 }
 
+// The customer is known from the first of its payments the company had on file, in whatever order they were recorded.
+// A record withdrawn at 0 cents still says so for the one that took its place.
+function onFileSince(book: Book, first: Fact): string {
+  if (!paymentRecordedAt(book, [first.id])) return first.occurredAt
+  const known = book.facts.filter(fact => fact.kind === 'sale' && fact.mode === first.mode && (fact.cents > 0
+    ? fact.customer === first.customer && fact.offering === first.offering
+    : sameSubject(fact, first) && Math.abs(time(fact.occurredAt) - time(first.occurredAt)) < day))
+  return paymentRecordedAt(book, known.map(fact => fact.id)) ?? first.occurredAt
+}
+
 export function evaluatePolicy(book: Book, sale: Fact) {
   const collectedSale = collected(sale)
   let firstSale = sale
@@ -215,7 +226,7 @@ export function evaluatePolicy(book: Book, sale: Fact) {
     .sort((a, b) => order({ id: a.claim.id, occurredAt: a.from }, { id: b.claim.id, occurredAt: b.from })) : []
   const saleTime = time(firstSale.occurredAt)
   const onFile = matching.some(({ claim, from }) => from !== claim.occurredAt && time(from) > saleTime)
-    ? time(paymentRecordedAt(book, firstSale.id) ?? firstSale.occurredAt) : saleTime
+    ? time(onFileSince(book, firstSale)) : saleTime
   const candidates: Candidate[] = matching.map(({ claim, from }) => ({
     claim, check: assess(book, claim, time(from), saleTime, onFile, flags, withdrawn), ...(from === claim.occurredAt ? {} : { countsFrom: from }),
   }))
