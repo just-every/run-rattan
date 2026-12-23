@@ -324,7 +324,8 @@ function tableRows<T extends Row>(raw: Data, mapping: Data, source: Source, tabl
   const ids = new Set<string>()
   const sourceIds = new Set<string>()
   const result: T[] = []
-  const unread = new Set<string>()
+  const seen = new Set<string>()
+  const read = new Set<string>()
   for (const [i, record] of records.entries()) {
     let sourceId: string | undefined
     try {
@@ -335,12 +336,15 @@ function tableRows<T extends Row>(raw: Data, mapping: Data, source: Source, tabl
       ids.add(row.id)
       sourceIds.add(row.sourceId)
       result.push(row)
-      for (const column of Object.keys(f.columns)) if (!f.used.has(column)) unread.add(column)
+      for (const column of Object.keys(f.columns)) seen.add(column)
+      for (const column of f.used) read.add(column)
     } catch (error) {
       issues.push({ table, row: i + 1, sourceId, reason: (error as Error).message })
     }
   }
-  if (unread.size) dropped[table] = shownNames([...unread], 40)
+  // Kinds of rows differ: a refund has no saleType, and the column still counts.
+  const unread = [...seen].filter(column => !read.has(column))
+  if (unread.length) dropped[table] = shownNames(unread, 40)
   return result.sort((a, b) => a.sourceId < b.sourceId ? -1 : Number(a.sourceId !== b.sourceId))
 }
 
