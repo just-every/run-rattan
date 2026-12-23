@@ -100,6 +100,18 @@ test('a code found after the link was recorded moves the credit as the terms say
   }
 })
 
+test('a lost link is recorded as a checkout, because a named claim would earn nothing under affiliate terms',()=>{
+  const {run,link,pay,earned}=shop('code')
+  pay('pay-1',10)
+  assert.throws(()=>run('claim.record',{id:'by-mail',partnerId:'linker',customer:'ash',offering:'Annual',kind:'introduction',
+    occurredAt:day(5),actor:'linker@example.test',evidence:'mail/ash'}),/Affiliate terms pay for links and codes.*tracking\.observe/)
+  run('tracking.observe',{kind:'checkout',id:'invoice-1',saleId:'pay-1',linkId:link.linker,linkSource:'checkout',occurredAt:day(9),evidence:'mail/ash'})
+  run('tracking.inspect',{saleId:'pay-1'})
+  run('claim.resolve',{saleId:'pay-1'})
+  run('commission.reconcile')
+  assert.deepEqual(earned(),{linker:1000,coder:0})
+})
+
 test('a sale an earlier version credited to the link stays, and its next payment names both ways to settle it',()=>{
   const older=()=>{
     const s=shop('code')
