@@ -44,7 +44,7 @@ export function paper(view:ReturnType<typeof partnerView>){
     ${row('Recorded settlements',money(paid))}${row(paidElsewhere?'Left to the earlier tool · USD':'Outstanding · USD',money(accruedCents-paid))}
     ${paidElsewhere?`<p>${esc(paidElsewhere)}</p>`:''}
     <h3>Entries</h3>${finance.items.map(l=>row([l.occurredAt.slice(0,10),...source(l)].filter(Boolean).join(' · '),money(l.cents))).join('')||'<p>No earnings yet.</p>'}
-    <h3>Settlement history</h3>${finance.statements.map(s=>row('Prepared · '+s.cutoff.slice(0,10),money(s.cents))+
+    <h3>Settlement history</h3>${finance.statements.length?'<p>Prepared means listed for payment. Settled means the company recorded the payment.</p>':''}${finance.statements.map(s=>row('Prepared · '+s.cutoff.slice(0,10),money(s.cents))+
       s.receipts.map(r=>row((r.status==='unknown'?'Outcome unknown':r.status==='returned'?'returned by the bank':r.status)+' · '+r.occurredAt.slice(0,10),money(r.cents))).join('')).join('')||
-        '<p>No batches prepared. A statement alone does not show payment.</p>'}</article>`
+        '<p>Nothing is listed for payment yet.</p>'}</article>`
 }
