@@ -64,7 +64,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "c79bd87e97e88ba2ff84b882865e35c28a7af8874bd4c3be4c85bcec65be2a79",
+      "sha256": "b4e39f55dcd51c9fdd97880938242af5de96bcd9ca804451efba51aef306b3e0",
       "executable": false
     },
     "AGENTS.md": {
@@ -120,7 +120,7 @@
       "executable": false
     },
     "docs/programme.md": {
-      "sha256": "3cd6a857a18b2b6f6113e84279a2512973dcc38b9881be4494bbcf0e0eef9108",
+      "sha256": "fc15a8c5c634bb4221e8b36320a0b53a1ad6d4ad81ba21dea300c43a467419ec",
       "executable": false
     },
     "docs/site.json": {
@@ -2452,7 +2452,7 @@
       "executable": false
     },
     "src/rattan/agent/request/sales.ts": {
-      "sha256": "34f973e4f81c3e29876507d389249239b9bb9235e4a91266b0112e8ce12c7d01",
+      "sha256": "ef23de60a6439637525933c71b17ab42a257cddc5d619ef08c6bc5240080f2ac",
       "executable": false
     },
     "src/rattan/agent/request/words.ts": {
@@ -2464,7 +2464,7 @@
       "executable": false
     },
     "src/rattan/agent/tools.ts": {
-      "sha256": "909746a85f87947692d38482278dfeab880bfcdd73ad93b90823c1ec4386b115",
+      "sha256": "b0be6b3b09db70c7674fec995f4ae0cae4f6a2f64827668ff05508269e3e63a9",
       "executable": false
     },
     "src/rattan/billing/corrections.ts": {
@@ -2472,7 +2472,7 @@
       "executable": false
     },
     "src/rattan/billing/index.ts": {
-      "sha256": "59cb6087d7af3342f350b586c309785a3af52039952a2742fb634ce66e44259b",
+      "sha256": "a22c8ce10afb9c47c90dabaab177ba44e8387f823f69e86da69b0f128fc37969",
       "executable": false
     },
     "src/rattan/billing/input.ts": {
@@ -2528,7 +2528,11 @@
       "executable": false
     },
     "src/rattan/decision/index.ts": {
-      "sha256": "4b92d85790b2d43a2fb4bf45d65e1b7f4211a0386a1c361a3fdd3c67a6dcd73c",
+      "sha256": "016fb2c81217c9df6b3ed63b9df971400da54c02e88d68b527c216ea5c14f1c4",
+      "executable": false
+    },
+    "src/rattan/decision/near.ts": {
+      "sha256": "da975698987d9eef820f8ac965a2b93c8844987c0c8a606e83cf834a9769db81",
       "executable": false
     },
     "src/rattan/decision/policy.ts": {
@@ -3112,7 +3116,7 @@
       "executable": false
     },
     "tests/owner-request-truth.test.mjs": {
-      "sha256": "8db603c7b8e13574983d543539eab8b4b2145734891b5590d8b020a6dc5d1aa3",
+      "sha256": "ba5b0e3038fc24392721a4cfeb1269a7ae9d7ba7545c8ab8d04709672e243377",
       "executable": false
     },
     "tests/owner-request-update.test.mjs": {
