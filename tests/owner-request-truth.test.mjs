@@ -45,6 +45,27 @@ test('the sums and warnings in a request are those of its outcome', async t => {
   assert.match(owner[1], /^Looked after by boss@example\.test, until now by /)
 })
 
+test('a customer written another way than in the introduction is named before a partner goes unpaid', async t => {
+  const { agreed, s } = await asking(t)
+  await agreed('programme.publish', terms)
+  await agreed('partner.set_membership', { id: 'north', name: 'North Agency', termsId: terms.id, acceptedAt: '2026-05-01T00:00:00Z', evidence: 'agreement/north',
+    contacts: [{ email: 'sales@north.example', role: 'sales' }] })
+  await agreed('claim.record', { id: 'intro', partnerId: 'north', actor: 'sales@north.example', customer: 'Alder & Voss Ltd', offering: 'Annual',
+    kind: 'introduction', occurredAt: '2026-05-20T00:00:00Z', evidence: 'crm/intro' })
+  const pay = (id, customer) => ({ ...more, id, saleId: id, customer, cents: 100000, evidence: 'bank/' + id })
+  const { result } = await agreed('source.reconcile', { facts: [pay('same', 'ALDER  VOSS LTD.'), pay('other', 'Alder Vossen')] })
+  assert.deepEqual(result.notices.map(row => [row.factId, row.code]), [['same', 'claim_written_differently']])
+  const { shown, result: credit } = await agreed('claim.resolve', { saleIds: ['same', 'other'] })
+  assert.match(shown.text, /ALDER {1,2}VOSS LTD\..*credit to nobody\. Look first: North Agency has a claim for Alder & Voss Ltd, Annual/)
+  assert.deepEqual(credit.sales.map(row => [row.claimId, row.nearClaims?.map(near => near.claimId)]), [[null, ['intro']], [null, undefined]])
+
+  // Nothing is guessed. Recorded as the introduction writes it, the sale earns.
+  await agreed('source.reconcile', { corrections: [{ id: 'same', cents: 0, reason: 'Customer written another way', evidence: 'bank/same' }], facts: [{ ...pay('same-2', 'Alder & Voss Ltd'), evidence: 'bank/same' }] })
+  const again = await agreed('claim.resolve', { saleId: 'same-2' })
+  assert.deepEqual([again.result.claimId, again.result.nearClaims], ['intro', undefined])
+  assert.ok((await savedBook(s.env.DB)).decisions.every(row => !('nearClaims' in row)))
+})
+
 test('the owner reads who else claims a sale before it is credited and before it is paid', async t => {
   const lab = await asking(t), { agreed } = lab
   await recorded(lab)

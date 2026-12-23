@@ -27,6 +27,7 @@
  * Without a manifest, receipt freshness alone cannot establish feed coverage.
  */
 import { isCompany } from '../access.ts'
+import { nearClaims, nearNext } from '../decision/near.ts'
 import type { Book, Commands, Context, Data, Fact } from '../model.ts'
 import type { Correction } from './corrections.ts'
 import { fields, key, money, required, utc } from './input.ts'
@@ -333,7 +334,9 @@ function notices(book: Book, added: Fact[]) {
   return added.filter(fact => fact.kind === 'sale').flatMap(sale => {
     const near = sales.filter(other => other.id !== sale.id && other.customer === sale.customer && other.mode === sale.mode &&
       Math.abs(Date.parse(other.occurredAt) - Date.parse(sale.occurredAt)) < day)
+    const claims = nearClaims(book, sale)
     return [
+      ...(claims.length ? [{ factId: sale.id, code: 'claim_written_differently', nearClaims: claims, next: nearNext }] : []),
       ...(near.length ? [{ factId: sale.id, code: 'possible_duplicate', saleIds: near.map(other => other.id),
         next: 'This customer has another sale within a day. If both are one payment, withdraw one with data.corrections at 0 cents before commission.reconcile. Separate payments need no action.' }] : []),
       ...(offerings.length && !offerings.includes(sale.offering) ? [{ factId: sale.id, code: 'offering_without_terms', offerings,

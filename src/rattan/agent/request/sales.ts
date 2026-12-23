@@ -1,3 +1,4 @@
+import type { NearClaim } from '../../decision/near.ts'
 import { namedSales } from '../../many-sales.ts'
 import type { Book, Data, Fact } from '../../model.ts'
 import { byMode, count, day, listed, modeNote, partnerName, plain, recorded, saleWords, sum, usd, type Tried, type Words } from './words.ts'
@@ -37,7 +38,9 @@ const resolve: Words = tried => {
   const before = new Map(book.decisions.map(row => [row.saleId, row.claimId]))
   const { totals, ...list } = saleList(book, ids, refused, id => {
     const now = holder(book, rows.get(id)?.claimId), until = before.has(id) ? holder(book, before.get(id)) : undefined
+    const near = rows.get(id)?.nearClaims as NearClaim[] | undefined
     return `, credit to ${now}` + (until !== undefined && until !== now ? `, until now to ${until}` : '')
+      + (near ? `. Look first: ${near.map(row => `${plain(row.partnerName)} has a claim for ${plain(row.customer)}, ${plain(row.offering)}`).join(' and ')}, which may be the same customer` : '')
   })
   const act = !Object.hasOwn(data, 'claimId') ? 'Resolve referral credit under existing terms. No commission is posted yet.'
     : data.claimId === null ? 'Correct the credit for this sale. No partner earns from it.' : 'Correct which partner earns credit for this sale.'

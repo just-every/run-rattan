@@ -22,6 +22,7 @@
 import { isCompany, requireCompany } from '../access.ts'
 import type { Book, Commands, Context, Data, Decision, Fact } from '../model.ts'
 import { disputedSale } from './disputes.ts'
+import { nearClaims, nearNext } from './near.ts'
 import { candidateOutcome, evaluatePolicy, findSale, hasEvidence } from './policy.ts'
 
 interface Correction {
@@ -222,6 +223,12 @@ function resolve(book: Book, input: Data, ctx: Context): Decision {
   return decision
 }
 
+function resolved(book: Book, input: Data, ctx: Context) {
+  const decision = resolve(book, input, ctx)
+  const near = decision.considered.length ? [] : nearClaims(book, requireSale(book, decision.saleId))
+  return near.length ? { ...decision, nearClaims: near, next: nearNext } : decision
+}
+
 function recordDispute(book: Book, input: Data, ctx: Context): Data {
   checkInput(input, ['saleId', 'claimId', 'evidence'])
   const saleId = readId(input, 'saleId')
@@ -248,6 +255,6 @@ export const commands: Commands = {
     checkInput(input, ['disputeRef'])
     return disputedSale(book, readId(input, 'disputeRef'), ctx).then(saleId => explain(book, { saleId }, ctx))
   },
-  'claim.resolve': resolve,
+  'claim.resolve': resolved,
   'claim.record_dispute': recordDispute,
 }
