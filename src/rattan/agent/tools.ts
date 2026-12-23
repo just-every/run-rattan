@@ -291,7 +291,11 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       summary:readOnly?undefined:(args,ctx)=>{
         // Only a new call reaches this without approvers. One an approval already holds runs as it was approved.
         if(!ctx.approvers.length)checkFields(tool,name,args)
-        return operationSummary(name,title,(args.data??{}) as Data,payoutBooks.get(args)?.summary)
+        const payout=payoutBooks.get(args)?.summary
+        const shown=operationSummary(name,title,(args.data??{}) as Data,payout)
+        // Company limits compare the whole programme. A person would read that figure as the price of this one action.
+        return payout||!isCompanyAmount(classes)?shown:{...shown,items:[...shown.items,
+          'The policy amount above adds up every sale and commission on record. It is not what this action costs.']}
       },
       async run(args,ctx){
         const access=await guard(args,ctx)
@@ -375,6 +379,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
     return units?withMoneyDisplay(tool,units):tool
   })
 }
+
+const isCompanyAmount=(classes:string[])=>classes.includes('money')||classes.includes('commitment')
 
 // Payout amounts come from the validated batch. Other fields describe the submitted arguments.
 type PayoutSummary={id:string;label:string;cents:number}
