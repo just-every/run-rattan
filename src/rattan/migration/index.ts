@@ -454,7 +454,8 @@ function rollback(book: Book, input: Data, ctx: Context) {
   // Enter these at the incumbent so no partner loses a sale or is paid twice.
   return json({ migrationId: stage.id, rollback: stage.rollback, restore, funding: stage.activation.plan.funding,
     ...(stage.carried && { sinceCutover: sinceCutover(book,
-      { id: stage.id, rows: stage.rows, since: stage.activation.plan.cutoff, recordedBefore: stage.recordedBefore }, stage.rollback.cutoff) }) })
+      { id: stage.id, rows: stage.rows, since: stage.activation.plan.cutoff, recordedBefore: stage.recordedBefore,
+        left: stage.carried.owedAtSource }, stage.rollback.cutoff) }) })
 }
 
 export const commands: Commands = {

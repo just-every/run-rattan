@@ -146,7 +146,11 @@ test('A balance the old tool pays is reserved whole or the move stops, and a sma
   const whole = programme()
   whole.leave.push(...whole.rows.claims.filter(row => row.partnerId === found.partnerId).map(row => ({ id: row.id, reason: 'Settled there' })))
   const live = await whole.activate({ own: partnerId => partnerId === found.partnerId ? 'incumbent' : undefined })
-  assert.ok(live.owedAtSource.some(row => row.partnerId === found.partnerId && row.dueCents > 0))
+  const left = live.owedAtSource.find(row => row.partnerId === found.partnerId)
+  assert.ok(left.dueCents > 0)
+  whole.now = '2031-11-03T17:00:00Z'
+  assert.deepEqual((await whole.rollback()).sinceCutover.owed.find(row => row.partnerId === found.partnerId),
+    { partnerId: found.partnerId, owedCents: 0, leftThereCents: left.dueCents + left.pendingCents })
 })
 
 test('A move whose links could not last stops before anything is live', async () => {

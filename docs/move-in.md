@@ -11,7 +11,7 @@ Send everything to `rattan.migration.preview`. Fix each row in `issues`. `droppe
 The export must fit in one call of 1 MB. CSV strings take less room than lists of objects. The programme itself can go on growing after the move.
 
 - Set `noContact` and `email` on a partner who asked to be left alone. They keep earning, and `rattan.partner.invite` refuses that person under any ID.
-- Set `endedAt` on a disabled partner and list their claims in `leave`. Set their links and codes to `retain`. `carry.endedButEarning` names ended partners whose customers would still earn. `owedAtSource` names money those claims already earned. Rattan will not pay it, so settle it with the partner before the old tool closes.
+- Set `endedAt` on a disabled partner and list their claims in `leave`. Set their links and codes to `retain`. `carry.endedButEarning` names ended partners whose customers would still earn. `owedAtSource` names money those claims already earned. Rattan will not pay it, so settle it with the partner before the old tool closes. Name `incumbent` as the owner of that balance, also when you pay it by hand.
 - List a partner’s move from one level to another in `levels`. Past payments keep the rate they earned, and later ones earn the present level, also on customers the partner already had. After the move record a new change with `rattan.partner.set_membership`.
 - Enter a link on the old tool’s own domain as `vendor-link`, retained as `vendor-hosted`. It stops when that account closes. Give an affiliate a new link with `rattan.tracking.issue`. An agency under introduction terms reports its customers with `rattan.claim.record` instead.
 - What stays behind is listed in `left` with its reason and is absent from Rattan’s reports. Keep the old export. A payment that earned nothing under a first-payment plan needs no row.
@@ -51,7 +51,8 @@ Record and resolve the latest payments, restore the old routing, then call `ratt
 - `payments`: each payment, refund and dispute it missed, with the partner credited here. That includes one dated before the cutoff that arrived late. `partnerId` is null where no credit was given. `commissionCents` is what it earned here. At 0 it earned nothing, for example after the customer’s last month, so make sure the old tool pays nothing for it. An export taken after the cutoff can already hold some of them, so check by payment ID before entering one.
 - `receipts`: money paid to its partners from here, so it is not paid again. A row with status `returned` cancels the payment on the same `batchId`, because the bank sent it back. The old tool can still hold a commission from before the cutoff as open that you paid from here. Cancel it there.
 - `levels`: partners who changed level here.
+- `owed`: what the old tool should show as unpaid for each partner once the rest is entered. Compare it before the old tool makes a payment list. `owedCents` leaves out payments whose `commissionCents` is null. `leftThereCents` is the balance that never moved here, for example of a partner who had left. If you have paid it by hand since, cancel it there, because `receipts` cannot show that payment.
 
-Pages here then show what is still due as left to the old tool. If a transfer had already left from here, record what became of it with `rattan.payout.record_receipts`, then repeat the rollback call for a fresh list.
+The old tool may not know clicks made while it was off, and customers who first paid since the move are new to it. Pages here then show what is still due as left to the old tool. If a transfer had already left from here, record what became of it with `rattan.payout.record_receipts`, then repeat the rollback call for a fresh list.
 
 An account that went live cannot be moved in a second time.
