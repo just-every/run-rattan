@@ -56,7 +56,7 @@ async function weekOfSales(t) {
     const answer=await s.tool(name,input,{},undefined,pending.requestState)
     assert.ok(answer.structuredContent,JSON.stringify(answer._meta))
     revision=answer.structuredContent.revision
-    return {items:approval.summary.items,pages,result:answer.structuredContent.result}
+    return {items:approval.summary.items,lines:approval.summary.text?.split('\n'),pages,result:answer.structuredContent.result}
   }
   const book=()=>savedBook(s.env.DB)
   return {s,call,attempt,ask,approved,book}
@@ -68,17 +68,20 @@ test('one approval credits a list of sales, stops the wrong one and shows every 
   const matched=await approved('tracking.inspect',{saleIds:ids})
   assert.deepEqual(matched.result.sales.map(row=>[row.saleId,row.status]),ids.map(id=>[id,'attributed']))
   assert.deepEqual(matched.result.refused,[])
-  assert.match(matched.items[1],/^3 sales, \$600\.00 in all$/)
+  assert.equal(matched.items[1],'3 sales, USD 600.00 in all')
+  matched.lines.forEach((line,index)=>assert.match(line,
+    new RegExp(`^pay-${index+1}: USD ${index+1}00\\.00 from customer-${index+1} on .+, referred by Stella Media$`)))
+  assert.equal(matched.lines.length,3)
 
   const wrong=[ids[0],'pay-9',ids[1],ids[2]]
-  const {items,pages,result}=await approved('claim.resolve',{saleIds:wrong})
-  assert.equal(items[1],'3 sales, $600.00 in all')
-  const shown=items.slice(2,6)
-  assert.match(shown[0],/^pay-1: \$100\.00 from customer-1 on .+, credit to Stella Media$/)
+  const {items,lines:shown,pages,result}=await approved('claim.resolve',{saleIds:wrong})
+  assert.equal(items[1],'3 sales, USD 600.00 in all')
+  assert.equal(shown.length,4)
+  assert.match(shown[0],/^pay-1: USD 100\.00 from customer-1 on .+, credit to Stella Media$/)
   assert.match(shown[1],/^pay-9: no payment is recorded/)
-  assert.match(shown[2],/^pay-2: \$200\.00 from customer-2/)
-  assert.match(shown[3],/^pay-3: \$300\.00 from customer-3/)
-  for(const page of pages)for(const line of items.slice(1,6))assert.ok(page.includes(line),line)
+  assert.match(shown[2],/^pay-2: USD 200\.00 from customer-2 on .+, credit to Stella Media$/)
+  assert.match(shown[3],/^pay-3: USD 300\.00 from customer-3 on .+, credit to Stella Media$/)
+  for(const page of pages)for(const line of [items[1],...shown])assert.ok(page.includes(line),line)
   assert.deepEqual(result.sales.map(row=>row.saleId),ids)
   assert.ok(result.sales.every(row=>row.claimId))
   assert.deepEqual(result.refused,[{saleId:'pay-9',reason:'Sale not found.'}])

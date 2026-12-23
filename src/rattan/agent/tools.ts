@@ -9,7 +9,10 @@ import { exportRevision, membershipRevision, offerRevision, payoutRevision } fro
 import { changeSelector, changeUri } from './changes.ts'
 import { recipientSignIn } from '../membership/sign-in.ts'
 import { stale } from './answers.ts'
-import { requestWords } from './request-words.ts'
+import { refusedData, wasAsked } from './refusal.ts'
+import { partnerRequestWords, requestWords } from './request/index.ts'
+import type { Asked } from './request/words.ts'
+import { titles } from './titles.ts'
 import { recipient, reconcileAcceptance } from './recipient.ts'
 import { pipelineRead } from './pipeline.ts'
 import { recruitmentRead } from './recruitment.ts'
@@ -29,7 +32,6 @@ import { Closed, type Data, type Commands } from '../model.ts'
 import { describe, facts, rosterMeasure } from './catalogue.ts'
 import { checkFields, dataSchema } from './fields.ts'
 import { descriptions as moving } from '../migration/guide.ts'
-import { termsInWords } from '../programme/words.ts'
 
 // Saved USD policy facts use cents, whether they measure exposure, a verified
 // batch or a privacy zero. Keep this list independent of today's classes.
@@ -113,8 +115,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
   }
   // The door passes the same arguments from classification through execution.
   // Keep concurrent calls separate, even when they share a batch or retry key.
-  const payoutBooks=new WeakMap<Data,{digest:string;summary:PayoutSummary;preparation?:Admission}>()
-  const requested=new WeakMap<Data,string[]>()
+  const payoutBooks=new WeakMap<Data,{digest:string;asked:NonNullable<Asked['payout']>;preparation?:Admission}>()
+  const asked=new WeakMap<Data,Asked&{revision:number}>()
   return Object.keys(commands).sort().map((name):ToolDefinition=>{
     const {readOnly,area,classes,clauses}=describe(name)
     const delegation=companyScope(name)
@@ -185,7 +187,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
       }
       return access
     }
-    const title=exporting?'Inspect a prepared payout statement':name.replace(/[._]/g,' ')
+    const title=titles[name]
     const tool:ToolDefinition={
       name:'rattan.'+name,title,
       description:(paged?.description??descriptions[name]??title+'. Supply the operation fields in data. See the operating guide for the record format.')+
@@ -252,17 +254,10 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
               {next:'Supply the saved ID or, with events:read, {eventUri} in data.id.'})
           }
         }
-        // Names, customers and amounts come from company records, so a partner's own request keeps its plain IDs.
-        if(!readOnly&&isCompany(context)){
-          try {
-            requested.set(args,requestWords(book,name,data))
-          } catch(error) {
-            // Refuse a malformed list before a person is asked about it.
-            const reason=error instanceof Error?error.message:'Check the sale IDs.'
-            throw new ToolRefusal('invalid_arguments',`${reason} Nothing was saved.`,{reason})
-          }
-        }
+        if(!readOnly&&isCompany(context))asked.set(args,{book,data,ctx:context,revision})
         if(!requiresPayoutEvidence)return facts(classes,data,book,context)
+        // Its summary then says that the records moved on, which ends a request that already waits.
+        if(args.revision!==revision&&!ctx.approvers.length&&await wasAsked(ctx))return facts(classes,data,book,context)
         try {
           if(args.revision!==revision)throw stale(revision)
           const posted=exporting?await payoutPreparation(ctx.db,revision,data.id):undefined
@@ -272,9 +267,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           const evidence=exporting
             ?await exportRevision(item,exportStatement(book,data,context) as Data)
             :await payoutRevision(item)
-          const {mode,cents}=item.batch
-          const label=`${mode} batch · ${cents} USD cents · Evidence revision ${evidence}`
-          payoutBooks.set(args,{digest:await programmeDigest(book),summary:{id:item.batch.id,label,cents},preparation:posted?.guard})
+          payoutBooks.set(args,{digest:await programmeDigest(book),asked:{item,evidence},preparation:posted?.guard})
           // One verified statement, independent of the size of the partner roster.
           if(exporting)return [{class:'sensitive',facts:{measure:1,kind:'payout statement'}}]
           return facts(classes,data,book,context,item)
@@ -300,14 +293,28 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           throw new ToolRefusal('self_escalation',`rattan.${name} would widen the access of the person this agent acts for, or of this agent. Nothing ran.`)
         return {subject:String(data.id??data.partnerId??'partner'),widens:true}
       },
-      summary:readOnly?undefined:(args,ctx)=>{
+      summary:readOnly?undefined:async(args,ctx)=>{
         // Only a new call reaches this without approvers. One an approval already holds runs as it was approved.
         if(!ctx.approvers.length)checkFields(tool,name,args)
-        const payout=payoutBooks.get(args)?.summary
-        const shown=operationSummary(name,title,(args.data??{}) as Data,requested.get(args)??[],payout)
+        const request=asked.get(args)
+        if(!request)return partnerRequestWords(name,title,(args.data??{}) as Data)
+        const {revision,...call}=request
+        const ended={items:['The records changed after this request was made, so a yes can no longer carry it out. The agent has to ask again.']}
+        // Never ask a person about a call that can no longer run.
+        if(args.revision!==revision){
+          if(await wasAsked(ctx))return ended
+          throw stale(revision)
+        }
+        let shown
+        try {
+          shown=await requestWords(name,title,{...call,payout:payoutBooks.get(args)?.asked})
+        } catch(error) {
+          if(await wasAsked(ctx))return ended
+          throw refusedData(name,true,error)
+        }
         // Company limits compare the whole programme. A person would read that figure as the price of this one action.
-        return payout||!isCompanyAmount(classes)?shown:{...shown,items:[...shown.items,
-          'The policy amount above adds up every sale and commission on record. It is not what this action costs.']}
+        return requiresPayoutEvidence||!isCompanyAmount(classes)?shown:{...shown,items:[...shown.items??[],
+          'The policy amount adds up every sale and commission on record in US dollars. It is not what this action costs.']}
       },
       async run(args,ctx){
         const access=await guard(args,ctx)
@@ -363,12 +370,7 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
           }
           if(proof)throw new ToolRefusal('invalid_arguments','The cohort window or page is invalid.',
             {next:'Withhold partial results. Check the fixed window and use the offset and reference from one reply.'})
-          // The company's agent reads the command's own sentence and can correct the call.
-          // A partner's reason stays withheld: it could name another partner's record.
-          const reason=isCompany(context)&&e instanceof Error?e.message:undefined
-          throw new ToolRefusal('invalid_arguments',reason?`rattan.${name} refused the data: ${reason}`
-            :`rattan.${name} refused the data. The reason is withheld because it could name another partner's record.`,
-            {...reason?{reason}:{},next:reason&&e instanceof Closed?e.next:`Correct data to rattan.${name}'s record format (its description and the operating guide) and send it again with the same idempotency_key.`})
+          throw refusedData(name,isCompany(context),e)
         }
         if(finishPage){
           if(!fixedRead)throw cohortBinding.changed(ctx,revision)
@@ -393,50 +395,3 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
 }
 
 const isCompanyAmount=(classes:string[])=>classes.includes('money')||classes.includes('commitment')
-
-// Payout amounts come from the validated batch. Other fields describe the submitted arguments.
-type PayoutSummary={id:string;label:string;cents:number}
-function operationSummary(name:string,title:string,data:Data,words:string[],payout?:PayoutSummary){
-  // Distinguish the effect from the policy classes. Omit contact and evidence fields.
-  const target={id:String(data.id??'programme')}
-  if(name==='partner.invite')return {target,items:[data.deliveryStatus===undefined
-    ? 'Prepare an invitation without sending it or accepting terms.'
-    : 'Record the observed delivery outcome.',String(data.deliveryStatus??data.termsId)]}
-  if(name==='partner.set_membership'&&data.applicationId===undefined&&data.changedAt!==undefined)
-    return {target,items:['Move the partner to another level from this date. Payments from then on earn its rate, also from present customers.',String(data.termsId),String(data.changedAt)]}
-  if(name==='partner.set_membership'&&data.applicationId===undefined&&data.termsId!==undefined)
-    return {target,items:['Import an existing agreement and set partner access. No new assent.',String(data.termsId)]}
-  if(name==='claim.record')return {target:{id:String(data.claimId??data.id)},items:[
-    'Record referral evidence under existing terms. No new commitment or contact.',...words,
-    String(data.status??data.kind),String(data.id),
-    ...data.exclusion?['Exclude from credit: '+String(data.exclusion)]:[],
-    ...data.reinstates?['Withdraw the exclusion '+String(data.reinstates)]:[]]}
-  if(name==='source.reconcile')return {target,items:['Reconcile billing evidence. No charge or refund is issued.',
-    ...Array.isArray(data.corrections)&&data.corrections.length?['Correct or withdraw recorded amounts: '+data.corrections.length]:[]]}
-  if(name==='tracking.inspect')return {...data.saleIds?{}:{target:{id:String(data.saleId)}},items:[
-    'Match sales to their recorded checkouts and record who referred them. No credit or reward is posted.',...words]}
-  if(name==='claim.resolve'&&data.saleIds)return {items:['Resolve referral credit for these sales under existing terms.',...words]}
-  if(name==='claim.resolve')return {target:{id:String(data.saleId)},items:[
-    'Resolve referral credit under existing terms.',data.claimId===null?'Withhold credit':String(data.claimId??'Apply the programme rule')]}
-  if(name==='commission.reconcile')return {target,items:['Post earned commissions and adjustments. No funds move.']}
-  // The owner's yes covers every rule, so the request shows them all.
-  if(name==='programme.publish')return {target,items:['Publish these partner terms. No partner is told and no money moves.',...termsInWords(data)]}
-  if(name==='migration.rollback')return {target:{id:String(data.migrationId)},items:[
-    'Go back to the old tool. Moved links and codes stop earning here and payouts stop for the moved partners. This account cannot be moved in again.',
-    'From '+String(data.rollbackCutoff)]}
-  if(name==='migration.activate')return {target:{id:String(data.migrationId)},items:[
-    data.carry?'Make the moved partners, customers, links, codes and unpaid balances live. No payment or message.':'Record the cutover only.',
-    'Old tool stops at '+String(data.cutoff)]}
-  if(name==='payout.prepare')return {target,items:['Stage a batch without submitting a payment.',String(data.partnerId)]}
-  if(name==='payout.record_receipts')return {target:{id:String(data.batchId),name:payout?.label},items:[
-    'Record external payment evidence. No funds move.',String(data.id),String(data.status),String(data.cents)+' USD cents']}
-  if(name==='payout.export'){
-    if(!payout)throw Error('Missing verified payout statement')
-    return {target:{id:payout.id,name:payout.label},amount:{value:payout.cents/100,currency:'USD'},items:[
-      'Private inspection only. No delivery, payment approval, transfer or change to paid status.']}
-  }
-  if(name!=='claim.link_crm')return {items:[title],target}
-  const action=data.action??(data.externalRef?'link':'prepare')
-  const items=[title,action,data.expectedRef,data.externalRef].filter(Boolean).map(String)
-  return {items,target:{id:String(data.claimId??'')}}
-}

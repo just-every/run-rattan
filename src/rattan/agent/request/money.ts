@@ -1,0 +1,86 @@
+import { plan } from '../../commission/ledger.ts'
+import { commands } from '../../commands.ts'
+import type { Book, Fact } from '../../model.ts'
+import { progress, type Row } from '../../payout/ledger.ts'
+import { byMode, count, day, listed, modeNote, partnerName, plain, sum, usd, type Words } from './words.ts'
+
+const post: Words = ({ book }) => {
+  const { lines, issues } = plan(book), facts = new Map(book.facts.map(fact => [fact.id, fact]))
+  const partners = [...new Set(lines.map(line => line.partnerId))]
+  const sales = (rows: { saleId: string }[]) => count(new Set(rows.map(row => row.saleId)).size, 'sale')
+  return { target: { id: 'programme' }, items: [
+    'Post earned commissions and adjustments. No funds move.',
+    ...lines.length ? byMode(lines, rows => `${usd(sum(rows))} for ${sales(rows)}`) : ['Nothing new to post'],
+    ...partners.slice(0, 20).flatMap(id => byMode(lines.filter(line => line.partnerId === id), rows =>
+      `${partnerName(book, id)}: ${usd(sum(rows))} for ${sales(rows)}`)),
+    ...partners.length > 20 ? [`and ${count(partners.length - 20, 'more partner')}, listed below by sale`] : [],
+    ...issues.length ? [`Left out until resolved: ${sales(issues)}`] : [],
+  ], ...listed([
+    ...lines.map(line => {
+      const fact = facts.get(line.factId), what = fact && fact.kind !== 'sale' ? `, ${line.reason.toLowerCase()} on` : ' on'
+      return `${partnerName(book, line.partnerId)}: ${usd(line.cents)}${what} sale ${plain(line.saleId)}` +
+        `${fact ? ` from ${plain(fact.customer)}, ${usd(fact.cents)}` : ''}, ${day(line.occurredAt)}, payable from ${day(line.maturesAt)}${modeNote(line.mode)}`
+    }),
+    ...issues.map(issue => `Left out: sale ${plain(issue.saleId)}. ${plain(issue.reason)}`),
+  ]) }
+}
+
+const holds: Record<NonNullable<Row['hold']>, string> = {
+  immature: 'still in its waiting time', 'after-cutoff': 'after the last day of this payout', 'missing-terms': 'its terms are missing',
+  'missing-source': 'its payment evidence is missing', 'changed-scope': 'it belongs to another payout',
+  'collection-reserved': 'another partner was already paid for this sale', 'pending-offset': 'a refund has to be taken off first',
+  'nonpositive-balance': 'refunds are as large as the commission', 'below-minimum': 'below the smallest payout',
+}
+function rowWords(book: Book, row: Row) {
+  const sale = book.facts.find(fact => fact.id === row.saleId)
+  return `Sale ${plain(row.saleId)}${sale ? ` from ${plain(sale.customer)}, ${usd(sale.cents)}` : ''}, ${day(row.occurredAt)}: ${usd(row.remainingCents)}` +
+    (row.hold ? `, not in this payout: ${holds[row.hold]}` : '')
+}
+const payoutName = (book: Book, { partnerId, mode, cents }: { partnerId: string; mode: Fact['mode']; cents: number }) =>
+  `${partnerName(book, partnerId)}, ${mode} payout of ${usd(cents)}`
+
+const prepare: Words = async ({ book, data, ctx }) => {
+  // The same preparation on a copy. It names every sum the yes would fix.
+  const result = await commands['payout.prepare'](structuredClone(book), data, ctx) as {
+    partnerId: string; mode: Fact['mode']; cents: number; cutoff: string; offsetCents: number; lines: Row[]; withheld: Row[]
+  }
+  const held = result.withheld.reduce((total, row) => total + row.remainingCents, 0)
+  return { target: { id: String(data.id), name: payoutName(book, result) }, items: [
+    'Stage a batch without submitting a payment.',
+    `${usd(result.cents)} for ${count(result.lines.filter(row => row.remainingCents > 0).length, 'commission')}`,
+    `Earned and payable up to ${day(result.cutoff)}`,
+    ...result.offsetCents ? [`Refunds already taken off: ${usd(result.offsetCents)}`] : [],
+    ...result.withheld.length ? [`Not in this payout: ${usd(held)} in ${count(result.withheld.length, 'commission')}`] : [],
+  ], ...listed([...result.lines, ...result.withheld].map(row => rowWords(book, row))) }
+}
+
+const outcomes: Record<string, string> = {
+  settled: 'Paid', submitted: 'Sent, not confirmed yet', failed: 'Failed', returned: 'Sent back by the bank', unknown: 'Outcome not known',
+}
+function verified(payout: Parameters<Words>[0]['payout']) {
+  if (!payout) throw Error('Missing verified payout statement')
+  return payout
+}
+// The evidence version binds the yes to the batch and its transfers without copying private references into the request.
+const receipt: Words = ({ book, data, payout }) => {
+  const { item, evidence } = verified(payout), { batch, snapshot } = item, { settledCents } = progress(item)
+  return { target: { id: batch.id, name: payoutName(book, batch) }, items: [
+    'Record external payment evidence. No funds move.',
+    `${outcomes[String(data.status)]}${data.cents ? `: ${usd(Number(data.cents))}` : ', no sum given'} on ${day(data.occurredAt)}`,
+    ...data.feeCents === undefined ? [] : [`Transfer fee: ${usd(Number(data.feeCents))}`],
+    `The whole payout is ${usd(batch.cents)}. Before this, ${settledCents ? usd(settledCents) : 'nothing'} is recorded as paid on it`,
+    `Earned and payable up to ${day(batch.cutoff)}`,
+    `Record ${plain(data.id)}`, `Evidence version ${evidence}`,
+  ], ...listed(snapshot.rows.filter(row => !row.hold).map(row => rowWords(book, row))) }
+}
+const inspect: Words = ({ book, payout }) => {
+  const { item: { batch, snapshot }, evidence } = verified(payout)
+  return { target: { id: batch.id, name: payoutName(book, batch) }, amount: { value: batch.cents / 100, currency: 'USD' }, items: [
+    'Private inspection only. No delivery, payment approval, transfer or change to paid status.',
+    `Covers ${count(new Set(snapshot.rows.filter(row => !row.hold).map(row => row.saleId)).size, 'sale')}, earned and payable up to ${day(batch.cutoff)}`,
+    `Evidence version ${evidence}`] }
+}
+
+export const money: Record<string, Words> = {
+  'commission.reconcile': post, 'payout.prepare': prepare, 'payout.record_receipts': receipt, 'payout.export': inspect,
+}

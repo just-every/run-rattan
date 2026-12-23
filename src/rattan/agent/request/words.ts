@@ -1,0 +1,46 @@
+import type { ApprovalSummary } from '../../../modules/agent-door/index.ts'
+import type { Book, Context, Data, Fact } from '../../model.ts'
+import type { History } from '../../payout/ledger.ts'
+import { names } from '../../view/ledger.ts'
+
+/** A company call as the person who answers it has to see it: the saved records, what was sent and who sent it. */
+export interface Asked { book: Book; data: Data; ctx: Context; payout?: { item: History; evidence: string } }
+export type Words = (asked: Asked) => ApprovalSummary | Promise<ApprovalSummary>
+
+/** A sum with its currency. Rattan keeps US dollars only. */
+export const usd = (cents: number) => (cents < 0 ? '-' : '') + 'USD ' +
+  (Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/** Text from a record or an agent on one line, so it cannot add a line of its own to the request. */
+export function plain(value: unknown, most = 200): string {
+  const text = [...String(value ?? '').replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim()]
+  return text.length > most ? text.slice(0, most - 1).join('') + '…' : text.join('')
+}
+export function day(value: unknown): string {
+  const at = new Date(String(value))
+  return Number.isFinite(at.getTime()) ? at.toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' }) : plain(value)
+}
+export const count = (n: number, one: string, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+export const sum = (rows: Iterable<{ cents: number }>) => [...rows].reduce((total, row) => total + row.cents, 0)
+
+const kinds: Record<Fact['mode'], string> = { live: '', test: ' (test)', shadow: ' (comparison only)' }
+export const modeNote = (mode: unknown) => kinds[mode as Fact['mode']] ?? ''
+/** Real money is never added to test or comparison amounts. */
+export const byMode = <T extends { mode: Fact['mode'] }>(rows: T[], line: (rows: T[]) => string) =>
+  (['live', 'test', 'shadow'] as const).flatMap(mode => {
+    const some = rows.filter(row => row.mode === mode)
+    return some.length ? [line(some) + modeNote(mode)] : []
+  })
+
+export function partnerName(book: Book, id: unknown): string {
+  return plain(names(book).get(String(id)) ?? id)
+}
+export const saleWords = (sale: Fact) =>
+  `${plain(sale.id)}: ${usd(sale.cents)} from ${plain(sale.customer)} on ${day(sale.occurredAt)}${modeNote(sale.mode)}`
+
+const most = 500
+/** One line each. The sums above a list always count every row, also the ones it leaves out. */
+export function listed(lines: string[]): { text?: string } {
+  const shown = lines.length > most ? [...lines.slice(0, most), `and ${lines.length - most} more, counted above`] : lines
+  return shown.length ? { text: shown.join('\n') } : {}
+}

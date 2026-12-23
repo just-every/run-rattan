@@ -29,14 +29,14 @@ function inspectionPolicy(action,limits={}) {
 
 function checkSummary(summary,{id,mode,cents}) {
   const {target,items,amount,payee,recipients}=summary
-  assert.equal(target.id,id)
-  assert.ok(target.name.startsWith(mode+' '))
-  assert.ok(target.name.includes(cents+' USD cents'))
+  assert.deepEqual(target,{id,name:`Test agency, ${mode} payout of USD ${(cents/100).toFixed(2)}`})
   assert.deepEqual(amount,{value:cents/100,currency:'USD'})
   assert.ok(items[0].trim())
+  assert.match(items.at(-1),/^Evidence version [0-9a-f]{64}$/)
   assert.equal(payee,undefined)
   assert.equal(recipients,undefined)
-  assert.doesNotMatch(JSON.stringify(summary),/billing|finance\/|archive\/|@|buyer|agency|comparison/)
+  // The owner reads whose statement it is, and no customer, contact or evidence reference.
+  assert.doesNotMatch(JSON.stringify({...summary,target:{id}}),/billing|finance\/|archive\/|@|buyer|agency|comparison/)
 }
 
 async function hold(s,call,who=inspector) {
@@ -74,10 +74,9 @@ test('export approval follows one preparation across a shadow sale, a stale hold
     checkSummary(approval.summary,prepared)
     for(const html of await approvalViews(s,approval)){
       assert.match(html.split('<button')[0],/Amount: USD 15\.00<\/p>/)
-      assert.match(html,/1500 USD cents/)
       assert.ok(html.includes(approval.summary.items[0]))
       assert.ok(html.includes(approval.summary.target.name))
-      assert.doesNotMatch(html,/1,500 USD|Moving money|Financial actions|Sending outside|billing\/sale|agency|unit unknown/i)
+      assert.doesNotMatch(html.replaceAll(approval.summary.target.name,''),/1,500 USD|Moving money|Financial actions|Sending outside|billing\/sale|agency|unit unknown/i)
     }
   }
   assert.deepEqual(before.approval.summary,after.approval.summary)
@@ -89,7 +88,7 @@ test('export approval follows one preparation across a shadow sale, a stale hold
   assert.equal((await after.approve()).code,'approval_evidence_changed')
   const request=args(batch)
   const fresh=await hold(s,request)
-  assert.notEqual(after.approval.summary.target.name,fresh.approval.summary.target.name)
+  assert.notEqual(after.approval.summary.items.at(-1),fresh.approval.summary.items.at(-1))
   assert.deepEqual(await reservations(s),[])
   await s.reopen()
   assert.equal((await fresh.approve()).state,'executed')
@@ -106,7 +105,7 @@ test('export approval follows one preparation across a shadow sale, a stale hold
   const events=results.map(r=>JSON.parse(r.event))
   assert.deepEqual(events.map(e=>e.type),['approval.pending','approval.decided'])
   assert.deepEqual(events.map(e=>e.classes),[sensitive,sensitive])
-  assert.doesNotMatch(JSON.stringify(events),/billing\/sale|agency|buyer|1500 USD cents/)
+  assert.doesNotMatch(JSON.stringify(events),/billing\/sale|agency|buyer|USD 15\.00|payout of/)
   if(process.env.RATTAN_BUILT_WORKER==='1')assert.equal(s.outboundRequests,0)
 })
 
@@ -171,7 +170,7 @@ test('sensitive policy controls one statement even with other partners and money
   assert.equal(code(blocked),'policy_blocked')
   assert.deepEqual(await withheldClasses(s,blocked),sensitive)
   assert.equal(blocked.structuredContent,undefined)
-  assert.doesNotMatch(JSON.stringify(blocked),/1500 USD cents|billing\/sale|@|agency|buyer/)
+  assert.doesNotMatch(JSON.stringify(blocked),/USD 15\.00|payout of|billing\/sale|@|agency|buyer/)
   assert.deepEqual(await reservations(s),[])
   assert.deepEqual(await reviews(s),[])
   await s.adopt(inspectionPolicy('review'))
@@ -206,7 +205,7 @@ test('sensitive policy controls one statement even with other partners and money
   assert.match(row,/Amount: USD 15\.00<\/p>/)
   assert.ok(row.includes(entry.summary.target.name))
   assert.ok(row.includes(entry.summary.items[0]))
-  assert.doesNotMatch(row,/Moving money|Financial actions|Sending outside|1,500 USD|billing|@|agency|unit unknown/)
+  assert.doesNotMatch(row.replaceAll(entry.summary.target.name,''),/Moving money|Financial actions|Sending outside|1,500 USD|billing|@|agency|unit unknown/)
   const marked=await s.send('/agents/api/reviews/'+entry.id+'/reviewed',{},owner(s))
   assert.equal((await marked.json()).review.state,'reviewed')
   const ids=new Set([entry.id])
@@ -395,7 +394,7 @@ test('fresh exports and replays retain the exact delegation, consent, Pause and 
     const refused=await s.tool(operation,request,{...token,scope:inspector.scope})
     assert.equal(code(refused),'forbidden')
     assert.equal(classes(refused),undefined)
-    assert.doesNotMatch(JSON.stringify(refused),/1500 USD cents|billing\/sale/)
+    assert.doesNotMatch(JSON.stringify(refused),/USD 15\.00|payout of|billing\/sale/)
   }
   const [manage,other]=pairs['rattan.payout.record_receipts']
   assert.equal(code(await s.tool(operation,request,{...ops.token,scope:manage+' '+other})),403)

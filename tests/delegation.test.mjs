@@ -245,8 +245,11 @@ test('A delegated CRM correction survives restart with the dispute, commission a
   assert.match(summary('partner.invite',offer.id).items[0],/without sending/)
   assert.match(summary('partner.set_membership',offer.partnerId).items[0],/existing agreement/)
   assert.match(summary('claim.record',claimId).items[0],/No new commitment/)
-  assert.deepEqual(summary('payout.record_receipts','batch').items,
-    ['Record external payment evidence. No funds move.','receipt','settled','2000 USD cents'])
+  const paid=summary('payout.record_receipts','batch')
+  assert.match(paid.target.name,/, live payout of USD 20\.00$/)
+  assert.deepEqual(paid.items.map(item=>item.replace(/[A-Z][a-z]{2} \d+, \d{4}$/,'DAY').replace(/[0-9a-f]{64}$/,'HASH')),
+    ['Record external payment evidence. No funds move.','Paid: USD 20.00 on DAY',
+      'The whole payout is USD 20.00. Before this, nothing is recorded as paid on it','Earned and payable up to DAY','Record receipt','Evidence version HASH'])
   const dashboard=await native('/agents')
   assert.equal(dashboard.status,200)
   assert.match(await dashboard.text(),/Record external payment evidence. No funds move./)

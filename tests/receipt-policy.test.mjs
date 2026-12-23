@@ -94,15 +94,17 @@ test('approval is specific to the original batch state, even for an unquantified
     const {target,items,payee}=approval.summary
     assert.equal(approval.tool,'rattan.'+operation)
     assert.equal(payee,undefined)
-    assert.ok(target.name.includes(batch.mode) && target.name.includes(String(batch.cents)) &&
-      target.name.includes(batch.currency))
-    assert.deepEqual(items.slice(1,3),[call.data.id,call.data.status])
-    assert.equal(parseInt(items[3],10),call.data.cents)
+    assert.equal(batch.cents,1500)
+    assert.equal(target.name,'Test agency, live payout of USD 15.00')
+    const {id:receiptId,status,cents}=call.data
+    assert.ok(items[1].startsWith(status==='unknown'?'Outcome not known, no sum given on ':`Paid: USD ${(cents/100).toFixed(2)} on `),items[1])
+    assert.ok(items.includes('Record '+receiptId))
+    assert.match(items.at(-1),/^Evidence version [0-9a-f]{64}$/)
     assert.equal(approval.classes.find(c=>c.class==='money').facts.measure,1500)
     assert.ok(!JSON.stringify(approval.summary).includes(call.data.evidence))
     const {revision,summary_sha256}=approval
     return {
-      label:target.name,
+      label:items.at(-1),
       approve:async()=> (await (await s.send(path+'/approve',{revision,summary_sha256},owner)).json()).approval,
       resume:()=>record(call,pending.requestState),
     }
@@ -258,12 +260,17 @@ test('receipt review and pending approval show the batch separately from each ev
       continue
     }
     const row=queueRow(await ownerPage(s),'review',review)
-    assert.match(row,/400 USD cents/)
+    assert.match(row,/Paid: USD 4\.00 on /)
+    assert.match(row,/Before this, nothing is recorded as paid on it/)
     const views=await approvalViews(s,approval)
-    for(const html of views)assert.match(html,/1100 USD cents/)
+    for(const html of views){
+      assert.match(html,/Paid: USD 11\.00 on /)
+      assert.match(html,/Before this, USD 4\.00 is recorded as paid on it/)
+    }
     for(const html of [row,...views]){
       assert.match(html.split('<button')[0],/Financial actions: Policy amount USD 15\.00 \(1,500 minor units\), a known counterparty/)
-      assert.match(html,/1500 USD cents/)
+      assert.match(html,/Test agency, live payout of USD 15\.00/)
+      assert.match(html,/Sale sale from buyer, USD 30\.00, Feb 3, 2026: USD 15\.00/)
       assert.ok(html.includes(approval.summary.items[0]))
       assert.doesNotMatch(html,/1,500 USD|Amount:|Payee:|finance\/|unit unknown/)
     }

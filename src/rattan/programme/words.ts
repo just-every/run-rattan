@@ -2,7 +2,7 @@ import type { Data } from '../model.ts'
 import { validateTerms, type ProgrammeTerms } from './terms.ts'
 
 const days = (count: number) => count + (count === 1 ? ' day' : ' days')
-const usd = (cents: number) => '$' + (cents / 100).toFixed(2)
+const usd = (cents: number) => 'USD ' + (cents / 100).toFixed(2)
 const customers = { new: 'New customers only', existing: 'Existing customers only', any: 'New and existing customers' }
 const credit = {
   introduction: 'If two partners claim one customer, a named introduction wins',

@@ -1,0 +1,68 @@
+import { readPlan } from '../../actions/sources.ts'
+import { records, type Invite } from '../../membership/records.ts'
+import type { Data } from '../../model.ts'
+import { termsInWords } from '../../programme/words.ts'
+import { count, day, listed, partnerName, plain, type Words } from './words.ts'
+
+const sees = (role: unknown) => role === 'finance' ? 'sees earnings and statements' : role === 'sales' ? 'can submit introductions' : plain(role)
+const contactList = (value: unknown) => listed((Array.isArray(value) ? value as Data[] : [])
+  .map(contact => `${plain(contact?.email)} ${sees(contact?.role)}`))
+
+// The owner's yes covers every rule, so the request shows them all.
+const publish: Words = ({ data }) => ({ target: { id: String(data.id) }, items: [
+  'Publish these partner terms. No partner is told and no money moves.', ...termsInWords(data).map(line => plain(line, 1000))] })
+
+const invite: Words = ({ book, data }) => {
+  const saved = records(book).find((row): row is Invite => row.kind === 'invite' && row.id === data.id)
+  const offer: Partial<Invite> = data.deliveryStatus === undefined ? data : saved ?? data
+  return { target: { id: String(data.id), name: plain(offer.name ?? data.id), ...offer.email === undefined ? {} : { email: plain(offer.email) } }, items: [
+    data.deliveryStatus === undefined ? 'Prepare an invitation without sending it or accepting terms.' : 'Record the observed delivery outcome.',
+    ...data.deliveryStatus === undefined ? [] : [plain(data.deliveryStatus)],
+    `Terms: ${plain(offer.termsId)}`, `This contact ${sees(offer.role)} once they accept`,
+    ...offer.expiresAt === undefined ? [] : [`Open until ${day(offer.expiresAt)}`]] }
+}
+
+const membership: Words = ({ book, data }) => {
+  const id = String(data.applicationId === undefined ? data.id : data.partnerId)
+  const target = { id: String(data.id ?? data.applicationId), name: plain(data.name ?? partnerName(book, id)) }
+  if (data.applicationId !== undefined) return { target: { ...target, email: plain(data.email) }, items: [
+    'Judge this application to join. It gives no access and sends nothing.', `Outcome: ${plain(data.outcome)}`,
+    `Terms: ${plain(data.termsId)}`, `This contact ${sees(data.role)} once invited and accepted`] }
+  if (data.changedAt !== undefined) return { target, items: [
+    'Move the partner to another level from this date. Payments from then on earn its rate, also from present customers.',
+    `New level: ${plain(data.termsId)}`, `From ${day(data.changedAt)}`] }
+  if (data.termsId !== undefined) return { target, items: [
+    'Import an existing agreement and set partner access. No new assent.', `Terms: ${plain(data.termsId)}`, `Agreed on ${day(data.acceptedAt)}`,
+    ...data.endedAt === undefined ? [] : [`Ended on ${day(data.endedAt)}`]], ...contactList(data.contacts) }
+  if (data.endedAt !== undefined) return { target, items: [
+    'End this partner’s membership. Its contacts lose access. Commission already earned stays owed.', `Ended on ${day(data.endedAt)}`] }
+  return { target, items: ['Change who has access for this partner. The contacts listed replace the present ones.'], ...contactList(data.contacts) }
+}
+
+const assign: Words = ({ book, data }) => {
+  const id = String(data.caseId)
+  const say = 'Reserve one attempt for the agent. Rattan sends nothing. The agent then carries the step out itself, as planned here.'
+  // The run fetches the plan again and stops when it changed since this revision.
+  if (!book.extra['actions.plans']?.some(plan => plan.id === id)) return { target: { id }, items: [say, 'No plan is saved for this work yet.'] }
+  const plan = readPlan(book, id)
+  return { target: { id, name: partnerName(book, plan.partnerId) }, items: [say, `Purpose: ${plain(plan.purpose)}`,
+    `Goes to: ${plan.audience.map(name => plain(name)).join(', ')}`, ...plan.channel ? [`By: ${plain(plan.channel)}`] : [],
+    `Due ${day(plan.dueAt)}`] }
+}
+
+const material: Words = ({ book, data }) => ({
+  target: { id: String(data.id ?? data.version), name: plain(data.title ?? data.brandName ?? data.kind) },
+  items: [data.partnerId === undefined ? 'Every partner it applies to can read it on the partner page. No message is sent.'
+    : `${partnerName(book, data.partnerId)} can read it on the partner page. No message is sent.`,
+  `Version ${plain(data.version)}`, ...data.source === undefined ? [] : [`Source: ${plain(data.source)}`], ...data.url === undefined ? [] : [plain(data.url, 1000)]],
+  ...data.text === undefined ? {} : { text: String(data.text) } })
+
+const billing: Words = ({ data }) => ({ target: { id: String(data.sourceId) }, items: [
+  'Name where payments are recorded from. No charge is made and no payment service is changed.', `Provider: ${plain(data.provider)}, ${plain(data.mode)}`,
+  ...data.account === undefined ? [] : [`Account ${plain(data.account)}`],
+  ...Array.isArray(data.prices) ? [`Count payments for ${count(data.prices.length, 'price')}`] : []] })
+
+export const partners: Record<string, Words> = {
+  'programme.publish': publish, 'partner.invite': invite, 'partner.set_membership': membership,
+  'handoff.assign': assign, 'portal.publish_material': material, 'source.configure': billing,
+}

@@ -352,7 +352,11 @@ test('Cohort approval binds the original revision and charges the report roster 
     const reply = await read(state, input, at)
     assert.equal(reply.resultType, 'input_required')
     assert.deepEqual(await withheldClasses(state, reply), expected)
-    assert.doesNotMatch(JSON.stringify(reply), /original|alpha|partner records|referralCount/)
+    // The reference for the Business carries the classified facts it must show. The rest of the answer tells the agent no count.
+    const { 'com.runeditrun/business-request': reference, ...meta } = reply._meta
+    assert.deepEqual(reference.arguments.classes, expected)
+    assert.doesNotMatch(JSON.stringify({ ...reply, _meta: meta }), /original|alpha|partner records|referralCount/)
+    assert.doesNotMatch(JSON.stringify(reference), /original|alpha|referralCount/)
     const path = '/agents/api/approvals/' + reply._meta['com.runeditrun/approval'].id
     const owner = { cookie: state.cookie }
     const { approval } = await (await state.send(path, undefined, owner)).json()

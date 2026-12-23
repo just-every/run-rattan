@@ -27,6 +27,8 @@ const map = { artifacts: [
   keep('replay_aliases', 'agent alias call_id tombstone', 'Keep replay suppression'),
   keep('installer_grants', 'id token_hash request_jti kid agent agent_name job scopes sponsor issued_at expires_at revoked_at revoked_by revoked_person',
     'No installer grants in this journey'),
+  keep('standing_approvals', 'id business installation owner native_owner surface rule classes granted_at granted_by_approval revoked_at revoked_by',
+    'The owner’s lasting yes to a kind of customer send. It names no customer'),
 ] }
 
 export async function retireOperator(state, ops, held) {

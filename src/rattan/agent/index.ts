@@ -1,7 +1,6 @@
 import branding from '../../branding.json' with { type: 'json' }
 import { authConfig, operatorAuth, runtimeBindings, type Bindings } from '../../auth.server.ts'
-import { createAgentDoor, INSTALLER_GRANT_PATH, operatorAuthPeople, type Trust } from '../../modules/agent-door/index.ts'
-import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
+import { createAgentDoor, isAgentDoorPath, operatorAuthPeople, type Trust } from '../../modules/agent-door/index.ts'
 import { companyScope, currentMember } from './authority.ts'
 import { capabilities, seed, specialist, visibleTools } from './discovery.ts'
 import { agentTools } from './tools.ts'
@@ -31,10 +30,6 @@ function trust(env: Bindings & OwnerClaimBindings): Trust | null {
   return { issuer, installationId, appOrigin: env.AUTH_ORIGIN, publicKeys: publicKeys as Trust['publicKeys'] }
 }
 
-const paths = new Set([
-  '/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp',
-  '/api/rer/agent-policy', '/api/rer/agent-decisions', ACCESS_REVOCATION_PATH, INSTALLER_GRANT_PATH, '/agents',
-])
 const prompts = [
   ['first_referral', 'Reach the first referral outcome', 'Take a new programme to its first reward. Read each result before the next call. ' +
     '1. rattan.programme.preview, then rattan.programme.publish once the owner has agreed the terms. ' +
@@ -55,7 +50,7 @@ const prompts = [
 
 export async function agentResponse(request: Request, env: Bindings): Promise<Response | null> {
   const url = new URL(request.url)
-  if (!paths.has(url.pathname) && !url.pathname.startsWith('/agents/api/') && !/^\/agents\/approvals\/[^/]+$/.test(url.pathname)) return null
+  if (!isAgentDoorPath(url.pathname)) return null
   const bindings = runtimeBindings(env)
   if (url.origin !== bindings.AUTH_ORIGIN) return Response.json({ code: 'origin_refused' }, { status: 403 })
   const native = operatorAuthPeople({
@@ -70,7 +65,8 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
     people, tools, capabilities, prompts, answers, resources:[changes(people,bindings.AUTH_ORIGIN)],
     filterTools:visibleTools(bindings.DB,people.businessMember),
     instructions: 'Use existing authority under current policy. Business currently signs for the owner alone. Use the primary scope. The computer is the executor. Its ID, name, an email or extra scopes cannot establish staff access. ' +
-      'Only a different issuer contract with signed team identities could support partner sponsors within existing primary rights or admin delegation. For a separately signed active admin outside partner memberships, look up the full tool name in rattan_company_scopes at /.well-known/oauth-protected-resource/mcp. Use one fresh bearer containing both authorised scopes. The extra alone fails. Check the first against com.runeditrun/scope in tools/list. No entry means no company delegation. Never grant yourself access or approval. Respect Pause, Stop, consent and no-send choices. A held request waits 30 days for its person, or as long as company policy says. Collect it by calling again with the same idempotency_key, under a new bearer if the first has ended. Reconcile the native record before considering a new request.' +
+      'Only a different issuer contract with signed team identities could support partner sponsors within existing primary rights or admin delegation. For a separately signed active admin outside partner memberships, look up the full tool name in rattan_company_scopes at /.well-known/oauth-protected-resource/mcp. Use one fresh bearer containing both authorised scopes. The extra alone fails. Check the first against com.runeditrun/scope in tools/list. No entry means no company delegation. Never grant yourself access or approval. Respect Pause, Stop, consent and no-send choices. A held request waits 30 days for its person, or as long as company policy says. Collect it by calling again with the same idempotency_key, under a new bearer if the first has ended. Reconcile the native record before considering a new request. ' +
+      'When a held answer carries business_request, pass its arguments once, unchanged, to the tool it names at the company’s Business. That puts the request on the owner’s Today. Without it, give the owner the approval address. ' +
       'Check rattan.claim.read_crm with data.claimId before delivery and after any write or lost acknowledgement. Replays are historical receipts. Require independent host verification of the CRM account, offering and upstream identity. ' +
       'For the first partner, sale and reward, get the first_referral prompt. For a new programme, cite an offering on the company’s own site and label assumptions. Leave unknown terms out. ' +
       'With company access, preview flat terms under data via rattan.programme.preview (read only). Use its revision to save a private rattan.draft.save with data {id, proposal, source?, assumptions?, terms?} and a unique idempotency_key. ' +

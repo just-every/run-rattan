@@ -154,7 +154,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "claim reconcile shadow. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.reconcile_shadow on one bearer. The extra alone fails."
+      "description": "Compare one past sale with what the partners were paid. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:claim:manage and rattan:company:claim.reconcile_shadow on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.claim.record",
@@ -341,7 +341,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "handoff assign. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.assign on one bearer. The extra alone fails."
+      "description": "Let an agent carry out one step with a partner. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.assign on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.handoff.cases",
@@ -376,7 +376,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "handoff prepare. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.prepare on one bearer. The extra alone fails."
+      "description": "Open a piece of work with a partner. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.prepare on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.handoff.record_outcome",
@@ -394,7 +394,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "handoff record outcome. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.record_outcome on one bearer. The extra alone fails."
+      "description": "Record what became of work with a partner. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.record_outcome on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.handoff.sync",
@@ -412,7 +412,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "handoff sync. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.sync on one bearer. The extra alone fails."
+      "description": "Fetch the current plan for work with a partner. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:handoff:manage and rattan:company:handoff.sync on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.migration.activate",
@@ -650,7 +650,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "portal preview. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:portal:read and rattan:company:portal.preview on one bearer. The extra alone fails."
+      "description": "Preview the partner page. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:portal:read and rattan:company:portal.preview on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.portal.publish_material",
@@ -670,7 +670,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "portal publish material. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:portal:manage and rattan:company:portal.publish_material on one bearer. The extra alone fails."
+      "description": "Publish material on the partner page. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:portal:manage and rattan:company:portal.publish_material on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.portal.read_partner_view",
@@ -707,7 +707,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "programme preview. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:programme:read and rattan:company:programme.preview on one bearer. The extra alone fails."
+      "description": "Check partner terms before they are published. Supply the operation fields in data. See the operating guide for the record format. Only a separately signed, eligible roster admin needs both rattan:programme:read and rattan:company:programme.preview on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.programme.publish",

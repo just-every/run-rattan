@@ -110,7 +110,7 @@ test('The owner reads every partner rule on the page that asks to publish it',as
   for(const rule of ['Partners earn 25% of what the customer pays, after discounts and refunds and without tax',
     'On the first payment and those in the 364 days after it','New customers only','A click or introduction counts for 60 days',
     'If two partners claim one customer, a code used at checkout wins','Commission is held for 30 days after each payment',
-    'Smallest payout: $50.00','What partners must tell people: I earn a commission.','How they may promote it: No ads on our name.',
+    'Smallest payout: USD 50.00','What partners must tell people: I earn a commission.','How they may promote it: No ads on our name.',
     'Programme partners, in force from 2025-10-01'])assert.ok(page.includes(rule),rule)
   assert.equal((await send(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256},{cookie})).ok,true)
   assert.equal(done(await tool('programme.publish',args,{},undefined,pending.requestState)).revision,1)
