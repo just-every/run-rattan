@@ -1,0 +1,75 @@
+# Update Rattan
+
+One page for a jump over any number of versions, forward and back. Find the version you run in `package.json`. Take every row whose version is newer than yours, from the top of each table down. The [changelog](../CHANGELOG.md) holds the full text of each version.
+
+The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a month of invented records, forward, back and forward again. Partners, balances, paid statements, links, open invitations and sign-ins came through. Going back was also tried to v0.1.29, v0.1.28 and v0.1.22. A hosted copy has not been tried.
+
+## Before you start
+
+1. **Ask the owner to answer the requests that wait** under **Agents**. Do it before you stop anything. A yes that records something ends the other requests, so the agent asks those again. The update ends the ones left over or lets them run nothing, and nobody is told.
+2. [Back up the deployed database](../OPERATIONS.md#back-up-the-deployed-database) and note the restore point. On your own computer run `rer export`.
+3. Finish or note each payout that was sent to the bank and has no answer yet. It stays reserved.
+4. Close writes. Stop imports and the agent, and let running calls end. Stripe sends a payment notice again when it gets no answer, and a repeated notice counts once.
+
+## Update
+
+Merge the newest release into your own branch, install with the frozen lockfile and deploy. No version in between has to run. `rer deploy` applies the missing migrations in order before the new version answers. On your own computer `rer preview` or `rer dev` does it.
+
+| Came in | Migrations |
+| --- | --- |
+| v0.1.22 | `0051_agent_review_version.sql`, `0052_agent_saved_authority.sql` |
+| v0.1.33 | `0053_agent_standing_approvals.sql` |
+
+Then open a partner statement at `/app`, a partner’s link and one call of the agent. `/health` answers 200 even when the records cannot be read, so it proves nothing here. Have the agent list its tools again.
+
+## What changes when you pass a version
+
+| Came in | What is different afterwards | Who acts |
+| --- | --- | --- |
+| v0.1.21 | Finding disputes needs the new grant `rattan:claim:disputes`. Everything else runs on the grants you have. | Owner, only if wanted |
+| v0.1.22 | Requests asked on v0.1.21 or earlier close as refused at the update. No yes and no No is possible. The agent repeats the same call and gets a new request. | Agent |
+| v0.1.24, v0.1.25 | Half-read cohort reports and their continuations are void. Read them again. | Agent |
+| v0.1.25 | The agent is locked out unless the settings and the policy signed by the Business name the same installation. | Agent checks one call |
+| v0.1.26 | The owner can give a partner sign-in access from an open offer. Nobody gets it by the update. | Owner |
+| v0.1.27 | Corrected amounts count towards the company’s money limit, so a rule with a limit can ask or refuse earlier. | Agent |
+| v0.1.28 | Write tools refuse fields they do not know. Check saved calls against the tool list. | Agent |
+| v0.1.28 | A move from another tool that you activated earlier recorded the cutover only, and stays that way. Its old unpaid balances are in no statement. They cannot be brought in for a partner that Rattan was to pay. | Owner pays them by hand and keeps the bank’s line |
+| v0.1.29 | Each change is saved as what changed. This is the step that makes going back harder, see below. | Nobody |
+| v0.1.30 | A request asked from here on waits up to 30 days, or as long as your policy says. Before, it ended with the agent’s key after about five minutes. | Owner |
+| v0.1.31 | A grant for `rattan.partner.set_membership` now also covers a change of a partner’s level, which changes what the partner earns. | Owner checks who holds it |
+| v0.1.32 | Under terms that put codes first, a code used at checkout now wins over another partner’s earlier link. Sales already decided stay. The report names those that would differ as `stale_credit_decision`. | Agent looks, owner decides |
+| v0.1.33 | A request for the owner’s yes reaches the owner’s Today when the agent passes `business_request` on to the Business. | Agent |
+
+An update sends no message to partners or customers, pays nothing and posts no commission. Commission that comes out of its hold later does so on the agreed day, as before.
+
+## Go back
+
+A version’s own undo note covers one step only. Over several versions do this, in this order. Putting a Worker of v0.1.28 or earlier back alone is **not enough** once v0.1.29 or later has recorded anything: every page, partner link and payment notice then fails until step 3 is done. Nothing is overwritten by that.
+
+1. While the newer version still runs, have the owner answer every waiting request, and [export each statement](programme.md#export-one-prepared-batch) prepared since the update. A yes given after the return runs nothing.
+2. Close writes and note a restore point.
+3. **Going to v0.1.28 or earlier:** run `scripts/whole-programme.mjs` from the newer checkout, before you leave it. Its first lines give the three commands. On your own computer use `--local` in place of `--remote`. It adds one revision that older versions can read and changes none. It works while the whole programme is under 2,000,000 bytes. Past that, only the backup from before the update goes back, without anything recorded since.
+4. Install the old version with the same keys on the same store. Leave the new tables and migrations in place.
+5. **Going to v0.1.21 or earlier:** the old version refuses to renew the policy that the newer one stored (`policy_stale`), and the agent stops within five minutes. The owner presses Pause in the Business and then lifts it, or saves the policy again. A newer signature works at once.
+6. Open a partner statement and a partner’s link before you open writes.
+
+| Going back past | What the old version cannot do with work done since |
+| --- | --- |
+| [v0.1.33](../CHANGELOG.md#0133--2026-12-23) | Tell the owner about a new request. Look at **Agents** yourself. |
+| [v0.1.32](../CHANGELOG.md#0132--2026-12-23) | Keep a sale credited to a code over a link. Do not run `rattan.claim.resolve` for those customers. |
+| [v0.1.31](../CHANGELOG.md#0131--2026-12-23) | Know a partner’s change of level or a returned transfer. While such a partner has customers, do not resolve claims, reconcile commissions or prepare payouts. |
+| [v0.1.30](../CHANGELOG.md#0130--2026-12-22) | Accept keys longer than 900 seconds, or keep a request open for longer than its key. |
+| [v0.1.29](../CHANGELOG.md#0129--2026-12-22) | Read the records without step 3. Export a statement prepared since. It still records its payment. |
+| [v0.1.28](../CHANGELOG.md#0128--2026-12-22) | Pay out a partner who moved in with an unpaid balance, or know who asked not to be contacted. Invite no moved partner. |
+| [v0.1.27](../CHANGELOG.md#0127--2026-12-22) | Record or withdraw a refusal of credit, or explain a corrected amount. |
+| [v0.1.26](../CHANGELOG.md#0126--2026-12-21) | Show who was given sign-in access. They keep it until the owner turns it off. |
+| [v0.1.25](../CHANGELOG.md#0125--2026-12-21), [v0.1.22](../CHANGELOG.md#0122--2026-12-21) | Check a saved approval as strictly. Leave none open. |
+
+Payments, refunds, partners, paid statements and links recorded since the update stay. To go forward again, update as above. No conversion is needed, and the statements the old version could not export can be exported again.
+
+## Only the owner
+
+- Answers waiting requests, before the update and before going back.
+- Signs the policy again after a return to v0.1.21 or earlier.
+- Gives a new grant, if the company wants the tool behind it.
+- Pays old balances of an earlier move by hand, and makes every other payment. Rattan moves no money.
