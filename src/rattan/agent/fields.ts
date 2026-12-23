@@ -16,7 +16,7 @@ const tables = names('terms partners claims facts entries settlements routes')
 const dataFields: Record<string, Fields> = {
   'partner.invite': names('id partnerId name email role termsId expiresAt ownerEmail resendOf applicationId deliveryStatus evidence'),
   'partner.set_membership': {
-    ...names('id name termsId acceptedAt endedAt evidence ownerEmail acceptedBy applicationId formId partnerId email role outcome identityEvidence'),
+    ...names('id name termsId acceptedAt changedAt endedAt evidence ownerEmail acceptedBy applicationId formId partnerId email role outcome identityEvidence'),
     contacts: rows('email role'),
   },
   'tracking.observe': names('kind url evidence code id linkId linkSource clickedAt occurredAt mode consent saleId'),

@@ -1,4 +1,5 @@
 import { correctedAmounts } from '../billing/corrections.ts'
+import { termsInForce } from '../membership/levels.ts'
 import type { Book, Claim, Data, Decision, Fact, Terms } from '../model.ts'
 
 type Check =
@@ -135,11 +136,12 @@ function assess(
     || !(isNamed(claim) || claim.kind === 'link' || claim.kind === 'code')) {
     return { status: 'excluded', reason: 'The offering or claim kind is outside the assigned terms.' }
   }
-  if (effective > claimTime || (partner.termsId === terms.id && accepted > claimTime)) {
+  const inForce = termsInForce(book, partner, claim.occurredAt)
+  if (effective > claimTime || (inForce === terms.id && accepted > claimTime)) {
     return { status: 'excluded', reason: 'The assigned terms were not effective and accepted at the claim time.' }
   }
   // A dated claim retains its original terms when a later acceptance replaces them.
-  if (partner.termsId !== terms.id && accepted <= claimTime) {
+  if (inForce !== terms.id && accepted <= claimTime) {
     return { status: 'unresolved', reason: 'The recorded acceptance does not establish the assigned terms.' }
   }
   if (ended <= saleTime) {

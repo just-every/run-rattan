@@ -579,7 +579,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence. To judge an application instead supply applicationId, formId, partnerId, name, email, role, termsId, outcome (pending, approved or declined), evidence, and identityEvidence to approve. Approval gives no membership. Follow it with partner.invite using the same fields and applicationId. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.set_membership on one bearer. The extra alone fails."
+      "description": "To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence. When the agreement moves a partner to another level supply only id, termsId (the new level), changedAt (UTC) and evidence. Payments from then on earn the new rate, also from customers the partner already has. Then run commission.reconcile. To judge an application instead supply applicationId, formId, partnerId, name, email, role, termsId, outcome (pending, approved or declined), evidence, and identityEvidence to approve. Approval gives no membership. Follow it with partner.invite using the same fields and applicationId. Only a separately signed, eligible roster admin needs both rattan:partner:manage and rattan:company:partner.set_membership on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.payout.export",

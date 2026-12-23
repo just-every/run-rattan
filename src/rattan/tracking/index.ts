@@ -27,6 +27,7 @@
  * Use that association when consuming these claims, including the canonical sale's mode.
  */
 import { requireCompany } from '../access.ts'
+import { linkTermsId } from '../membership/levels.ts'
 import type { Book, Claim, Commands, Context, Data, Fact, Partner } from '../model.ts'
 
 const dayMs = 86_400_000
@@ -115,7 +116,7 @@ export function activeLink(book: Book, id: string, now: string) {
   if (!insideLinkWindow(link, time)) throw new Error('Tracking link is inactive or expired')
   const partner = book.partners.find(entry => entry.id === link.partnerId)
   if (!partner || !active(partner, time)) throw new Error('Inactive partner membership')
-  return { url: allowedUrl(book, link.url), partnerId: partner.id, termsId: required(link.termsId, 'link terms') }
+  return { url: allowedUrl(book, link.url), partnerId: partner.id, termsId: linkTermsId(book, partner, required(link.termsId, 'link terms'), now) }
 }
 
 export function resolve(book: Book, id: string, now: string): string {
@@ -197,7 +198,8 @@ function evaluate(book: Book, observation: Observation, checkoutAt: number, fact
   if (!partner || (partner.endedAt !== undefined && checkoutAt >= instant(partner.endedAt, 'membership ending'))) {
     return exclude('inactive-membership')
   }
-  const terms = book.terms.find(entry => entry.id === link.termsId)
+  const termsId = linkTermsId(book, partner, required(link.termsId, 'link terms'), observation.occurredAt)
+  const terms = book.terms.find(entry => entry.id === termsId)
   if (!terms || !Number.isSafeInteger(terms.windowDays) || terms.windowDays < 0 ||
       !['introduction', 'code', 'first'].includes(terms.precedence) ||
       instant(terms.effectiveAt, 'terms effective date') > observedAt) {

@@ -69,7 +69,7 @@ const descriptions:Record<string,string>={
   'claim.explain':'Inspect a decision by data.saleId. Company access includes disputes and competing claims. A company may instead pass only data.disputeRef from rattan.claim.disputes. Partners include their own partnerId.',
   'commission.explain':'Trace the basis and adjustments by data.saleId or lineId. Partner finance supplies its own partnerId and lineId.',
   'partner.invite':'Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Finance sees earnings and statements. Sales submits referrals. Preparation sends nothing. Read recipientSignIn beside the result before delivering, because the offer opens only for a recipient who can sign in. Record the observed delivery with the same id, deliveryStatus (sent, failed or unknown) and evidence. Respect delivery restrictions.',
-  'partner.set_membership':'To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence. To judge an application instead supply applicationId, formId, partnerId, name, email, role, termsId, outcome (pending, approved or declined), evidence, and identityEvidence to approve. Approval gives no membership. Follow it with partner.invite using the same fields and applicationId.',
+  'partner.set_membership':'To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). This changes partner access. Never use an invitation or draft as acceptance evidence. When the agreement moves a partner to another level supply only id, termsId (the new level), changedAt (UTC) and evidence. Payments from then on earn the new rate, also from customers the partner already has. Then run commission.reconcile. To judge an application instead supply applicationId, formId, partnerId, name, email, role, termsId, outcome (pending, approved or declined), evidence, and identityEvidence to approve. Approval gives no membership. Follow it with partner.invite using the same fields and applicationId.',
   'partner.read':'Inspect by data.partnerId, inviteId or applicationId. Company access includes acceptance evidence.',
   'partner.record_acceptance':'Retrieve your own native assent receipt by data.inviteId or applicationId and termsId. Only the named recipient can assent in person.',
   'programme.read':'Read published terms by data.id or list versions to find the agreed termsId for a partner.',
@@ -382,6 +382,8 @@ function operationSummary(name:string,title:string,data:Data,payout?:PayoutSumma
   if(name==='partner.invite')return {target,items:[data.deliveryStatus===undefined
     ? 'Prepare an invitation without sending it or accepting terms.'
     : 'Record the observed delivery outcome.',String(data.deliveryStatus??data.termsId)]}
+  if(name==='partner.set_membership'&&data.applicationId===undefined&&data.changedAt!==undefined)
+    return {target,items:['Move the partner to another level from this date. Payments from then on earn its rate, also from present customers.',String(data.termsId),String(data.changedAt)]}
   if(name==='partner.set_membership'&&data.applicationId===undefined&&data.termsId!==undefined)
     return {target,items:['Import an existing agreement and set partner access. No new assent.',String(data.termsId)]}
   if(name==='claim.record')return {target:{id:String(data.claimId??data.id)},items:[

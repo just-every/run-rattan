@@ -18,6 +18,7 @@
  *
  * partner.set_membership takes a flat historical Partner, optionally with
  * ownerEmail and acceptedBy. To end a membership pass { id, endedAt, evidence }.
+ * To move it to another level pass { id, termsId, changedAt, evidence }.
  * To edit its grants pass { id, contacts, evidence }, with optional name or
  * ownerEmail. Application outcomes take { applicationId, formId, partnerId,
  * name, email, role, termsId, outcome, evidence, identityEvidence }.
@@ -30,6 +31,7 @@ import {
   optional, companyActor, ownerEmail, records, required, terms, utc,
 } from './records.ts'
 import type { Application, Delivery, Invite, Offer } from './records.ts'
+import { termsChanges } from './levels.ts'
 import { offerInput, routeOffer, sameOffer, setMembership } from './set.ts'
 
 function invitations(book: Book): Invite[] {
@@ -68,7 +70,8 @@ function eligibility(book: Book, source: Invite | Application) {
   const blocked = member?.endedAt !== undefined ? 'Membership has ended'
     : offerAccessChanged(book, source, id) ? 'The offered access was changed'
     : grant && grant.role !== source.role ? 'Enrolment conflicts with the current role'
-    : member && member.termsId !== source.termsId && Date.parse(source.at) < Date.parse(member.acceptedAt)
+    : member && member.termsId !== source.termsId && [member.acceptedAt, ...termsChanges(book, id).map(change => change.at)]
+      .some(at => Date.parse(source.at) < Date.parse(at))
       ? 'Membership terms have changed since this offer' : null
   return { blocked, id, member, grant }
 }
@@ -222,6 +225,7 @@ function partnerView(book: Book, partner: Partner, ctx: Context, actor: string, 
   for (const entry of history) {
     if (entry.kind === 'acceptance') versions.add(entry.termsId)
     if (entry.kind === 'import') versions.add(entry.partner.termsId)
+    if (entry.kind === 'terms') versions.add(entry.previousTermsId).add(entry.termsId)
   }
   for (const entry of [...book.claims, ...book.lines]) {
     if (entry.partnerId === partner.id) versions.add(entry.termsId)

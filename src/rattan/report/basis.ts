@@ -1,4 +1,5 @@
 import { correctedAmounts } from '../billing/corrections.ts'
+import { termsChanges } from '../membership/levels.ts'
 import type { Book, Claim, Data, Fact, Line } from '../model.ts'
 import { usd, type creditAtCutoff } from './credit.ts'
 import { nonblank, sum, utc } from './filters.ts'
@@ -47,28 +48,34 @@ export function basisVerifier(book: Book, credit: Credit) {
     audits.set(row.lineId, audits.has(row.lineId) ? null : row)
   }
   const invalid = new Set(credit.issues.filter(issue => issue.factId).map(issue => issue.saleId))
-  const terms = new Map(book.claims.map(claim => [claim.id, claim.termsId]))
+  const claims = new Map(book.claims.map(claim => [claim.id, claim]))
+  // A claim is paid at its own terms or at those of a level its partner moved to later.
+  const paysAt = (claim: Claim | undefined, termsId: string) => claim !== undefined && (termsId === claim.termsId ||
+    termsChanges(book, claim.partnerId).some(change => change.termsId === termsId))
+  const credited = (claimId: string, termsId: string) => JSON.stringify([claimId, termsId])
 
   return (sale: Fact, winner: Claim, lines: Line[]) => {
     const journaled = credit.latest.has(sale.id) || lines.some(line => audits.has(line.id))
+    const current = credited(winner.id, credit.sales.get(sale.id)?.terms?.id ?? winner.termsId)
     const posted = new Map<string, History>()
     for (const line of lines) {
       const fact = credit.facts.get(line.factId)
-      if (!fact || !nonblank(line.id) || !usd(line) || line.termsId !== terms.get(line.claimId)
+      if (!fact || !nonblank(line.id) || !usd(line) || !paysAt(claims.get(line.claimId), line.termsId)
         || utc(line.occurredAt) !== utc(fact.occurredAt)) return false
-      let history = posted.get(line.claimId)
+      const key = credited(line.claimId, line.termsId)
+      let history = posted.get(key)
       if (!history) {
         if (fact.kind !== 'sale') return false
         history = { accrualId: line.id, facts: new Map() }
-        posted.set(line.claimId, history)
+        posted.set(key, history)
       }
       if (!record(history, line, sale, audits.get(line.id), journaled, corrected.get(sale.id))) return false
     }
-    for (const [claimId, history] of posted) {
-      if (claimId === winner.id) continue
+    for (const [key, history] of posted) {
+      if (key === current) continue
       for (const entry of history.facts.values()) if (entry.basis !== 0 || entry.cents !== 0) return false
     }
-    const active = posted.get(winner.id)?.facts
+    const active = posted.get(current)?.facts
     if (active?.get(sale.id)?.basis !== sale.cents) return false
 
     // Standalone historical entries have no calculation journal. Native

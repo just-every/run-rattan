@@ -87,7 +87,19 @@ interface End extends Data {
   evidence: string
 }
 
-type Entry = Invite | Application | Delivery | Acceptance | Import | Access | End
+/** A dated change of level under the agreement the partner already accepted. */
+export interface TermsChange extends Data {
+  kind: 'terms'
+  partnerId: string
+  previousTermsId: string
+  termsId: string
+  changedAt: string
+  actor: string
+  at: string
+  evidence: string
+}
+
+type Entry = Invite | Application | Delivery | Acceptance | Import | Access | End | TermsChange
 
 export function records(book: Book): Entry[] {
   return (book.extra.membership ?? []) as Entry[]

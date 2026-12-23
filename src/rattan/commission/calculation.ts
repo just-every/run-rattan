@@ -1,3 +1,4 @@
+import { rateTermsId, termsChanges } from '../membership/levels.ts'
 import type { Book, Claim, Decision, Fact, Terms } from '../model.ts'
 
 const day = 86_400_000
@@ -188,6 +189,7 @@ export function assess(book: Book) {
     const decision = decisions.get(firstSale.id)
     const claim = typeof decision?.claimId === 'string' ? claims.get(decision.claimId) : undefined
     const terms = claim ? versions.get(claim.termsId) : undefined
+    const changes = claim ? termsChanges(book, claim.partnerId) : []
     for (const sale of group) {
       const renewal = sale !== firstSale
       const renewalDecision = renewal ? decisions.get(sale.id) : undefined
@@ -206,11 +208,15 @@ export function assess(book: Book) {
       } else if (!terms || !validTerms(terms, firstSale)) {
         assessment.reason = 'Assigned terms are missing, ambiguous, unsupported or ineffective at first collection'
       } else {
+        // The first collection's terms fix how long this customer earns. The partner's level on the payment day fixes the rate.
+        const rateId = rateTermsId(changes, claim, sale.occurredAt)
+        const rate = rateId === terms.id ? terms : versions.get(rateId)
         assessment.claim = claim
-        assessment.terms = terms
+        assessment.terms = rate ?? terms
         const elapsed = time(sale.occurredAt) - time(firstSale.occurredAt)
-        const holdUntil = time(sale.occurredAt) + terms.holdDays * day
-        if (!Number.isFinite(new Date(holdUntil).getTime())) assessment.reason = 'Hold exceeds the supported date range'
+        const holdUntil = time(sale.occurredAt) + (rate ?? terms).holdDays * day
+        if (!rate || !validTerms(rate, sale)) assessment.reason = 'The terms of the partner’s level on the payment day are missing, ambiguous or ineffective'
+        else if (!Number.isFinite(new Date(holdUntil).getTime())) assessment.reason = 'Hold exceeds the supported date range'
         else if (renewal && (terms.bounty > 0 || terms.renewalDays === 0 || elapsed > terms.renewalDays * day)) {
           assessment.reason = 'Collection is outside the assigned renewal term'
           assessment.effects = []
@@ -224,7 +230,7 @@ export function assess(book: Book) {
         } else {
           assessment.reason = renewal ? 'Eligible renewal under the original entitlement' : 'Eligible first collection'
           assessment.holdUntil = holdUntil
-          assessment.effects = calculate(sale, terms, adjustments.get(sale.id) ?? [], issues)
+          assessment.effects = calculate(sale, rate, adjustments.get(sale.id) ?? [], issues)
         }
       }
       if (assessment.effects === null) issues.push({ saleId: sale.id, reason: assessment.reason })

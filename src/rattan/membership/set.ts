@@ -4,6 +4,7 @@ import {
   optional, companyActor, ownerEmail, records, required, role, terms, utc,
 } from './records.ts'
 import type { Application, Offer } from './records.ts'
+import { changeTerms } from './levels.ts'
 
 export function offerInput(input: Data, id: string, actor: string, at: string): Offer {
   const partnerId = required(input.partnerId, 'partnerId')
@@ -160,9 +161,10 @@ export const setMembership: Command = (book, input, ctx) => {
   const at = utc(ctx.now, 'now')
   if (input.applicationId !== undefined) return setApplication(book, input, actor, at)
   const id = required(input.id, 'id')
-  if (input.termsId !== undefined) return importMembership(book, input, id, actor, at)
   const partner = book.partners.find(entry => entry.id === id)
+  if (input.termsId !== undefined && input.changedAt === undefined) return importMembership(book, input, id, actor, at)
   if (!partner) throw new Error('Unknown membership')
+  if (input.changedAt !== undefined) return changeTerms(book, partner, input, actor, at)
   const evidence = required(input.evidence, 'evidence')
   if (input.endedAt !== undefined) {
     if (input.contacts !== undefined || input.ownerEmail !== undefined || input.name !== undefined) {

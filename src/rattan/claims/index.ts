@@ -40,6 +40,7 @@
  */
 import { isCompany, requireCompany } from '../access.ts'
 import { recordExclusion, withdrawExclusion } from '../decision/policy.ts'
+import { termsInForce } from '../membership/levels.ts'
 import type { Book, Claim, Commands, Context, Data } from '../model.ts'
 import { choice, email, fields, observedAt, sameFields, text, utc, value } from './input.ts'
 
@@ -136,7 +137,7 @@ function submit(book: Book, input: Data, ctx: Context, draft: boolean): Data {
   if (existing && (existing.partnerId !== partnerId || existing.actor !== actor)) {
     throw new Error('Claim ID is already in use')
   }
-  const termsId = previous?.termsId ?? partner.termsId
+  const termsId = previous?.termsId ?? termsInForce(book, partner, occurredAt ?? ctx.now)
   if (value(input, 'termsId') !== undefined && text(input, 'termsId') !== termsId) {
     throw new Error('termsId does not match the membership terms')
   }
