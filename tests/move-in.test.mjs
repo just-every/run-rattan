@@ -130,7 +130,7 @@ test('A company moves its running programme in one sitting and its next week pay
 })
 
 test('A moved company can go back, and a misspelled field is named before anything changes', async t => {
-  const { call, attempt, day, live, store } = await moveIn(t)
+  const { call, attempt, day, live, store, rows } = await moveIn(t)
   for (const name of ['partner.invite', 'partner.set_membership', 'tracking.observe', 'tracking.issue', 'tracking.map_code', 'tracking.inspect', 'handoff.sync',
     'claim.reconcile_shadow', 'migration.preview', 'migration.reconcile', 'migration.apply', 'migration.activate', 'migration.rollback']) {
     assert.match(JSON.stringify((await attempt(name, { evidnce: 'x' })).refused), /evidnce/, name)
@@ -147,6 +147,10 @@ test('A moved company can go back, and a misspelled field is named before anythi
   // OWNER. Rewardful is connected again at noon. It gets the one payment it missed, and Rattan stops earning and paying.
   const back = await call('migration.rollback', { migrationId, rollbackCutoff: '2031-11-03T12:00:00Z', rollbackEvidence: 'rewardful/reconnected', fundingEvidence: 'owner/rewardful-pays-again' })
   assert.deepEqual(back.sinceCutover.payments.map(row => row.id), ['ch_kept'])
+  // Whoever restores the old links and balances reads whose they are.
+  const nameOf = new Map(rows.partners.map(row => [row.id, row.name]))
+  assert.ok(back.restore.length && back.funding.length)
+  for (const row of [...back.restore, ...back.funding]) assert.equal(row.partnerName, nameOf.get(row.partnerId))
   await pay('ch_late', '2031-11-03T13:00:00Z')
   await checkout('late', '2031-11-03T12:59:00Z')
   assert.equal((await call('tracking.inspect', { saleId: 'ch_late' })).status, 'unattributed')

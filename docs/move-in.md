@@ -58,11 +58,11 @@ Call `rattan.migration.activate` with `carry` and the same `leave` list. If one 
 
 ## Go back
 
-This is final, so first ask who can enter payments and paid amounts in the old tool. Record and resolve the latest payments, restore the old routing, then call `rattan.migration.rollback`. If you resolve a payment later, repeat the same call for a fresh list. Moved links and codes stop earning here and payouts stop for the moved partners. The old tool then pays everything still owed. Enter what `sinceCutover` lists there:
+This is final, so first ask who can enter payments and paid amounts in the old tool. Record and resolve the latest payments, restore the old routing, then call `rattan.migration.rollback`. If you resolve a payment later, repeat the same call for a fresh list. Moved links and codes stop earning here and payouts stop for the moved partners. The old tool then pays everything still owed. `restore` names the partner of each old link and code to put back. Every list carries `partnerName` beside the ID. Enter what `sinceCutover` lists there:
 
 - `payments`: each payment, refund and dispute it missed, with the partner credited here. That includes one dated before the cutoff that arrived late. `partnerId` is null where no credit was given. `commissionCents` is what it earned here. At 0 it earned nothing, for example after the customer’s last month, so make sure the old tool pays nothing for it. An export taken after the cutoff can already hold some of them, so check by payment ID before entering one.
 - `receipts`: money paid to its partners from here, so it is not paid again. A row with status `returned` cancels the payment on the same `batchId`, because the bank sent it back. `covers` on a `settled` row names each payment and refund that money was for, with the part of its commission it paid. The parts add up to `cents`. Mark those as paid there, also one from before the cutoff that the old tool still holds as open. If the bank returned the old tool’s own transfer and you paid it again from here, the old tool may already show them as paid.
-- `levels`: partners who changed level here.
+- `levels`: partners who changed level here, with the programme name of the level before and after.
 - `owed`: what the old tool should show as unpaid for each partner once the rest is entered. Compare it before the old tool makes a payment list. `owedCents` leaves out payments whose `commissionCents` is null. `leftThereCents` is the balance that never moved here and is still unpaid, for example of a partner who had left.
 - `paidByHand`: payments from such a balance that you recorded here with `rattan.payout.prepare` and `paid`. Mark them as paid there. Record them before you go back, because payouts for the moved partners stop then.
 

@@ -30,7 +30,7 @@ export function sinceCutover(book: Book, { id: migrationId, rows, since, recorde
   const partners = new Set(rows.partners.map(row => row.id))
   const offerings = new Set(rows.terms.map(row => row.offering))
   const before = new Set(recordedBefore), billed = billedHere(book)
-  const claims = byId(book.claims), batches = byId(book.batches), people = byId(book.partners)
+  const claims = byId(book.claims), batches = byId(book.batches), people = byId(book.partners), plans = byId(book.terms)
   const named = (partnerId: string) => ({ partnerId, partnerName: people.get(partnerId)?.name ?? partnerId })
   const creditOf = new Map(book.decisions.map(row => [row.saleId, row.claimId === null ? undefined : claims.get(row.claimId)?.partnerId]))
   // A credited payment can still earn nothing, for example after its last month. An amount not worked out yet stays null.
@@ -58,7 +58,8 @@ export function sinceCutover(book: Book, { id: migrationId, rows, since, recorde
     }),
     levels: [...partners].flatMap(partnerId => termsChanges(book, partnerId)
       .filter(({ changedAt }) => Date.parse(changedAt) > Date.parse(since) && Date.parse(changedAt) < Date.parse(until))
-      .map(({ previousTermsId, termsId, changedAt }) => ({ ...named(partnerId), previousTermsId, termsId, changedAt }))),
+      .map(({ previousTermsId, termsId, changedAt }) => ({ ...named(partnerId), previousTermsId, previousProgramme: plans.get(previousTermsId)?.programme ?? null,
+        termsId, programme: plans.get(termsId)?.programme ?? null, changedAt }))),
     // Paid by hand from a balance that never moved here, so the old tool still shows it as open.
     paidByHand: book.batches.filter(batch => partners.has(batch.partnerId) && paidThere(batch) > 0)
       .map(batch => ({ batchId: batch.id, ...named(batch.partnerId), cents: paidThere(batch), occurredAt: batch.paidOutside!.occurredAt })),

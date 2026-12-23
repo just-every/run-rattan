@@ -77,7 +77,7 @@ test('Going back names what each payment earned here and who changed level', asy
   await s.run('claim.resolve', { saleId: 'over' })
   const { sinceCutover } = await s.run('migration.rollback', { migrationId: 'move', rollbackCutoff: '2027-08-01T09:00:00Z', rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' })
   assert.deepEqual(sinceCutover.payments.map(row => [row.id, row.partnerId, row.commissionCents]), [['in', 'marlow', 1500], ['over', 'marlow', 0], ['unknown', null, null]])
-  assert.deepEqual(sinceCutover.levels, [{ partnerId: 'marlow', partnerName: 'Marlow', previousTermsId: 'gold', termsId: 'silver', changedAt: '2027-02-01T00:00:00Z' }])
+  assert.deepEqual(sinceCutover.levels, [{ partnerId: 'marlow', partnerName: 'Marlow', previousTermsId: 'gold', previousProgramme: 'agencies-gold', termsId: 'silver', programme: 'agencies-silver', changedAt: '2027-02-01T00:00:00Z' }])
   // What was unpaid at the move and the one payment that earned since.
   assert.deepEqual(sinceCutover.owed, [{ partnerId: 'marlow', partnerName: 'Marlow', owedCents: 27930 + 1500, leftThereCents: 0 }])
 })

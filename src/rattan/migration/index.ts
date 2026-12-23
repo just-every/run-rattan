@@ -445,15 +445,18 @@ function rollback(book: Book, input: Data, ctx: Context) {
     }
   }
   const prior = new Map(stage.reconciliations.at(-1)!.continuity.checks.map(check => [check.routeId, check]))
+  // A partner of a move that only recorded the cutover has its name in the export alone.
+  const here = byId(book.partners), there = byId(stage.rows.partners)
+  const named = (partnerId: string) => ({ partnerId, partnerName: here.get(partnerId)?.name ?? there.get(partnerId)?.name ?? partnerId })
   const restore = stage.activation.plan.routing.map(route => {
     const check = prior.get(route.routeId)!
     return {
-      routeId: route.routeId, kind: route.kind, key: route.key, target: check.previousTarget,
+      routeId: route.routeId, ...named(route.partnerId), kind: route.kind, key: route.key, target: check.previousTarget,
       partnerRef: check.previousPartnerRef, evidence: check.previousEvidence,
     }
   })
   // Enter these at the incumbent so no partner loses a sale or is paid twice.
-  return json({ migrationId: stage.id, rollback: stage.rollback, restore, funding: stage.activation.plan.funding,
+  return json({ migrationId: stage.id, rollback: stage.rollback, restore, funding: stage.activation.plan.funding.map(row => ({ ...named(row.partnerId), ...row })),
     ...(stage.carried && { sinceCutover: sinceCutover(book,
       { id: stage.id, rows: stage.rows, since: stage.activation.plan.cutoff, recordedBefore: stage.recordedBefore,
         left: stage.carried.owedAtSource }, stage.rollback.cutoff) }) })
