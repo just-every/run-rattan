@@ -356,7 +356,8 @@ this sequence with disposable Business authority and synthetic identities.
 4. Read `recipientSignIn` beside the result. `active` means the recipient can
    open the offer. On `none` the owner opens **Partners** (`/app/partners`),
    opens the offer and chooses **Give sign-in access**. Rattan mails the recipient a
-   single-use link to the offer. If mail is off, the owner sees that link once and passes it on.
+   single-use link to the offer. The subject is “You're invited to Rattan”, so name that one if you
+   announce the mail. If mail is off, the owner sees that link once and passes it on.
    Call `rattan.partner.read` with `data.inviteId` to check again. An agent
    cannot give this access.
    Access follows only from an open offer. It never changes the role of an
