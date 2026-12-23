@@ -116,9 +116,10 @@ function submit(book: Book, input: Data, ctx: Context, draft: boolean): Data {
     : observedAt(input, 'occurredAt', ctx.now)
   const partner = book.partners.find(row => row.id === partnerId)
   const scopedSales = ctx.role === 'sales' && ctx.partnerId === partnerId && ctx.actor === actor
+  // The company holds the evidence of who introduced the customer, and in a small agency that person also reads the statements.
   if ((!isCompany(ctx) && !scopedSales) || !partner?.contacts.some(
-    contact => contact.role === 'sales' && contact.email === actor,
-  )) throw new Error('Verified sales contact for this membership required')
+    contact => (isCompany(ctx) || contact.role === 'sales') && contact.email === actor,
+  )) throw new Error('Verified sales contact for this membership required, or any of its contacts when the company records the evidence')
   const endedAt = partner.endedAt === undefined ? Infinity : Date.parse(partner.endedAt)
   const submittedAt = Date.parse(occurredAt ?? ctx.now)
   if (!(submittedAt >= Date.parse(partner.acceptedAt) && submittedAt < endedAt) ||

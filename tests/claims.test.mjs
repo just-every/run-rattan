@@ -68,6 +68,14 @@ test('a draft reserves its subject and becomes a shared claim only with original
   assert.throws(() => record(book, { ...input, evidence: 'changed' }, owner), /already in use/)
 })
 
+test('the company records an introduction by an agency whose only contact reads the statements', () => {
+  const book = bookWithMembership()
+  book.partners[0].contacts = [{ email: sales.actor, role: 'finance' }]
+  assert.equal(record(book, submission, owner).actor, sales.actor)
+  assert.throws(() => record(bookWithMembership(), { ...submission, actor: 'rep@other.test' }, owner), /Verified sales contact/)
+  assert.throws(() => record(book, { ...submission, id: 'own' }, { ...sales, role: 'finance' }), /Verified sales contact/)
+})
+
 test('submission authorship uses the authenticated, active sales contact and membership scope', () => {
   const book = bookWithMembership()
   const other = { ...submission, partnerId: 'other-agency', actor: 'rep@other.test' }
