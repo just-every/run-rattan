@@ -46,7 +46,7 @@ Call `rattan.migration.activate` with `carry` and the same `leave` list. If one 
 
 ## Go back
 
-Record and resolve the latest payments, restore the old routing, then call `rattan.migration.rollback`. If you resolve a payment later, repeat the same call for a fresh list. Moved links and codes stop earning here and payouts stop for the moved partners. The old tool then pays everything still owed. Enter what `sinceCutover` lists there:
+This is final, so first ask who can enter payments and paid amounts in the old tool. Record and resolve the latest payments, restore the old routing, then call `rattan.migration.rollback`. If you resolve a payment later, repeat the same call for a fresh list. Moved links and codes stop earning here and payouts stop for the moved partners. The old tool then pays everything still owed. Enter what `sinceCutover` lists there:
 
 - `payments`: each payment, refund and dispute it missed, with the partner credited here. That includes one dated before the cutoff that arrived late. `partnerId` is null where no credit was given. `commissionCents` is what it earned here. At 0 it earned nothing, for example after the customer’s last month, so make sure the old tool pays nothing for it. An export taken after the cutoff can already hold some of them, so check by payment ID before entering one.
 - `receipts`: money paid to its partners from here, so it is not paid again. A row with status `returned` cancels the payment on the same `batchId`, because the bank sent it back. The old tool can still hold a commission from before the cutoff as open that you paid from here. Cancel it there.
