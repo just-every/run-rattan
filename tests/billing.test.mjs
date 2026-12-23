@@ -3,8 +3,9 @@ import { createHmac } from 'node:crypto'
 import test from 'node:test'
 import { emptyBook } from '../src/rattan/model.ts'
 import {
-  commands, ingestStripeWebhook, recordStripeLineRead, verifyStripeWebhook,
+  commands, ingestStripeWebhook, recordStripeLineRead, uncountedReturns, verifyStripeWebhook,
 } from '../src/rattan/billing/index.ts'
+import { plan } from '../src/rattan/commission/ledger.ts'
 
 const now = '2026-02-01T00:00:00.000Z'
 const time = Date.parse(now) / 1000
@@ -232,6 +233,57 @@ test('uncertain allocations and conflicting authenticated evidence stay visible'
   assert.equal((await ingestStripeWebhook(book, signed(conflict))).reason, 'event_id_conflict')
   assert.deepEqual(book.facts, [])
   assert.ok(inspect(book).discrepancies.items.some(row => row.reason === 'event_id_conflict'))
+})
+
+test('money that went back holds its sale until the amount is counted', async () => {
+  const taxed = { line_items: list({ price: { id: 'price_eligible' }, amount_total: 10800, amount_tax: 800 }), amount_total: 10800 }
+  const back = (id, amount) => ({ ...refund(id, 'ch_one', amount), payment_intent: 'pi_one' })
+  const total = { id: 'ch_one', object: 'charge', payment_intent: 'pi_one', amount_refunded: 10000, currency: 'usd', refunds: null }
+  const dispute = status => ({ ...back('dp_one', 5400), object: 'dispute', status })
+  const cases = [
+    [taxed, 5000, ['refund.created', back('re_one', 5400)]],
+    [taxed, 0, ['refund.created', back('re_one', 800)]],
+    [{}, 10000, ['charge.refunded', total]],
+    [{}, 10000, ['refund.created', back('re_one', 10000)], ['refund.created', back('re_one', 100)]],
+    [taxed, 5000, ['charge.dispute.created', dispute('needs_response')]],
+    [taxed, undefined, ['charge.dispute.created', dispute('needs_response')], ['charge.dispute.closed', dispute('won')]],
+  ]
+  for (const [bought, cents, ...deliveries] of cases) {
+    const book = emptyBook()
+    book.terms.push({ id: 'terms', programme: 'main', track: 'agency', offering: 'basic', effectiveAt: '2026-01-01T00:00:00Z',
+      windowDays: 90, holdDays: 0, renewalDays: 0, rateBps: 2000, bounty: 0, minimum: 0, disclosure: 'Paid.', precedence: 'first', bountyRefund: 'full' })
+    book.claims.push({ id: 'intro', partnerId: 'partner', customer: 'cus_one', offering: 'basic', kind: 'introduction',
+      occurredAt: '2026-01-10T00:00:00Z', actor: 'partner@example.test', evidence: 'crm-1', termsId: 'terms' })
+    configure(book, setup)
+    await deliver(book, event('paid', 'checkout.session.completed', checkout('pi_one', bought)))
+    const [sale] = book.facts
+    book.decisions.push({ saleId: sale.id, claimId: 'intro', considered: ['intro'], reason: 'Introduced' })
+    for (const [i, [type, object]] of deliveries.entries()) {
+      await ingestStripeWebhook(book, signed(event(type === 'refund.created' ? 'back' : 'back-' + i, type, object, time - 9)))
+    }
+    const { lines, issues } = plan(book)
+    assert.equal(lines.reduce((sum, line) => sum + line.cents, 0), 2000)
+    if (cents === undefined) { assert.deepEqual(issues, []); continue }
+    assert.equal(issues.length, 1)
+    assert.equal(issues[0].saleId, sale.id)
+    const [, kind, id] = /a (refund|dispute) that is not counted yet, (.+?)\. Record/.exec(issues[0].reason)
+    reconcile(book, { facts: [{ ...sale, id, kind, cents, occurredAt: now, evidence: 'credit note' }] })
+    const after = plan(book)
+    assert.deepEqual(after.issues, [])
+    assert.equal(after.lines.reduce((sum, line) => sum + line.cents, 0), 2000 - cents / 5)
+  }
+
+  const book = emptyBook()
+  const sale = { id: 'pi_hand', saleId: 'pi_hand', customer: 'cus_one', offering: 'basic', occurredAt: '2026-01-20T00:00:00Z',
+    kind: 'sale', cents: 10000, evidence: 'bank', mode: 'test' }
+  const wrong = { ...sale, id: 'refund-1', kind: 'refund', customer: 'cus_two' }
+  configure(book, setup)
+  reconcile(book, { facts: [sale, wrong] })
+  assert.match(uncountedReturns(book)[0].reason, /refund-1 does not fit this sale/)
+  reconcile(book, { corrections: [{ id: 'refund-1', cents: 0, reason: 'Other customer', evidence: 'note' }] })
+  assert.deepEqual(uncountedReturns(book), [])
+  await deliver(book, event('hand', 'refund.created', { ...refund('re_hand', 'ch_hand', 2500), payment_intent: 'pi_hand' }, time - 9))
+  assert.deepEqual(uncountedReturns(book).map(row => row.saleId), ['pi_hand'])
 })
 
 test('The installed billing route scopes and authenticates a collection before saving it once', async t => {

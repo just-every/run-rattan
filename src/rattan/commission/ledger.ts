@@ -1,3 +1,4 @@
+import { uncountedReturns } from '../billing/index.ts'
 import type { Book, Data, Decision, Line } from '../model.ts'
 import { assess, compare } from './calculation.ts'
 import type { Assessment, Effect } from './calculation.ts'
@@ -139,6 +140,11 @@ export function plan(book: Book) {
 
   for (const [id, entry] of desired) {
     append(entry.identity, entry.assessment, actual.get(id), entry.effect)
+  }
+
+  // Money that went back lowers commission once its amount is known. Until then the sale is not settled.
+  for (const issue of uncountedReturns(book)) {
+    if (sales.get(issue.saleId)?.effects?.at(-1)?.after.basis) issues.push(issue)
   }
 
   issues.sort((left, right) => compare(left.saleId, right.saleId)

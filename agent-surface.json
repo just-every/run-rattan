@@ -271,7 +271,7 @@
         "owner",
         "rosterAdmin"
       ],
-      "description": "Post commission entries under existing terms with empty data. Run claim.resolve for the sale first. If issues name a sale to resolve, run claim.resolve for it and reconcile again. Read back the resulting balances. An entry stays held until maturesAt. This makes no payment. Only a separately signed, eligible roster admin needs both rattan:commission:manage and rattan:company:commission.reconcile on one bearer. The extra alone fails."
+      "description": "Post commission entries under existing terms with empty data. Run claim.resolve for the sale first. If issues name a sale to resolve, run claim.resolve for it and reconcile again. If issues name a refund or dispute that is not counted, follow its reason first, because that partner’s payout waits for it. Read back the resulting balances. An entry stays held until maturesAt. This makes no payment. Only a separately signed, eligible roster admin needs both rattan:commission:manage and rattan:company:commission.reconcile on one bearer. The extra alone fails."
     },
     {
       "name": "rattan.draft.read",
