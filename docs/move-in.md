@@ -66,6 +66,8 @@ This is final, so first ask who can enter payments and paid amounts in the old t
 - `owed`: what the old tool should show as unpaid for each partner once the rest is entered. Compare it before the old tool makes a payment list. `owedCents` leaves out payments whose `commissionCents` is null. `leftThereCents` is the balance that never moved here and is still unpaid, for example of a partner who had left.
 - `paidByHand`: payments from such a balance that you recorded here with `rattan.payout.prepare` and `paid`. Mark them as paid there. Record them before you go back, because payouts for the moved partners stop then.
 
+- `joinedHere`: partners who joined here, whom the old tool does not know, with their payments and `owedCents`. They are in none of the lists above. Their links go on earning here and `rattan.payout.prepare` still pays them. Decide with the owner whether they stay here or move too. To move one, pay what is due here, add the partner to the old tool with the payments still unpaid, and end the membership here.
+
 The old tool may not know clicks made while it was off, and customers who first paid since the move are new to it. Pages here then show what is still due as left to the old tool. If a transfer had already left from here, record what became of it with `rattan.payout.record_receipts`, then repeat the rollback call for a fresh list.
 
 An account that went live cannot be moved in a second time.
