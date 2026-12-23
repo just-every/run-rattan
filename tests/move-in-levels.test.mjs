@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { commands } from '../src/rattan/commands.ts'
+import { requestWords } from '../src/rattan/agent/request/index.ts'
 import { descriptions } from '../src/rattan/migration/guide.ts'
 import { emptyBook } from '../src/rattan/model.ts'
 
@@ -79,7 +80,12 @@ test('Going back names what each payment earned here and who changed level', asy
   await s.run('claim.record', { id: 'wren-1', partnerId: 'wren', customer: 'cus_wren', offering: 'payroll', kind: 'introduction', occurredAt: '2027-04-10T00:00:00Z', actor: 'wren@example.com', evidence: 'mail/wren' })
   await s.run('source.reconcile', { facts: [{ ...sale('hers', '2027-04-15'), customer: 'cus_wren' }] })
   await s.run('claim.resolve', { saleId: 'hers' })
-  const { sinceCutover } = await s.run('migration.rollback', { migrationId: 'move', rollbackCutoff: '2027-08-01T09:00:00Z', rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' })
+  const back = { migrationId: 'move', rollbackCutoff: '2027-08-01T09:00:00Z', rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' }
+  // The owner is asked with what is owed on that day, not with the sums agreed at the switch.
+  const asked = await requestWords('migration.rollback', '', { book: s.book, data: back, ctx: { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test' } })
+  assert.deepEqual([asked.items.slice(1), asked.text], [['From Aug 1, 2027', 'Joined here, so the old tool does not know them and they stay here: Wren',
+    'Owed up to Aug 1, 2027, for the old tool to pay once the payments since the switch are entered there: USD 294.30 for 1 partner'], 'Marlow: USD 294.30'])
+  const { sinceCutover } = await s.run('migration.rollback', back)
   // The old tool has no account for a partner who joined here, so she is named apart and is still paid here.
   const [{ payments: [hers], ...wren }, ...others] = sinceCutover.joinedHere
   assert.deepEqual([wren, hers.id, hers.commissionCents, others], [{ partnerId: 'wren', partnerName: 'Wren', termsId: 'silver', acceptedAt: '2027-04-01T00:00:00Z', owedCents: 1500 }, 'hers', 1500, []])
