@@ -6,6 +6,7 @@ import { date, money, row } from './frame.ts'
 const days=(count:number)=>count+(count===1?' day':' days')
 const credit:Record<Terms['precedence'],string>={
   introduction:'A named introduction comes before a link or code',
+  'introduction-code-link':'A named introduction comes first, then a code used at checkout, then a link',
   code:'A code used at checkout comes before other claims',
   first:'The earliest claim',
 }

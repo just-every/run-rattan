@@ -28,7 +28,7 @@
  */
 import { requireCompany } from '../access.ts'
 import { linkTermsId } from '../membership/levels.ts'
-import type { Book, Claim, Commands, Context, Data, Fact, Partner } from '../model.ts'
+import { precedences, type Book, type Claim, type Commands, type Context, type Data, type Fact, type Partner, type Terms } from '../model.ts'
 
 const dayMs = 86_400_000
 
@@ -42,7 +42,7 @@ type Eligible = Observation & {
   status: 'eligible'
   partnerId: string
   termsId: string
-  precedence: 'code' | 'first' | 'introduction'
+  precedence: Terms['precedence']
 }
 type Candidate = Eligible | (Observation & { status: 'excluded'; reason: string })
 
@@ -205,7 +205,7 @@ function evaluate(book: Book, observation: Observation, checkoutAt: number, fact
   const termsId = linkTermsId(book, partner, required(link.termsId, 'link terms'), observation.occurredAt)
   const terms = book.terms.find(entry => entry.id === termsId)
   if (!terms || !Number.isSafeInteger(terms.windowDays) || terms.windowDays < 0 ||
-      !['introduction', 'code', 'first'].includes(terms.precedence) ||
+      !precedences.includes(terms.precedence) ||
       instant(terms.effectiveAt, 'terms effective date') > observedAt) {
     return exclude('missing-effective-terms')
   }
@@ -242,6 +242,8 @@ function consider(book: Book, checkout: Data, occurredAt: string, fact: Fact): C
   return candidates
 }
 
+const codeBeforeLink = ({ precedence }: Eligible) => precedence === 'code' || precedence === 'introduction-code-link'
+
 function choose(candidates: Candidate[]): { winner?: Eligible; reason: string } {
   const code = candidates.find(candidate => candidate.kind === 'code' && candidate.status === 'eligible')
   const link = candidates.find(candidate => candidate.kind === 'link' && candidate.status === 'eligible')
@@ -258,8 +260,9 @@ function choose(candidates: Candidate[]): { winner?: Eligible; reason: string } 
   if (code.partnerId === link.partnerId && code.termsId === link.termsId) {
     return { winner: code, reason: 'identifiers-agree' }
   }
+  // An introduction still ranks ahead of this code when claim.resolve compares every claim.
+  if (codeBeforeLink(code) && codeBeforeLink(link)) return { winner: code, reason: 'code-precedence' }
   if (code.precedence !== link.precedence) return { reason: 'conflicting-precedence' }
-  if (code.precedence === 'code') return { winner: code, reason: 'code-precedence' }
   return { reason: code.precedence === 'first' ? 'first-precedence-tie' : 'no-tracking-precedence' }
 }
 

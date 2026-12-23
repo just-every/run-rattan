@@ -215,7 +215,11 @@ Use the [company delegation](#company-delegation) rules above. Request only the 
 
 1. Call `rattan.programme.preview` with the available [flat terms](../src/rattan/programme/index.ts)
    under `data` and `rattan:programme:read`. Even `{}` works. Preview saves nothing.
-   For introduction-first terms use `track: "agency"` and `precedence: "introduction"`.
+   `track: "agency"` pays for introductions and `track: "affiliate"` for links and codes.
+   `precedence` says who earns when two partners claim one customer. `introduction-code-link`
+   means an introduction, then a code used at checkout, then a link. `code` puts codes first and
+   `first` takes the earliest claim. `introduction` leaves a checkout with one partner’s code and
+   another’s link unresolved. Give every track for one offering the same value.
    Use days for `windowDays`, basis points for `rateBps`, zero bounty for a percentage
    and USD cents for amounts. Leave unknowns out instead of substituting zero.
 2. Save with `rattan.draft.save` and `rattan:draft:manage`. Send the preview’s
@@ -867,7 +871,7 @@ credited claim is left out of `totals` and listed in `exceptions`.
 
 [tests/partner-outcome.test.mjs](../tests/partner-outcome.test.mjs) runs this sequence through the signed door.
 
-1. Publish both tracks for the same offering with `programme.publish`, both with `precedence: 'introduction'`. Record each membership with `partner.set_membership`. To give partners the sale reference, basis and reason on their statements, publish `portal.publish_material` with kind `settings` and `statementSharing: 'detail'`.
+1. Publish both tracks for the same offering with `programme.publish`, both with `precedence: 'introduction-code-link'`, or `'introduction'` if no link competes with a code. Record each membership with `partner.set_membership`. To give partners the sale reference, basis and reason on their statements, publish `portal.publish_material` with kind `settings` and `statementSharing: 'detail'`.
 2. Record the agency's introduction with `claim.record` (kind `introduction`, original actor, time and evidence). The affiliate claim comes from checkout evidence. Issue the link and map the provider code before the sale. Record the collection with `source.reconcile`. Then call `tracking.observe` with kind `checkout` and the code, followed by `tracking.inspect`. The returned `claimId` is the affiliate's claim.
 3. Call `claim.resolve`, then `claim.explain`. Each entry in `candidates` has the claim's time, `termsId`, evidence, `outcome` and `reason`. The losing claim's reason names the precedence rule and the claim that was credited. `history` records when the ruling was made and who made it.
 4. `commission.reconcile` posts the earned entry. A refund recorded later through `source.reconcile` gets its own entry on the same `saleId` and `claimId` after the next `commission.reconcile`. Evidence that repeats or arrives out of order produces the same final entries.

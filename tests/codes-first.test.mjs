@@ -27,7 +27,7 @@ function shop(precedence) {
   }
   run('tracking.observe',{kind:'code',code:'CODER10',evidence:'shop/codes'})
   run('tracking.map_code',{id:link.coder,code:'CODER10'})
-  const pay=(id,on)=>run('source.reconcile',{facts:[{id,saleId:id,kind:'sale',customer:'ash',offering:'Annual',
+  const pay=(id,on,customer='ash')=>run('source.reconcile',{facts:[{id,saleId:id,kind:'sale',customer,offering:'Annual',
     occurredAt:day(on),mode:'live',cents:10000,evidence:'bank/'+id}]},on)
   const earned=()=>Object.fromEntries(['linker','coder'].map(id=>
     [id,book.lines.filter(line=>line.partnerId===id).reduce((sum,line)=>sum+line.cents,0)]))
@@ -49,6 +49,26 @@ test('one checkout with a code and an earlier link credits one partner under eac
     run('commission.reconcile')
     assert.deepEqual(earned(),{linker:winner==='linker'?1000:0,coder:winner==='coder'?1000:0},precedence)
   }
+})
+
+test('an introduction wins, then a code at checkout, then a link, and each loser reads why',()=>{
+  const {book,run,link,pay}=shop('introduction-code-link')
+  const {publishedAt:_,publishedBy:_by,...terms}=book.terms[0]
+  run('programme.publish',{...terms,id:'agency',track:'agency'})
+  run('partner.set_membership',{id:'introducer',name:'introducer',termsId:'agency',acceptedAt:day(1),evidence:'agreement/introducer',contacts:[{email:'introducer@example.test',role:'sales'}]})
+  // The link is always the oldest evidence and the introduction the newest.
+  for(const [customer,introduced,code,winner] of [['ash',true,true,'introducer'],['birch',false,true,'coder'],['cedar',false,false,'linker']]) {
+    const saleId='pay-'+customer
+    pay(saleId,10,customer)
+    if(introduced)run('claim.record',{id:'intro',partnerId:'introducer',actor:'introducer@example.test',customer,offering:'Annual',kind:'introduction',occurredAt:day(9),evidence:'crm/intro'},10)
+    run('tracking.observe',{kind:'checkout',id:'checkout-'+customer,saleId,...code?{code:'CODER10'}:{},linkId:link.linker,linkSource:'click',
+      consent:true,clickedAt:day(5),occurredAt:day(9),evidence:'shop/'+customer})
+    run('tracking.inspect',{saleId})
+    const {claimId}=run('claim.resolve',{saleId})
+    assert.equal(book.claims.find(claim=>claim.id===claimId)?.partnerId,winner,customer)
+  }
+  const beaten=run('claim.explain',{saleId:'pay-ash'}).candidates.find(row=>row.claim.partnerId==='coder')
+  assert.match(beaten.reason,/^A named introduction ranks ahead/)
 })
 
 test('a sale an earlier version credited to the link stays, and its next payment names both ways to settle it',()=>{

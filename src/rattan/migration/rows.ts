@@ -1,5 +1,5 @@
 import { named, shownNames } from '../../modules/agent-door/schema-words.ts'
-import type { Claim, Data, Fact, Partner, Receipt, Terms } from '../model.ts'
+import { precedences, type Claim, type Data, type Fact, type Partner, type Receipt, type Terms } from '../model.ts'
 
 export const sources = ['rewardful', 'firstpromoter', 'partnerstack', 'custom'] as const
 export type Source = typeof sources[number]
@@ -169,7 +169,7 @@ function parseTerms(f: Fields): Rows['terms'][number] {
     offering: f.text('offering'), effectiveAt: f.date('effectiveAt'), windowDays: f.int('windowDays'),
     holdDays: f.int('holdDays'), renewalDays: f.int('renewalDays'), rateBps, bounty,
     minimum: f.int('minimum'), disclosure: f.text('disclosure', 4000),
-    precedence: f.choice('precedence', ['introduction', 'code', 'first']),
+    precedence: f.choice('precedence', precedences),
     bountyRefund: f.choice('bountyRefund', ['full', 'prorate']),
   }
 }

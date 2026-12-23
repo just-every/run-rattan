@@ -1,10 +1,12 @@
 // Each installation has one company. Dates are ISO UTC. Amounts are integer USD cents.
 export type Data = Record<string, unknown>
+/** Which claim wins one customer: the kind named first, or with first the earliest claim. */
+export const precedences = ['introduction', 'introduction-code-link', 'code', 'first'] as const
 export interface Terms {
   id: string; programme: string; track: 'agency' | 'affiliate'; offering: string
   effectiveAt: string; windowDays: number; holdDays: number; renewalDays: number
   rateBps: number; bounty: number; minimum: number; disclosure: string
-  precedence: 'introduction' | 'code' | 'first'; bountyRefund: 'full' | 'prorate'
+  precedence: typeof precedences[number]; bountyRefund: 'full' | 'prorate'
 }
 export interface Partner {
   id: string; name: string; termsId: string; acceptedAt: string; evidence: string

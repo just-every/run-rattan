@@ -1,4 +1,4 @@
-import type { Data, Terms } from '../model.ts'
+import { precedences, type Data, type Terms } from '../model.ts'
 
 export interface ProgrammeTerms extends Terms {
   currency: 'USD'
@@ -69,7 +69,7 @@ const rules = {
   bounty: amountRule,
   minimum: amountRule,
   disclosure: textRule,
-  precedence: [choice('introduction', 'code', 'first'), 'Choose introduction, code or first.'],
+  precedence: [choice(...precedences), 'Choose introduction, introduction-code-link, code or first.'],
   bountyRefund: [choice('full', 'prorate'), 'Choose full or prorate.'],
   currency: [choice('USD'), 'Only USD is supported.'],
   eligibleCustomers: [choice('new', 'existing', 'any'), 'Choose new, existing or any.'],

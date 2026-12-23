@@ -84,7 +84,7 @@ export function preview(book:Book,r:Statement,now:string,revision:number){
     <h3>How you earned it</h3>${groups.map(s=>`<h3>${esc(s.fact.offering)} · ${esc(s.fact.evidence)}</h3>
       ${s.entries.map(l=>row(l.reason+' · '+(s.activity.find(f=>f.id===l.factId)?.evidence??l.factId)+' · '+money(l.basis)+' basis',money(l.cents))).join('')}
       ${!s.decision?.claimId?'<p>Needs reconciliation</p>':!s.credited?row('Considered, not credited','$0.00'):''}
-      ${mode==='shadow'&&s.considered.length>1&&terms?.precedence==='introduction'&&s.considered.some(c=>c.id===s.decision?.claimId&&c.kind==='introduction')?
+      ${mode==='shadow'&&s.considered.length>1&&terms?.precedence.startsWith('introduction')&&s.considered.some(c=>c.id===s.decision?.claimId&&c.kind==='introduction')?
         '<p>'+(s.credited?'Another claim on this sale was considered and not credited. ':'')+'The agreement credits the earlier documented introduction.</p>':''}`).join('')}
       ${row('Outstanding balance',money(totals.due))}<p>${note}</p></article>`
   return split(`<a href="${link(partner.id,mode)}">‹ Back to timeline</a><h1>Statement preview${live?' <span class="tag">Live</span>':''}</h1>${body}`,

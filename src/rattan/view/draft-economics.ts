@@ -31,7 +31,7 @@ export function economics(draft:Draft) {
       (t.eligibleCustomers==='new'?' to a new customer':' to an existing customer'):''
     phrases.push(reward+sale+(sale?customer:'')+'.')
   }
-  const credit=t.track==='agency'&&t.precedence==='introduction'?'Credit goes to the documented agency introduction.':''
+  const credit=t.track==='agency'&&String(t.precedence).startsWith('introduction')?'Credit goes to the documented agency introduction.':''
   const start=known('effectiveAt')?('Proposed start '+(String(t.effectiveAt).length===10?
     date.format(new Date(String(t.effectiveAt))):esc(t.effectiveAt))+'.'):''
   if(credit||start)phrases.push([credit,start].filter(Boolean).join(' '))

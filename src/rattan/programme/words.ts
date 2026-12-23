@@ -6,6 +6,7 @@ const usd = (cents: number) => 'USD ' + (cents / 100).toFixed(2)
 const customers = { new: 'New customers only', existing: 'Existing customers only', any: 'New and existing customers' }
 const credit = {
   introduction: 'If two partners claim one customer, a named introduction wins',
+  'introduction-code-link': 'If two partners claim one customer, a named introduction wins, then a code used at checkout, then a link',
   code: 'If two partners claim one customer, a code used at checkout wins',
   first: 'If two partners claim one customer, the earliest claim wins',
 }

@@ -1,6 +1,6 @@
 import { correctedAmounts } from '../billing/corrections.ts'
 import { claimTermsId, termsChanges, termsInForce } from '../membership/levels.ts'
-import type { Book, Claim, Data, Decision, Fact, Terms } from '../model.ts'
+import { precedences, type Book, type Claim, type Data, type Decision, type Fact, type Terms } from '../model.ts'
 
 type Check =
   | { status: 'eligible'; terms: Terms }
@@ -129,7 +129,7 @@ function assess(
   const ended = partner.endedAt === undefined ? Infinity : time(partner.endedAt)
   if (!Number.isFinite(accepted) || !Number.isFinite(effective) || Number.isNaN(ended)
     || !Number.isSafeInteger(terms.windowDays) || terms.windowDays < 0
-    || !(terms.precedence === 'introduction' || terms.precedence === 'code' || terms.precedence === 'first')) {
+    || !precedences.includes(terms.precedence)) {
     return { status: 'unresolved', reason: 'The assigned terms or membership dates cannot be evaluated.' }
   }
   if (terms.offering !== claim.offering
@@ -162,6 +162,7 @@ function sameEntitlement(a: Eligible, b: Eligible): boolean {
 function rank(claim: Claim, precedence: Terms['precedence']): number {
   if (precedence === 'first') return 0
   if (precedence === 'introduction') return isNamed(claim) ? 0 : 1
+  if (precedence === 'introduction-code-link') return isNamed(claim) ? 0 : claim.kind === 'code' ? 1 : 2
   return claim.kind === 'code' ? 0 : isNamed(claim) ? 2 : 1
 }
 
@@ -232,12 +233,11 @@ export function candidateOutcome(candidate: Candidate, decision: Decision, candi
   if (!winner) return { outcome: 'unresolved' as const, reason: decision.reason, partnerReason: null }
   const precedence = check.terms.precedence
   const partnerReason = corrected ? 'An evidenced correction awarded credit to another eligible claim.'
-    : precedence === 'introduction' && isNamed(winner.claim) && !isNamed(claim)
-      ? 'A named introduction ranks ahead of link and code claims under these terms.'
-      : precedence === 'code' && rank(winner.claim, precedence) < rank(claim, precedence)
-        ? winner.claim.kind === 'code' ? 'A code used at checkout ranks ahead of other claims under these terms.'
-          : 'A link claim ranks ahead of a named introduction under these terms.'
-        : 'An earlier eligible claim ranks ahead under these terms.'
+    : rank(winner.claim, precedence) < rank(claim, precedence)
+      ? isNamed(winner.claim) ? 'A named introduction ranks ahead of link and code claims under these terms.'
+        : winner.claim.kind === 'link' ? 'A link claim ranks ahead of a named introduction under these terms.'
+          : `A code used at checkout ranks ahead of ${precedence === 'code' ? 'other claims' : 'a link'} under these terms.`
+      : 'An earlier eligible claim ranks ahead under these terms.'
   return {
     outcome: 'not_credited' as const,
     reason: `${partnerReason} Credited claim ${winner.claim.id} (${winner.claim.kind}, ${winner.claim.occurredAt}, terms ${winner.claim.termsId}).`,
