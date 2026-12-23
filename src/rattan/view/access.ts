@@ -8,7 +8,7 @@ export function signIn(id:string,status?:SignIn){
   if(!status)return ''
   const label=status==='none'?'Give sign-in access':status==='invited'||status==='lapsed'?'Make a new sign-in link':null
   return row('Sign-in',labels[status])+(label?`<form method="post" action="/app/partners/access">
-    <input type="hidden" name="inviteId" value="${esc(id)}"><p>Lets this person sign in to read the offer. They see partner records only after they accept.</p>
+    <input type="hidden" name="inviteId" value="${esc(id)}"><p>Lets this person sign in to read the offer. They see partner records only after they accept. The link works once, for seven days.</p>
     <br><button>${label}</button></form>`:'')
 }
 
