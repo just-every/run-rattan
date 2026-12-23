@@ -71,6 +71,35 @@ test('an introduction wins, then a code at checkout, then a link, and each loser
   assert.match(beaten.reason,/^A named introduction ranks ahead/)
 })
 
+test('a code found after the link was recorded moves the credit as the terms say, and nothing recorded changes',()=>{
+  for(const [precedence,winner] of [['code','coder'],['first','linker']]) {
+    const {book,run,link,pay,earned}=shop(precedence)
+    const seen={kind:'checkout',saleId:'pay-1',occurredAt:day(9)}
+    const click={...seen,id:'came-by',linkId:link.linker,linkSource:'click',consent:true,clickedAt:day(5),evidence:'shop/link'}
+    const code={...seen,id:'typed',code:'CODER10',evidence:'shop/code'}
+    const settle=()=>{ run('tracking.inspect',{saleId:'pay-1'}); run('claim.resolve',{saleId:'pay-1'}); run('commission.reconcile') }
+    pay('pay-1',10)
+    run('tracking.observe',click)
+    settle()
+    assert.deepEqual(earned(),{linker:1000,coder:0})
+
+    run('tracking.observe',code)
+    const held=structuredClone(book.extra['tracking.checkouts'])
+    run('tracking.observe',click)
+    run('tracking.observe',code)
+    assert.deepEqual(book.extra['tracking.checkouts'],held,'Each record sent again changes nothing')
+    assert.deepEqual([held.length,held[0].evidence,held[0].additions[0].evidence],[1,'shop/link','shop/code'])
+    settle(); settle()
+    assert.deepEqual(earned(),{linker:winner==='linker'?1000:0,coder:winner==='coder'?1000:0},precedence)
+    assert.equal(book.claims.length,winner==='coder'?2:1)
+    assert.deepEqual(run('report.run',{mode:'live'}).exceptions,[])
+
+    // What stands there cannot be replaced, and the refusal says what it is.
+    for(const other of [{...code,id:'other',code:'OTHER'},{...code,id:'other',occurredAt:day(8)},{...click,id:'other',linkId:link.coder}])
+      assert.throws(()=>run('tracking.observe',other),/holds code CODER10 and link .* can only add a code or a link that is missing/)
+  }
+})
+
 test('a sale an earlier version credited to the link stays, and its next payment names both ways to settle it',()=>{
   const older=()=>{
     const s=shop('code')

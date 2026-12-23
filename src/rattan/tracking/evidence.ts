@@ -1,7 +1,31 @@
 import { requireCompany } from '../access.ts'
 import { activeLink } from './index.ts'
 import { choice, observedAt } from '../claims/input.ts'
-import type { Command, Data } from '../model.ts'
+import type { Book, Command, Context, Data } from '../model.ts'
+
+/**
+ * One sale keeps one checkout record. A later look can add the code or the link
+ * the first one missed. It never changes what stands there, and additions keeps who added what.
+ */
+function keepCheckout(book:Book,checkout:Data,ctx:Context):Data {
+  const rows=book.extra['tracking.checkouts']??=[]
+  const kept=rows.find(row=>row.saleId===checkout.saleId)
+  const same=(data:unknown)=>JSON.stringify(data)===JSON.stringify(checkout)
+  if(!kept){
+    const record={...checkout,data:checkout,actor:ctx.actor,recordedAt:ctx.now}
+    rows.push(record)
+    return record
+  }
+  const additions=(kept.additions??[]) as Data[]
+  if(same(kept.data)||additions.some(row=>same(row.data)))return kept
+  const {id:_id,evidence:_evidence,...seen}=checkout
+  const adds=(seen.code!==undefined&&kept.code===undefined)||(seen.linkId!==undefined&&kept.linkId===undefined)
+  if(!adds||Object.entries(seen).some(([key,value])=>kept[key]!==undefined&&kept[key]!==value)){
+    const holds=[kept.code&&'code '+kept.code,kept.linkId&&'link '+kept.linkId].filter(Boolean).join(' and ')||'neither a code nor a link'
+    throw Error(`Conflicting tracking evidence. The checkout record of this sale holds ${holds} at ${kept.occurredAt}. A second record can only add a code or a link that is missing, with the same occurredAt`)
+  }
+  return Object.assign(kept,{...seen,additions:[...additions,{data:checkout,evidence:checkout.evidence,actor:ctx.actor,recordedAt:ctx.now}]})
+}
 
 export const observe:Command=(book,input,ctx)=>{
   requireCompany(ctx)
@@ -58,9 +82,9 @@ export const observe:Command=(book,input,ctx)=>{
         checkout.linkId=string('linkId')
         checkout.clickedAt=string('clickedAt')
       }
-      // This record is final, so a link that could not be kept must not be dropped in silence.
+      // A link that could not be kept must not be dropped in silence.
       if(input.linkId&&!checkout.linkId)throw Error('Supply linkSource "click" with consent true and clickedAt, or linkSource "checkout" for a link your checkout verified. Without consent leave linkId out')
-      return retain('tracking.checkouts','saleId',checkout)
+      return keepCheckout(book,checkout,ctx)
     }
     default:throw Error('Use destination, code, click or checkout evidence')
   }
