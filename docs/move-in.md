@@ -52,6 +52,7 @@ Call `rattan.migration.activate` with `carry` and the same `leave` list. If one 
 
 ## 4. Run the next week
 
+- On the first day, give each partner in `needsNewLink` a link with `rattan.tracking.issue` and tell them to use it. Their only link was on the old tool’s own address and stopped with it. An agency under introduction terms can do without one.
 - A row in `left` with `payment` true stays out if a billing feed sends it again. The old tool already dealt with it.
 - Record each payment after the cutoff with `rattan.source.reconcile`, then `rattan.claim.resolve` and `rattan.commission.reconcile`. Renewals keep their partner and their original end date.
 - An invoice typed by hand, for example after a card failed, carries no link or code. Look at each new customer who paid that way, ask how they found you, and record what you learn with `rattan.tracking.observe` before the partner has to ask.

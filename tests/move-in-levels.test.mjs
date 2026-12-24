@@ -55,6 +55,19 @@ test('A promoted agency moves in once, keeps what each payment earned and goes o
   assert.deepEqual((await s.run('report.run', { mode: 'live' })).exceptions, [])
 })
 
+test('The move names a partner whose only link stops with the old tool', async () => {
+  const link = { route_key: 'grow', id: 'grow', evidence: 'links/grow', kind: 'vendor-link', key: 'https://grow.old.example/marlow', partnerId: 'marlow', termsId: 'gold', target: 'https://company.example/', disposition: 'retain', reason: 'vendor-hosted' }
+  const s = programme()
+  s.rows.routes.push(link)
+  const look = await s.preview()
+  assert.deepEqual([look.issues, look.carry.needsNewLink], [[], ['marlow']])
+  assert.deepEqual((await s.goLive()).needsNewLink, ['marlow'])
+  // A link on the company's own site goes on working.
+  const own = programme()
+  own.rows.routes.push(link, { ...link, route_key: 'own', id: 'own', kind: 'company-link', key: 'https://company.example/?via=marlow', disposition: 'transfer', reason: '' })
+  assert.deepEqual((await own.preview()).carry.needsNewLink, [])
+})
+
 test('An open lead from the move earns when its payment keeps the customer the lead has', async () => {
   const s = programme()
   s.rows.claims.push({ ...s.rows.claims[1], customer_credit_key: 'deal_1', id: 'deal_1', evidence: 'deals/deal_1', customer: 'deal_1', occurredAt: '2026-11-26T10:00:00Z', status: 'pending' })

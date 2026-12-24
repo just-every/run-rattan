@@ -310,6 +310,9 @@ export function carry(book: Book, move: Move, input: CarryPlan, ctx: Context) {
     // An ended membership keeps the customers it already earned unless their claims stay behind.
     endedButEarning: rows.partners.filter(row => row.endedAt && claims.some(claim => claim.partnerId === row.id)).map(row => row.id),
     noContact: rows.partners.filter(row => row.noContact !== undefined).map(row => row.id),
+    // Their only links are on the old tool's address and stop with it. A new link earns from the day it is issued.
+    needsNewLink: rows.partners.filter(row => !row.endedAt && rows.routes.some(route => route.partnerId === row.id && route.kind === 'vendor-link') &&
+      !transferred.some(route => route.partnerId === row.id && route.kind === 'company-link')).map(row => row.id),
     left: [
       ...input.leave, ...[...left].filter(([id]) => !leave.has(id)).map(([id, reason]) => ({ id, reason })),
       ...stayed.map(({ id, claimId }) => ({ id, payment: true, reason: `It belongs to ${claimId}, which stays at the source. If a feed sends it again it stays out.` })),
@@ -339,7 +342,7 @@ export function rehearse(book: Book, move: Omit<Move, 'observedAt' | 'funding'>,
     { evidence: 'rehearsal', linksExpireAt: '9999-12-31T23:59:59.999Z', leave, disputes: [] }, ctx)
   const summary: Data = {
     ready: problems.length === 0, problems: problems.slice(0, 20), problemCount: problems.length,
-    carried: result.carried, endedButEarning: result.endedButEarning, owedAtSource: result.owedAtSource, left: result.left,
+    carried: result.carried, endedButEarning: result.endedButEarning, needsNewLink: result.needsNewLink, owedAtSource: result.owedAtSource, left: result.left,
   }
   return summary
 }
