@@ -1,5 +1,6 @@
 import type { NearClaim } from '../../decision/near.ts'
 import { namedSales } from '../../many-sales.ts'
+import { earnsNothing, endingChoice } from '../../membership/ending.ts'
 import type { Book, Data, Fact } from '../../model.ts'
 import type { inPayouts } from '../../tracking/correction.ts'
 import { byMode, count, day, listed, modeNote, partnerName, plain, recorded, saleWords, sum, usd, type Tried, type Words } from './words.ts'
@@ -40,7 +41,10 @@ const resolve: Words = tried => {
   const { totals, ...list } = saleList(book, ids, refused, id => {
     const now = holder(book, rows.get(id)?.claimId), until = before.has(id) ? holder(book, before.get(id)) : undefined
     const near = rows.get(id)?.nearClaims as NearClaim[] | undefined
-    return `, credit to ${now}` + (until !== undefined && until !== now ? `, until now to ${until}` : '')
+    // The credit says who brought the customer. A partner who left may earn nothing on it, and the owner must not read it as pay.
+    const sale = recorded(book).get(id), claim = book.claims.find(row => row.id === rows.get(id)?.claimId)
+    const unpaid = sale && claim && earnsNothing(endingChoice(book, claim.partnerId), sale)
+    return `, credit to ${now}` + (unpaid ? ', who had left by then and earns nothing on it' : '') + (until !== undefined && until !== now ? `, until now to ${until}` : '')
       + (near ? `. Look first: ${near.map(row => `${plain(row.partnerName)} has a claim for ${plain(row.customer)}, ${plain(row.offering)}`).join(' and ')}, which may be the same customer` : '')
   })
   const act = !Object.hasOwn(data, 'claimId') ? 'Resolve referral credit under existing terms. No commission is posted yet.'

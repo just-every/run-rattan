@@ -15,9 +15,10 @@ test('later payments of a partner who left earn nothing when the owner chooses s
   await agreed('partner.set_membership', { id: 'north', name: 'North Agency', termsId: terms.id, acceptedAt: '2026-01-05T00:00:00Z', evidence: 'agreement/north',
     contacts: [{ email: 'sales@north.example', role: 'sales' }] })
   await agreed('claim.record', { id: 'intro', partnerId: 'north', actor: 'sales@north.example', customer: 'Alder & Voss', offering: 'Annual', kind: 'introduction', occurredAt: '2026-01-20T00:00:00Z', evidence: 'crm/1' })
+  const credit = {}
   const post = async (...facts) => {
     await agreed('source.reconcile', { facts })
-    for (const { id, kind } of facts) if (kind === 'sale') await agreed('claim.resolve', { saleId: id })
+    for (const { id, kind } of facts) if (kind === 'sale') credit[id] = (await agreed('claim.resolve', { saleId: id })).shown.text
     return (await agreed('commission.reconcile', {})).result
   }
   const totals = async () => {
@@ -41,6 +42,8 @@ test('later payments of a partner who left earn nothing when the owner chooses s
     'Check first that your agreement with this partner allows that.', 'Already posted for payments since that day, and not taken back: USD 200.00'])
   const { issues } = await post(pay('later', 14), pay('late record', 9), { ...pay('back', 15), saleId: 'posted', kind: 'refund', cents: 50000 })
   assert.deepEqual(issues, [])
+  // The owner is not asked to credit a partner who left without reading that it earns nothing on that payment.
+  for (const [id, nothing] of [['usual', false], ['later', true], ['late record', false]]) assert.equal(/credit to North Agency, who had left by then and earns nothing on it/.test(credit[id]), nothing, credit[id])
   // Payments that can no longer earn, and a dispute answer that fits nothing, are no open question about who earns.
   await agreed('claim.record', { id: 'late intro', partnerId: 'north', actor: 'sales@north.example', customer: 'Birch', offering: 'Annual', kind: 'introduction', occurredAt: '2026-01-21T00:00:00Z', evidence: 'crm/2' })
   await agreed('source.reconcile', { facts: [pay('unpaid before', 12, { customer: 'Birch' }), pay('unresolved', 16)] })
