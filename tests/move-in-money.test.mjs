@@ -10,6 +10,7 @@ import { commands } from '../src/rattan/commands.ts'
 import { openInvite } from '../src/rattan/membership/sign-in.ts'
 import { emptyBook } from '../src/rattan/model.ts'
 import { execute } from '../src/rattan/store.ts'
+import { resolve } from '../src/rattan/tracking/index.ts'
 import { heldPolicy } from './agent-signing.mjs'
 import { installation } from './installation.mjs'
 import { company, cutoff } from './moving-company/company.mjs'
@@ -26,9 +27,9 @@ function programme() {
   const stopped = new Set(rows.partners.filter(row => row.endedAt).map(row => row.id))
   const s = { world, rows, stopped, book: emptyBook(), now: '2031-11-01T09:00:00Z',
     leave: rows.claims.filter(row => stopped.has(row.partnerId)).map(row => ({ id: row.id, reason: 'Partner disabled' })) }
-  s.run = async (name, data) => {
+  s.run = async (name, data, who) => {
     const next = structuredClone(s.book)
-    const ctx = { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test' }
+    const ctx = { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test', ...who }
     const result = await commands[name](next, structuredClone(data), ctx)
     if (s.db) {
       assert.deepEqual((await execute(s.db, commands, name, structuredClone(data), ctx, true)).result, result)
@@ -288,6 +289,52 @@ test('Someone who asked for no contact is not invited under another ID or throug
   for (const [invite, partnerId] of [['by-id', quiet.id], ['by-address', 'someone-new'], ['earlier', 'earlier-id']]) {
     await assert.rejects(s.run('partner.invite', { id: invite, partnerId, ...offer, email: quiet.email.toUpperCase() }), /asked not to be contacted/)
   }
+})
+
+test('Going back names who left, who wants no mail, changed credit and money on its way, and closes what was opened here', async () => {
+  const s = programme(), live = await s.activate(), quiet = s.rows.partners.filter(row => row.noContact)
+  const [first, ...unrecorded] = live.awaitingIncumbent
+  const active = s.rows.partners.filter(row => !s.stopped.has(row.id) && !quiet.includes(row))
+  s.now = '2031-11-02T09:00:00Z'
+  const link = await s.run('tracking.issue', { partnerId: active[0].id, url: target, expiresAt: '2036-01-01T00:00:00Z', requestId: 'here' })
+  const offer = { role: 'finance', termsId: active[0].termsId, expiresAt: '2031-11-20T00:00:00Z' }
+  await s.run('partner.invite', { id: 'newcomer', partnerId: 'newcomer', name: 'Newcomer', email: 'new@example.test', ...offer })
+  // A customer from the move turns out to be the partner's own purchase.
+  const own = s.book.claims.find(claim => s.book.lines.some(line => line.claimId === claim.id && line.cents > 0) && claim.partnerId !== first.partnerId && active.some(row => row.id === claim.partnerId))
+  const bought = s.book.facts.filter(fact => fact.customer === own.customer && fact.kind === 'sale'), before = total(s.book.lines.filter(line => line.claimId === own.id))
+  await s.run('claim.record', { id: 'own', claimId: own.id, status: 'declined', occurredAt: s.now, evidence: 'mail/own', exclusion: 'self_referral', since: own.occurredAt })
+  for (const sale of bought) await s.run('claim.resolve', { saleId: sale.id })
+  await s.run('commission.reconcile', {})
+  // One payment of the old tool failed and left from here instead. Nobody knows yet whether it arrived, nor what became of the others.
+  await s.run('payout.record_receipts', { id: 'failed', batchId: first.batchId, status: 'failed', cents: 0, evidence: first.evidence, occurredAt: s.now })
+  const sent = await s.run('payout.prepare', { id: 'sent', partnerId: first.partnerId, mode: 'live', cutoff })
+  await s.run('payout.record_receipts', { id: 'left', batchId: 'sent', status: 'submitted', cents: sent.cents, evidence: 'bank/left', occurredAt: s.now })
+
+  s.now = '2031-11-03T17:00:00Z'
+  const { sinceCutover: { ended, noContact, newLinks, corrected, onTheWay, owed } } = await s.rollback()
+  assert.deepEqual(ended.map(row => [row.partnerId, row.leftBefore]).sort(), [...s.stopped].map(partnerId => [partnerId, true]).sort())
+  assert.deepEqual(noContact, quiet.map(row => ({ partnerId: row.id, partnerName: row.name })))
+  assert.deepEqual(newLinks.map(row => [row.partnerId, row.address, row.url]), [[active[0].id, link.href, target]])
+  assert.ok(corrected.length && corrected.every(row => row.previousPartnerId === own.partnerId && row.partnerId === null && row.commissionCents === 0))
+  assert.equal(corrected.reduce((sum, row) => sum + row.previousCommissionCents, 0), before)
+  const waiting = unrecorded.map(row => [row.partnerId, row.batchId, row.cents])
+  assert.deepEqual(onTheWay.map(row => [row.partnerId, row.batchId, row.cents]), [...waiting, [first.partnerId, 'sent', first.cents]])
+  assert.ok(owed.find(row => row.partnerId === first.partnerId).owedCents >= sent.cents)
+
+  // The address still opens the page. A sale by it earns nothing here, because the old tool pays this partner.
+  assert.equal(resolve(s.book, link.id, s.now), target)
+  await s.record(s.fact('after', 'cus_after', '2031-11-03T14:00:00Z', 4900))
+  await s.run('tracking.observe', { kind: 'checkout', id: 'cs_after', saleId: 'after', linkId: link.id, linkSource: 'checkout', occurredAt: '2031-11-03T14:00:00Z', evidence: 'stripe/cs_after' })
+  assert.equal((await s.run('tracking.inspect', { saleId: 'after' })).status, 'unattributed')
+  await assert.rejects(s.run('tracking.issue', { partnerId: active[0].id, url: target, expiresAt: '2036-01-01T00:00:00Z', requestId: 'later' }), /went back to its old tool/)
+  await assert.rejects(s.run('partner.invite', { id: 'later', partnerId: active[0].id, name: active[0].name, email: 'later@example.test', ...offer }), /went back to its old tool/)
+  // Nor can someone new join with an offer from before the return.
+  assert.equal((await s.run('partner.read', { inviteId: 'newcomer' })).source.status, 'revoked')
+  await assert.rejects(s.run('partner.record_acceptance', { inviteId: 'newcomer', termsId: offer.termsId, evidence: 'assent' }, { actor: 'new@example.test', role: 'finance' }), /no longer open/)
+  // Once the bank shows the transfer arrived, the fresh list takes it off what is owed.
+  await s.run('payout.record_receipts', { id: 'arrived', batchId: 'sent', status: 'settled', cents: sent.cents, evidence: 'bank/left', occurredAt: s.now })
+  const fresh = (await s.rollback()).sinceCutover
+  assert.deepEqual([fresh.onTheWay.map(row => row.batchId), fresh.receipts.filter(row => row.status === 'settled').map(row => [row.id, row.cents])], [waiting.map(row => row[1]), [['arrived', first.cents]]])
 })
 
 test('An unknown field stops a new call before approval', async t => {

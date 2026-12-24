@@ -27,7 +27,7 @@
  * The host verifies form provenance and identity evidence before approval.
  */
 import { isCompany } from '../access.ts'
-import { wentBack } from '../migration/went-back.ts'
+import { offeredBeforeReturn, wentBack } from '../migration/went-back.ts'
 import type { Book, Command, Commands, Context, Partner } from '../model.ts'
 import {
   acceptanceFor, append, authenticated, contact, currentApplications, localAddress, noContact,
@@ -75,7 +75,7 @@ function eligibility(book: Book, source: Invite | Application) {
   const id = routed.partnerId
   const grant = member && contact(member, source.email)
   const blocked = member?.endedAt !== undefined ? 'Membership has ended'
-    : member && wentBack(book, id) ? 'This programme went back to its old tool'
+    : (member ? wentBack(book, id) : offeredBeforeReturn(book, source)) ? 'This programme went back to its old tool'
     : offerAccessChanged(book, source, id) ? 'The offered access was changed'
     : grant && grant.role !== source.role ? 'Enrolment conflicts with the current role'
     : member && member.termsId !== source.termsId && [member.acceptedAt, ...termsChanges(book, id).map(change => change.at)]
@@ -181,6 +181,7 @@ const invitePartner: Command = (book, input, ctx) => {
     throw new Error('Invitation conflicts with the assigned owner')
   }
   if (member?.endedAt !== undefined) throw new Error('Membership has ended')
+  if (member && wentBack(book, member.id)) throw new Error('This programme went back to its old tool, which pays this partner, so nothing can be accepted here and no invitation was prepared')
   const currentGrant = member && contact(member, offer.email)
   if (currentGrant && currentGrant.role !== offer.role) {
     throw new Error(`Invitation conflicts with the current role. This address is already a ${currentGrant.role} contact here, so invite it as ${currentGrant.role} or use another address`)

@@ -6,7 +6,9 @@ import type { Book, Data } from '../../model.ts'
 import { count, day, listed, partnerName, plain, usd, type Words } from './words.ts'
 
 type Funding = { partnerId: string; dueCents: number; owner: string }
-type Owed = { partnerName: string; owedCents: number; leftThereCents: number }
+type Named = { partnerId: string; partnerName: string }
+type Owed = Named & { owedCents: number; leftThereCents: number }
+type Since = { owed: Owed[]; onTheWay: (Named & { cents: number })[]; ended: Named[]; noContact: Named[] }
 type Stage = Data & {
   id: string; manifest: { source: string; sourceAccount: string; cutoff: string }; close: Close | null
   rows?: Partial<Rows>; activation?: { plan: { funding: Funding[] } }
@@ -58,23 +60,27 @@ function stayHere(book: Book, move: Stage) {
 }
 
 /** What the partners are owed on the day of the return. The sums agreed at the switch are long paid by then. */
-function handedBack(owed: Owed[], from: string, moved: string) {
-  const some = (rows: Owed[], key: 'owedCents' | 'leftThereCents', words: string) =>
-    rows.length ? [`${words}: ${usd(total(rows, key))} for ${count(rows.length, 'partner')}`] : []
+function handedBack({ owed, onTheWay, ended, noContact }: Since, from: string, moved: string) {
+  const some = <K extends string>(rows: (Named & Record<K, number>)[], key: K, words: string) =>
+    rows.length ? [`${words}: ${usd(total(rows, key))} for ${count(new Set(rows.map(row => row.partnerId)).size, 'partner')}`] : []
+  const names = (rows: Named[], words: string) => rows.length ? [`${words}: ${rows.map(row => plain(row.partnerName)).join(', ')}`] : []
   const left = owed.filter(row => row.leftThereCents), plus = owed.filter(row => row.owedCents > 0), minus = owed.filter(row => row.owedCents < 0)
   return { items: [
     ...some(plus, 'owedCents', `Owed up to ${from}, for the old tool to pay once the payments since ${moved} are entered there`),
     ...some(minus, 'owedCents', 'Paid too much because of a later refund, to come off the next payment there'),
     ...plus.length && minus.length ? [`Both together: ${usd(total(owed, 'owedCents'))}`] : [],
+    ...some(onTheWay, 'cents', 'Part of that is already on its way and nobody has recorded whether it arrived. The old tool must not pay it as well, unless the bank shows it came back'),
     ...some(left, 'leftThereCents', 'Never moved here and not recorded as paid. If you did pay it by hand, have that recorded before you say yes'),
+    ...names(ended, 'Left the programme, so they must not become active again in the old tool'),
+    ...names(noContact, 'Asked for no mail, so turn off mail to them in the old tool before it is on again'),
   ], lines: owed.map(row => `${plain(row.partnerName)}: ${[
     ...row.owedCents || !row.leftThereCents ? [usd(row.owedCents)] : [], ...row.leftThereCents ? [usd(row.leftThereCents) + ' never moved here'] : []].join(', ')}`) }
 }
 
 const rollback: Words = ({ book, data, result }) => {
   const move = stage(book, data.migrationId), since = day(data.rollbackCutoff)
-  const { sinceCutover } = result as { sinceCutover?: { owed: Owed[] } }
-  const { items, lines } = sinceCutover ? handedBack(sinceCutover.owed, since, day(move.manifest.cutoff)) : shares(book, move, move.activation?.plan.funding ?? [], false)
+  const { sinceCutover } = result as { sinceCutover?: Since }
+  const { items, lines } = sinceCutover ? handedBack(sinceCutover, since, day(move.manifest.cutoff)) : shares(book, move, move.activation?.plan.funding ?? [], false)
   return { target: { id: move.id }, items: [
     'Go back to the old tool. Moved links and codes stop earning here and payouts stop for the moved partners. This account cannot be moved in again. No payment or message.',
     'From ' + since, ...stayHere(book, move), ...sinceCutover ? [] : [`Agreed at the switch on ${day(move.manifest.cutoff)}:`], ...items], ...listed(lines) }

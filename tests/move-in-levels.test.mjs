@@ -106,7 +106,9 @@ test('Going back names what each payment earned here, who changed level and who 
   // The owner is asked with what is owed on that day, not with the sums agreed at the switch.
   const asked = await requestWords('migration.rollback', '', { book: s.book, data: back, ctx: { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test' } })
   assert.deepEqual([asked.items.slice(1), asked.text], [['From Aug 1, 2027', 'Joined here, so the old tool does not know them and they stay here: Wren',
-    'Owed up to Aug 1, 2027, for the old tool to pay once the payments since Dec 31, 2026 are entered there: USD 294.30 for 1 partner'], 'Marlow: USD 294.30'])
+    'Owed up to Aug 1, 2027, for the old tool to pay once the payments since Dec 31, 2026 are entered there: USD 294.30 for 1 partner',
+    'Part of that is already on its way and nobody has recorded whether it arrived. The old tool must not pay it as well, unless the bank shows it came back: USD 279.30 for 1 partner',
+    'Left the programme, so they must not become active again in the old tool: Marlow'], 'Marlow: USD 294.30'])
   const { sinceCutover } = await s.run('migration.rollback', back)
   // The old tool has no account for a partner who joined here, so she is named apart and is still paid here.
   const [{ payments: [hers], ...wren }, ...others] = sinceCutover.joinedHere
@@ -119,7 +121,7 @@ test('Going back names what each payment earned here, who changed level and who 
   // What was unpaid at the move and the one payment that earned since.
   assert.deepEqual(sinceCutover.owed, [{ partnerId: 'marlow', partnerName: 'Marlow', owedCents: 27930 + 1500, leftThereCents: 0 }])
   // The old tool goes on crediting a partner who left here, so the list names it.
-  assert.deepEqual(sinceCutover.ended, [{ partnerId: 'marlow', partnerName: 'Marlow', endedAt: '2027-08-01T09:00:00Z', laterPayments: 'none' }])
+  assert.deepEqual(sinceCutover.ended, [{ partnerId: 'marlow', partnerName: 'Marlow', endedAt: '2027-08-01T09:00:00Z', leftBefore: false, laterPayments: 'none' }])
 })
 
 test('A refund inside the hold moves in as the old tool shows it, still held', async () => {

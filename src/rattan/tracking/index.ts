@@ -31,6 +31,7 @@
  */
 import { requireCompany } from '../access.ts'
 import { joinedAt, linkTermsId, replacedTerms, termsInForce } from '../membership/levels.ts'
+import { wentBack } from '../migration/went-back.ts'
 import { precedences, type Book, type Claim, type Commands, type Context, type Data, type Fact, type Partner, type Terms } from '../model.ts'
 import { withdrawClaim, withdrawClaims } from './correction.ts'
 
@@ -124,7 +125,9 @@ export function activeLink(book: Book, id: string, now: string) {
 }
 
 export function resolve(book: Book, id: string, now: string): string {
-  return activeLink(book, id, now).url
+  // Once the programme went back to its old tool the address earns nothing here, and buyers still reach the page.
+  const link = records(book, 'tracking').find(record => record.id === id)
+  return link && wentBack(book, link.partnerId) ? allowedUrl(book, link.url) : activeLink(book, id, now).url
 }
 
 const issue: Commands[string] = (book, input, ctx) => {
@@ -143,6 +146,7 @@ const issue: Commands[string] = (book, input, ctx) => {
     }
     return { ...previous, href: href(ctx, required(previous.id, 'id')) }
   }
+  if (wentBack(book, partnerId)) throw new Error('This programme went back to its old tool, so a link made here would earn nothing. Make it in the old tool')
   if (expiry <= now) throw new Error('expiresAt must follow issuance')
   const partner = book.partners.find(entry => entry.id === partnerId)
   if (!partner || !active(book, partner, now)) throw new Error('Inactive partner membership')
@@ -177,7 +181,7 @@ const mapCode: Commands[string] = (book, input, ctx) => {
   if (link.code !== undefined || links.some(entry => entry.code === code)) {
     throw new Error('Link or promotion code already mapped')
   }
-  resolve(book, id, ctx.now)
+  activeLink(book, id, ctx.now)
   const observed = records(book, 'tracking.codes').find(entry => entry.code === code && nonempty(entry.evidence))
   const codeEvidence = observed?.evidence
   if (!nonempty(codeEvidence)) throw new Error('Promotion code has no eligible provider evidence. Record it first with tracking.observe kind "code"')

@@ -437,10 +437,11 @@ function rollback(book: Book, input: Data, ctx: Context) {
         stage.rollback.fundingEvidence !== fundingEvidence) throw new Error('snapshot already rolled back with different evidence')
   } else {
     stage.rollback = { ...recorded, cutoff, evidence, fundingEvidence }
-    // Carried links and codes stop earning here from the moment the incumbent takes over again.
-    for (const link of book.extra.tracking ?? []) {
-      if (link.migrationId === stage.id && String(link.expiresAt) > cutoff) link.expiresAt = cutoff
-    }
+  }
+  // The incumbent pays these partners again, so no link or code of theirs earns here from that moment, also one issued since the move.
+  const moved = new Set(stage.carried ? stage.rows.partners.map(row => row.id) : [])
+  for (const link of book.extra.tracking ?? []) {
+    if (moved.has(String(link.partnerId)) && String(link.expiresAt) > cutoff) link.expiresAt = cutoff
   }
   const prior = new Map(stage.reconciliations.at(-1)!.continuity.checks.map(check => [check.routeId, check]))
   // A partner of a move that only recorded the cutover has its name in the export alone.
@@ -456,7 +457,7 @@ function rollback(book: Book, input: Data, ctx: Context) {
   // Enter these at the incumbent so no partner loses a sale or is paid twice.
   return json({ migrationId: stage.id, rollback: stage.rollback, restore, funding: stage.activation.plan.funding.map(row => ({ ...named(row.partnerId), ...row })),
     ...(stage.carried && { sinceCutover: sinceCutover(book,
-      { id: stage.id, rows: stage.rows, since: stage.activation.plan.cutoff, recordedBefore: stage.recordedBefore,
+      { id: stage.id, origin: ctx.origin, rows: stage.rows, since: stage.activation.plan.cutoff, recordedBefore: stage.recordedBefore,
         left: stage.carried.owedAtSource }, stage.rollback.cutoff) }) })
 }
 
