@@ -1,6 +1,6 @@
 import type { ApprovalSummary } from '../../../modules/agent-door/index.ts'
 import { commands } from '../../commands.ts'
-import type { Data, Line } from '../../model.ts'
+import type { Book, Data, Line } from '../../model.ts'
 import { effectOf } from './effect.ts'
 import { money } from './money.ts'
 import { moves } from './move.ts'
@@ -41,10 +41,17 @@ const besides: Record<string, (result: Data) => Data> = {
   },
 }
 
+// A posting keeps a copy of the rulings it read. The line names the partner, the claim and the sum, so a ruling that is entered
+// while the request waits and says the same leaves the request alone.
+function withoutRulings(before: Book, after: Book): Book {
+  const { length } = before.extra.commission ?? [], { commission, ...extra } = after.extra
+  return commission ? { ...after, extra: { ...extra, commission: commission.map((row, at) => at < length ? row : { ...row, decision: null, renewalDecision: null }) } } : after
+}
+
 /** What the call does to these records: what it saves, the words that say so, and the whole request a person reads. */
 export async function outcome(name: string, title: string, asked: Asked) {
   const tried = await attempt(name, asked), about = say(name, title, { ...tried, result: besides[name]?.(tried.result) ?? tried.result })
-  return { effect: effectOf(asked.book, tried.after), said: [about.target?.name ?? '', ...about.items ?? [], ...about.text?.split('\n') ?? []].filter(Boolean),
+  return { effect: effectOf(asked.book, name === 'commission.reconcile' ? withoutRulings(asked.book, tried.after) : tried.after), said: [about.target?.name ?? '', ...about.items ?? [], ...about.text?.split('\n') ?? []].filter(Boolean),
     words: say(name, title, tried) }
 }
 

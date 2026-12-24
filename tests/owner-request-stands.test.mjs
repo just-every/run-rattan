@@ -51,6 +51,25 @@ test('a payout, its receipt and an introduction outlast a week of sales, and the
   assert.deepEqual([batches.map(row => row.cents), receipts.map(row => [row.batchId, row.cents]), claims.at(-1).customer], [[10000], [['feb', 10000]], 'Cedar'])
 })
 
+test('a posting outlasts the ruling that credits the same partner for a repeat payment', async t => {
+  const { ask, agreed, book } = await programme(t)
+  await agreed('source.reconcile', { facts: [paid('a2', 'Alder', 10, 9000)] })
+  const posting = await ask('commission.reconcile', {}), { ask: before } = await posting.today()
+  await agreed('claim.resolve', { saleId: 'a2' })
+  const { state, ask: after } = await posting.today()
+  assert.deepEqual([state, after], ['pending', before])
+  assert.equal((await posting.yes()).approval.state, 'executed')
+  const { lines, extra } = await book(), posted = lines.at(-1)
+  assert.deepEqual([posted.saleId, posted.partnerId, posted.cents], ['a2', 'north', 900])
+  assert.equal(extra.commission.at(-1).renewalDecision.claimId, posted.claimId)
+
+  // A payment that was not in the request changes what a yes would post.
+  await agreed('source.reconcile', { facts: [paid('a3', 'Alder', 11, 9000)] })
+  const short = await ask('commission.reconcile', {})
+  await agreed('source.reconcile', { facts: [paid('a4', 'Alder', 12, 9000)] })
+  assert.equal((await short.today()).state, 'ended')
+})
+
 test('a request that reads another service outlasts what a partner enters and ends with a new company record', async t => {
   const plan = { id: 'case', revision: 'r1', partnerId: 'north', claimId: 'north-Alder', kind: 'introduction', disposition: 'allowed', channel: 'mail', authorityEvidence: 'terms', purpose: 'Introduce',
     audience: ['buyer@alder.example', 'sales@north.example'], dueAt: '2099-01-01T00:00:00Z', validUntil: '2099-02-01T00:00:00Z', proof: 'delivery', factIds: [], materialIds: [] }

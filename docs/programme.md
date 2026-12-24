@@ -136,8 +136,9 @@ another sum than the one they saw. Repeating the call then answers
 `approval_evidence_changed`, with what it was when you asked and what it is now.
 Tell the owner, and ask again with the current `revision` and a new
 `idempotency_key` if it is still right. A posting covers every open sale, so a
-newly credited sale changes it. `rattan.handoff.sync` ends with any other entry of
-the company. What a partner enters leaves it alone.
+newly credited sale changes it, and so does a newly recorded payment of a customer
+who is credited already. Do not let such a record and a posting wait for the same
+evening. `rattan.handoff.sync` ends with any other entry of the company. What a partner enters leaves it alone.
 
 A new call with an old `revision` is refused at once and reaches nobody.
 
