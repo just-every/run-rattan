@@ -72,7 +72,7 @@ test('An agent takes a new installation to its first held reward',async t=>{
   // They agree to rules they can read, without the store's own field names.
   assert.match(opened,/You earn<\/span><strong>20% of what the customer pays, after discounts and refunds and without tax/)
   assert.match(opened,/On which payments<\/span><strong>The first payment only/)
-  assert.doesNotMatch(opened,/renewal days|T00:00:00/)
+  assert.doesNotMatch(opened,/renewal days|T00:00:00|already brought/)
   const form=opened.match(/name="revision" value="([^"]+)"/)[1]
   const {pathname,search}=new URL(url)
   assert.equal((await s.request(post(pathname+search,cookie,{termsId:terms.id,revision:form}))).status,303)

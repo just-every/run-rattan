@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { commands } from '../src/rattan/commands.ts'
 import { emptyBook } from '../src/rattan/model.ts'
+import { invite } from '../src/rattan/view/invite.ts'
 
 const rule = { track: 'agency', offering: 'payroll', effectiveAt: '2026-01-01T00:00:00Z', windowDays: 180, holdDays: 30, renewalDays: 364, bounty: 0, minimum: 500,
   precedence: 'introduction', bountyRefund: 'full', eligibleCustomers: 'new', qualification: 'paid-sale', payoutSchedule: 'monthly', adjustmentRule: 'carry-forward',
@@ -140,7 +141,10 @@ test('Partners who accept new terms keep their links and codes, and only new cus
   s.now = '2026-06-20T09:00:00Z'
   await s.run('programme.publish', { ...links, id: 'share-20', rateBps: 2000, effectiveAt: '2026-07-01T00:00:00Z' })
   await s.run('partner.invite', { id: 'offer', partnerId: 'ada', name: 'Ada', email: 'ada@example.com', role: 'finance', termsId: 'share-20', expiresAt: '2026-07-20T00:00:00Z' })
-  await s.run('partner.record_acceptance', { inviteId: 'offer', termsId: 'share-20', evidence: 'assent/ada' }, { actor: 'ada@example.com', role: 'finance', partnerId: 'ada' })
+  const ada = { actor: 'ada@example.com', role: 'finance', partnerId: 'ada' }, opened = async () => invite(await s.run('partner.read', { inviteId: 'offer' }, ada), 'revision')
+  assert.match(await opened(), /Customers you already brought<\/span><strong>They keep your present terms\. This version counts for customers you bring after you accept it<.*You earn<\/span><strong>20%/s)
+  await s.run('partner.record_acceptance', { inviteId: 'offer', termsId: 'share-20', evidence: 'assent/ada' }, ada)
+  assert.doesNotMatch(await opened(), /already brought/)
   s.now = '2026-08-20T09:00:00Z'
   await buy('early', 'cus_early', '2026-06-25T10:00:00Z', { code: 'ADA15' })
   await buy('clicked', 'cus_clicked', '2026-07-05T10:00:00Z', click('2026-06-18T10:00:00Z'))

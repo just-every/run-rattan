@@ -295,7 +295,10 @@ const readPartner: Command = (book, input, ctx) => {
       return structuredClone({ source: source.kind === 'invite' ? inviteView(book, source, now) : source,
         terms: version, acceptance: accepted ?? null, history })
     }
+    // For someone who is a partner already, accepting another version leaves the customers brought so far as they are.
+    const present = eligibility(book, source).member?.termsId
     return structuredClone({ id: source.id, name: source.name, terms: version, status,
+      keepsPresentCustomers: !accepted && present !== undefined && present !== source.termsId,
       expiresAt: source.kind === 'invite' ? source.expiresAt : null, acceptedAt: accepted?.at ?? null })
   }
   if (partnerId !== undefined || !isCompany(ctx)) {
