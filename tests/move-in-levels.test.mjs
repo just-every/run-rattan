@@ -141,6 +141,9 @@ test('A small balance on the old tool’s last run is reserved and cannot be pai
   await s.preview()
   const { awaitingIncumbent: [last] } = await s.goLive()
   assert.equal(last.cents, 27930)
+  // Whoever records the payment later finds its batch and evidence in the report.
+  const { receipts: [open] } = await s.run('report.run', { mode: 'live' })
+  assert.deepEqual([open.status, open.batchId, open.evidence], ['submitted', last.batchId, last.evidence])
   s.now = '2027-01-14T09:00:00Z'
   const again = await s.run('payout.prepare', { id: 'here', partnerId: 'marlow', mode: 'live', cutoff })
   assert.equal(again.cents, 0)
