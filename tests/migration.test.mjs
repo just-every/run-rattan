@@ -183,6 +183,8 @@ test('cutover and rollback preserve provenance, remain idempotent and create no 
     fundingEvidence: 'finance/interim-owner',
   }
   assert.throws(() => run(book, 'rollback', { ...input, rollbackCutoff: at('03-01') }), /invalid rollback cutoff/)
+  // An agent that took the programme over later reads the ID in the refusal.
+  assert.throws(() => run(book, 'rollback', { ...input, migrationId: 'guess' }), /^Error: unknown migrationId\. Recorded here: "move" \(switched over\)$/)
   const rolledBack = run(book, 'rollback', input)
   assert.deepEqual(run(book, 'rollback', input), rolledBack)
   assert.deepEqual(rolledBack.restore.map(route => route.target), [previousTarget, previousTarget])

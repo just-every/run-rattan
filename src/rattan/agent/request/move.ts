@@ -1,6 +1,7 @@
 import type { Close } from '../../migration/close.ts'
 import type { Rows } from '../../migration/rows.ts'
 import { joinedHere } from '../../migration/since-cutover.ts'
+import { recordedMove } from '../../migration/went-back.ts'
 import type { Book, Data } from '../../model.ts'
 import { count, day, listed, partnerName, plain, usd, type Words } from './words.ts'
 
@@ -11,11 +12,7 @@ type Stage = Data & {
   rows?: Partial<Rows>; activation?: { plan: { funding: Funding[] } }
 }
 
-function stage(book: Book, id: unknown): Stage {
-  const found = book.extra.migration?.find(row => row.type === 'snapshot' && row.id === id) as Stage | undefined
-  if (!found) throw new Error('unknown migrationId')
-  return found
-}
+const stage = (book: Book, id: unknown) => recordedMove(book, id) as Stage
 // A partner still in the old tool has its name in the loaded export only.
 const named = (book: Book, { rows }: Stage, id: string) =>
   plain(rows?.partners?.find(row => row.id === id)?.name ?? partnerName(book, id))

@@ -67,6 +67,7 @@ import type { Close } from './close.ts'
 import { byId, date, integer, list, object, oneOf, parseRows, routeKey, sources, string, tables, url } from './rows.ts'
 import type { Issue, Route, Rows, Source } from './rows.ts'
 import { billedHere, sinceCutover } from './since-cutover.ts'
+import { recordedMove } from './went-back.ts'
 
 interface Stamp { actor: string; at: string }
 interface Snapshot {
@@ -112,10 +113,7 @@ function stages(book: Book): Stage[] {
   return (book.extra.migration ?? []).filter(row => row.type === 'snapshot') as Stage[]
 }
 function get(book: Book, value: unknown): Stage {
-  const id = string(value, 'migrationId')
-  const stage = stages(book).find(row => row.id === id)
-  if (!stage) throw new Error('unknown migrationId')
-  return stage
+  return recordedMove(book, string(value, 'migrationId')) as Stage
 }
 function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
