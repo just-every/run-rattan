@@ -135,10 +135,13 @@ when today’s totals pass a limit in company policy. The owner never says yes t
 another sum than the one they saw. Repeating the call then answers
 `approval_evidence_changed`, with what it was when you asked and what it is now.
 Tell the owner, and ask again with the current `revision` and a new
-`idempotency_key` if it is still right. A posting covers every open sale, so a
-newly credited sale changes it, and so does a newly recorded payment of a customer
-who is credited already. Do not let such a record and a posting wait for the same
-evening. `rattan.handoff.sync` ends with any other entry of the company. What a partner enters leaves it alone.
+`idempotency_key` if it is still right.
+
+A request to post commissions stays pending if a decision on a renewal confirms
+the same claim, partner and amount already in the request. A posting covers
+every open sale, so a newly credited sale changes it, and so does a newly
+recorded payment of a customer who is credited already. Do not let such a
+record and a posting wait for the same evening. `rattan.handoff.sync` ends with any other entry of the company. What a partner enters leaves it alone.
 
 A new call with an old `revision` is refused at once and reaches nobody.
 
@@ -618,7 +621,11 @@ reposting is needed.
 1. Use `programme.preview` and `programme.publish` for dated terms. The two tracks can share a programme ID. Retain the exact accepted version for each partner. A fixed bounty with the full reversal rule reverses entirely on any reduction in eligible revenue. A prorated bounty follows the remaining share. Percentage fees round half up to USD cents on the remaining eligible basis. Distinguish a proposed change from an agreed amendment.
 2. Use `partner.set_membership` for historical membership with acceptance evidence or to reconcile an authorised application with its verified identity evidence. A named applicant uses an active installation session to read an approved application. An agent would need separate applicant sponsorship for `partner.read` with `data.applicationId`. The application URL uses `/partner/invitations?applicationId=…`. It follows the same native assent and receipt path as an invitation. Never infer contact permission from a registration. To record a judgement use `{applicationId, formId, partnerId, name, email, role, termsId, outcome, evidence}` with `outcome` of `pending`, `approved` or `declined`. Approval also needs `identityEvidence` and gives no membership. Then call `partner.invite` with the same `partnerId`, `name`, `email`, `role`, `termsId` and `applicationId`, its own `id` and an `expiresAt`.
 
-   When the agreement moves a partner to another level, call `partner.set_membership` with `{id, termsId, changedAt, evidence}`, then `commission.reconcile`. Give each level its own programme and terms version, with the same track and offering. Payments from `changedAt` on earn the new rate and use its hold and minimum, also from customers the partner already has. Earlier payments keep theirs, and each customer still earns for as long as the terms it came in under. A change recorded late also reaches customers introduced since `changedAt`. Customers under another agreement or offering keep their own terms. If only new customers should earn the new rate, publish the new terms and call `partner.invite` with their `termsId` for each partner instead. Once a partner accepts, its links and codes go on under the new terms, and customers it already brought keep theirs. A click keeps the terms of its own day. Terms accepted before they take effect start on their first day. Terms for another product stand beside the ones a partner has, so its links, codes and introductions for each product go on under the terms agreed for that product. A new link always gets the terms accepted last, so issue the links for one product before the partner accepts terms for the next.
+   When the agreement moves a partner to another level, call `partner.set_membership` with `{id, termsId, changedAt, evidence}`, then `commission.reconcile`. Give each level its own programme and terms version, with the same track and offering. Payments from `changedAt` on earn the new rate and use its hold and minimum, also from customers the partner already has. Earlier payments keep theirs, and each customer still earns for as long as the terms it came in under. A change recorded late also reaches customers introduced since `changedAt`. Customers under another agreement or offering keep their own terms.
+
+   If only new customers should earn the new rate, publish the new terms and call `partner.invite` with their `termsId` for each partner instead. Until the named recipient accepts and the new terms take effect, even new referrals keep earning under the earlier agreement. A first offer alone earns nothing. Check `partner.read` for acceptance. Never treat publication, an invitation or silence as assent. If the earlier agreement ends, record the agreed end of membership. An unanswered offer does not stop credit.
+
+   Existing customers keep their agreement on renewals. For new customers the same links and codes follow the terms in force when used. A consented click before the change keeps its earlier terms even if checkout comes later. Each product and track keeps its own terms. A new link uses the last agreement in force and `tracking.issue` has no product selector. Issue each product’s links while its terms are current, before the next acceptance, and check the returned `termsId`. Keep working links when the partner accepts another product.
 
    When a partner leaves, call `partner.set_membership` with `{id, endedAt, evidence}` once that time has passed. A date still ahead is refused. Its contacts lose access, new customers earn it nothing and what it has earned stays owed. Customers it brought who first paid before `endedAt` still earn for it until their last month under its terms. One who had not paid by then earns it nothing. If the agreement ends that too, add `laterPayments: "none"`. Payments from `endedAt` on then earn it nothing, and an earlier payment still earns, however late you record it. What was already posted stays owed. Check with the partner first which of the two you agreed. For a partner who already left, send its same `endedAt` with `laterPayments`, and `"earn"` to undo it. Then run `commission.reconcile`. The report names such payments as `after_partner_left`.
 
@@ -626,6 +633,33 @@ reposting is needed.
 3. Use `claim.draft` for preparation. Use `claim.record` for an evidenced introduction or registration. Include the source ID, customer, offering, partner ID, original actor, occurrence time and evidence. With separate signed sponsorship a named sales contact could submit through its own `rattan:claim:manage` grant. Use the recipient's own `partnerId` and `actor` email. Finance and competing contacts cannot submit those claims. A company agent can record prior evidence with the original submitter, who can be any contact of that partner, and add evidenced milestones. A partner's own entry counts from when it was entered, whatever date it gives. It earns nothing once a payment of that customer was on file, also when that payment is recorded again or an older one is added later, and a rival's claim that was entered or evidenced sooner ranks ahead. `claim.explain` shows that time as `countsFrom`. When the company holds evidence of the earlier introduction, it records the introduction itself under a new ID and runs `claim.resolve` again. For an authorised introduction, the agent checks sharing permission, prepares the disclosure, sends through the permitted channel and checks its outcome.
 4. After qualification, deliver to the authorised CRM. Use `claim.link_crm` with the matching external and read-back references and distinct delivery and read-back evidence. A win is a milestone. A collected payment is separate.
 5. For attribution, use `tracking.observe` with kind `destination`, a permitted HTTPS product URL and evidence. Issue a link through `tracking.issue` and share its `href`. Register a provider-observed code with kind `code` before `tracking.map_code`. For a verified checkout record its kind, ID, sale ID, timestamp, evidence and code or first-party link reference. When a buyer came by one partner's link and used another's code, send both in one record, because the terms decide which earns. If only one was recorded, observe the sale again with the other and the same `occurredAt`, then repeat `tracking.inspect`, `claim.resolve` and `commission.reconcile`. The credit moves and money already posted to the first partner is taken back. If a recorded code or link is wrong, send the whole right checkout with the same `saleId` and `occurredAt`, new evidence and a `reason`, then repeat the same three calls. The record keeps what stood there before. `alreadyInPayouts` names what of that sale is already listed or paid. Money that went out stays out and comes off the first partner's later payouts. The right partner's share is withheld as `collection-reserved` until that sum has come off, or the payment is recorded as failed or returned, so tell the owner. A click requires consent and an observed click time. Inspect the sale with `tracking.inspect`. The redirect sets no browser storage.
+
+### Check earlier credit across two products
+
+After updating from v0.1.35, look for partners who accepted a new version or a
+second product. Compare their acceptances and effective dates with checkouts,
+introductions and payments for **both** products, including sales left without
+credit. The update itself posts nothing. For example, if a partner accepted
+15% for new payroll customers after earning 20%, then accepted 10% for tax,
+the partner earns 15% on a new payroll buyer using the old code. A renewal
+for an earlier payroll customer still earns 20% within its term. A new tax
+sale earns 10%.
+
+1. Start with `rattan.report.run` and `rattan.claim.explain`. Check the original
+   evidence even if there is no warning. A decision already credited can stand.
+   Check any manual correction with the owner before changing it.
+2. For each verified checkout run `rattan.tracking.inspect({saleId})` again.
+   It can replace an uncredited claim made under superseded terms. A link
+   issued too late cannot supply missing evidence. Leave the sale unattributed
+   if no other eligible evidence exists.
+3. Run `rattan.claim.resolve({saleId})` for each affected first payment and
+   renewal, including introductions. Check the customer, offering and claim
+   before posting. Use the current revision and a fresh write key at each step.
+4. Check `rattan.commission.preview({})`, then `rattan.commission.reconcile({})`
+   once for the open sales. Check `issues` and `rattan.commission.explain`
+   against each rate, refund and past receipt. Reconcile differences only.
+   A $25 refund on a $100 sale at 15% leaves $11.25. Keep any settlement
+   already recorded and hold disputed amounts out of payment.
 
 ### Refuse credit for a partner's own business
 

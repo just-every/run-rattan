@@ -8,7 +8,7 @@ Three things matter most:
 - **After going back, count on the agent standing still until the owner sends the company policy again**, by pressing Pause in the Business and lifting it, or by saving the policy. A return to v0.1.21 or earlier always needs it. From v0.1.35 to v0.1.34 the agent went on without it in our trial.
 - **The way back is the older version on the same store.** It keeps what was recorded since. If the store itself has to go back, use the restore point, within the days Cloudflare keeps it. Everything recorded after that point is then gone. The saved copy is a way back only when none of its lines is too long, which [the runbook](../OPERATIONS.md#back-up-the-deployed-database) shows how to check.
 
-The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a month of invented records, forward, back and forward again. Partners, balances, paid statements, links, open invitations and sign-ins came through. Going back was also tried to v0.1.29, v0.1.28 and v0.1.22, and from v0.1.35 to v0.1.34 and forward again. A hosted copy has not been tried.
+The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a month of invented records, forward, back and forward again. Partners, balances, paid statements, links, open invitations and sign-ins came through. Going back was also tried to v0.1.29, v0.1.28 and v0.1.22, and from v0.1.35 to v0.1.34 and forward again. Local trials also went from v0.1.35 to v0.1.36, back and forward again with an active programme and one already returned. A hosted copy has not been tried.
 
 ## Before you start
 
@@ -48,22 +48,34 @@ Then open a partner statement at `/app`, a partner’s link and one call of the 
 | v0.1.34 | An introduction that a partner enters itself counts from when it was entered. Earlier decisions stand until they are made again. | Agent looks under **Look once, after the update** in the [changelog](../CHANGELOG.md#0134--2026-12-23), owner decides |
 | v0.1.34 | A payout waits while a refund or dispute of that partner is not counted. The reason names the call that clears it. | Agent |
 | v0.1.35 | A request stays open while other entries are made, and ends only when a yes would do something else. An introduction recorded under affiliate terms and a checkout with a link nobody issued are refused. An existing grant for `rattan.partner.set_membership` now also covers whether a partner who left earns on later payments. | Agent, and the owner checks who holds that grant |
+| v0.1.36 | Links and codes follow accepted terms for each product. A programme returned on v0.1.35 needs another call to close later links and recover the lists. | Agent follows the checks below with the owner before paying |
 
 An update sends no message to partners or customers, pays nothing and posts no commission. Commission that comes out of its hold later does so on the agreed day, as before.
+
+### From v0.1.35 to v0.1.36
+
+There is no new migration or grant. Keep the pinned tools and lockfile. Have the owner decide outstanding requests before the switch, including a pending return. Save the four original return fields and the transfer references privately. After updating, refresh the tool list and do these checks before the next payment.
+
+1. For a programme still here, check active affiliates whose only links were hosted by the old tool. [Issue any missing replacements](move-in.md#4-run-the-next-week) now. A later link cannot prove an earlier checkout. Compare refunds already deducted from a later transfer with its settlement rows before deducting anything.
+2. [Check both products](programme.md#check-earlier-credit-across-two-products) for partners who changed terms. Publication alone leaves even new sales on the prior agreement. Look for missed credit, then run `rattan.tracking.inspect` on verified checkouts, `rattan.claim.resolve` for the affected sales and renewals and `rattan.commission.reconcile`. Check the amounts against earlier settlements.
+3. For a programme **already returned** on v0.1.35, [repeat the return](move-in.md#go-back) with the same `migrationId`, `rollbackCutoff`, `rollbackEvidence` and `fundingEvidence`. Use the current `revision` and a new `idempotency_key`. This expires later links and codes at the original cutoff. Check the owner’s answer, then use the fresh `sinceCutover` lists. Keep leavers inactive, suppress mail and hold every unconfirmed transfer on both sides, even when included in `owed`. Check sales since the cutoff for credit recorded in both tools. Settle discrepancies with the owner before allowing one side to pay.
 
 ## Go back
 
 A version’s own undo note covers one step only. Over several versions do this, in this order. Putting a Worker of v0.1.28 or earlier back alone is **not enough** once v0.1.29 or later has recorded anything: every page, partner link and payment notice then fails until step 3 is done. Nothing is overwritten by that.
 
 1. While the newer version still runs, have the owner answer every waiting request, and [export each statement](programme.md#export-one-prepared-batch) prepared since the update. A yes given after the return runs nothing.
-2. Close writes and note a restore point.
+
+   **Before restoring signed v0.1.35**, save the latest return lists and withdraw every outstanding offer for returned programmes, including offers to new partners and those shown as `revoked` only because of the return. Use `rattan.partner.invite` with `{id, withdraw: true, evidence}` for each, then verify `withdrawn` with `rattan.partner.read`. Otherwise v0.1.35 can reopen them. Keep transfers with unknown outcomes reserved. Undoing the software does not reverse a programme return.
+2. Close writes, drain old writers and note a restore point.
 3. **Going to v0.1.28 or earlier:** run `scripts/whole-programme.mjs` from the newer checkout, before you leave it. Its first lines give the three commands. On your own computer use `--local` in place of `--remote`. It adds one revision that older versions can read and changes none. It works while the whole programme is under 2,000,000 bytes. Past that, only the backup from before the update goes back, without anything recorded since.
-4. Install the old version with the same keys on the same store. Leave the new tables and migrations in place.
+4. Install the signed old version with matching source and the same keys on the same store. Leave the schema, migration journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations in place. Never replay an approval or reset usage.
 5. **Going to v0.1.21 or earlier:** the old version refuses to renew the policy that the newer one stored (`policy_stale`), and the agent stops within five minutes. The owner presses Pause in the Business and then lifts it, or saves the policy again. A newer signature works at once.
-6. Open a partner statement and a partner’s link before you open writes.
+6. Check a statement, a working partner link, Pause, Stop, withdrawal and settlement evidence before any separately authorised reopening. A returned link can give **404** on v0.1.35. Check the old tool’s routes and keep its partners out of Rattan payouts.
 
 | Going back past | What the old version cannot do with work done since |
 | --- | --- |
+| [v0.1.36](../CHANGELOG.md#0136--2026-12-24) | Keep accepted versions separate across products or close offers on return. Avoid issuing links or invitations for returned partners. Do not resolve multi-product or changed-terms claims there. Hold affected postings and payouts until back on v0.1.36, then repeat the credit and return checks above for activity in between. |
 | [v0.1.35](../CHANGELOG.md#0135--2026-12-23) | Know that later payments earn a partner who left nothing, that a checkout was corrected, or the terms with an introduction, then a code, then a link. For those partners and sales, and for a payment recorded again or added later, do not run `rattan.claim.resolve`, `rattan.commission.reconcile` or `rattan.payout.prepare`. Export a payment that was recorded with `paid` before its waiting time was over. After you return to v0.1.35, run `rattan.tracking.inspect`, `rattan.claim.resolve` and `rattan.commission.reconcile` for the sales recorded meanwhile. |
 | [v0.1.34](../CHANGELOG.md#0134--2026-12-23) | Hold a payout for a refund or dispute that is not counted, name a payment recorded twice, or count a partner’s own introduction from when it was entered. Prepare no payout and do not run `rattan.claim.resolve`. |
 | [v0.1.33](../CHANGELOG.md#0133--2026-12-23) | Tell the owner about a new request. Look at **Agents** yourself. |

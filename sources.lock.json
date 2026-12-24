@@ -84,7 +84,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e8b4a8666c55d813941f23279424a575b0bc4ba55c81044c246530c7df0495c1",
+      "sha256": "0d5a35d094868e0b3921cfba38bc5a1c1f9a05d60c0fc73fed1a5eefd3eef014",
       "executable": false
     },
     "CONTRACT.md": {
@@ -112,7 +112,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "f7c87a2b784bdb31ad029ad036b0b3a9b68b44ecef099bec2aa2c09a127d56ae",
+      "sha256": "2248058e34cc13bb3365a25817fa4009ac9782bf79f8d1d0be10b10e847d8f03",
       "executable": false
     },
     "docs/overview.md": {
@@ -124,7 +124,7 @@
       "executable": false
     },
     "docs/programme.md": {
-      "sha256": "5bfe27228c6c1762cd6aeec767392c1d43bf7904b8116bfae4d3b10f78285a40",
+      "sha256": "39d01031c267ffe01b8ebe0acef1b0cf1eb48cca2ea4a00bef0243844cf5eb9e",
       "executable": false
     },
     "docs/site.json": {
@@ -136,7 +136,7 @@
       "executable": false
     },
     "docs/updating.md": {
-      "sha256": "f5d88099523adab47494428ce7bf0758245d5ef3f459ee7333ae505d1cb8b560",
+      "sha256": "16184f39a986d474c04cf746098370d3edc47266e41c9de52607a05dae7fb193",
       "executable": false
     },
     "edition.json": {
@@ -276,7 +276,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "9e90442842aabb40769c32ecd29acb04ecc7639353c70e3f203bf9ed54091958",
+      "sha256": "bb5d8171efa3809938fd9d7be4a3c73079d0999f22271aa07fd8560d04461842",
       "executable": false
     },
     "packaging.json": {
@@ -412,7 +412,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b24f8388797132f9ea22e0bf71919a0a81c04d53bc09115386300afda56278dd",
+      "sha256": "d338169e1b6189333e9a1433c4a7e830c5cf0e8446f94ccae9e0b51a25e2c6ed",
       "executable": false
     },
     "rer-project.json": {
@@ -600,7 +600,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "38ef6ad940e315addd181eb7b4e685f3268fd84033ef13b2d8389c1da7281c52",
+      "sha256": "b86034c7ef57f968131dd958b26c875339e3cd2220c8b15da49235c15f8645cc",
       "executable": false
     },
     "src/auth.server.ts": {

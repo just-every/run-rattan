@@ -1,5 +1,25 @@
 # Rattan changes
 
+## 0.1.36 · 2026-12-24
+
+A partner who accepts terms for a second product keeps earning on the first. Links and codes still work when the rate changes. Earlier customers keep their terms. The partner still earns the old rate on new referrals until it accepts the new terms and they take effect. A change of level can still change earnings on existing customers.
+
+A request to post commissions stays open when a ruling on a renewal confirms the same claim and amount. A payment that changes the posting ends that request. The owner can also see when a partner earns nothing on a payment after leaving and what excluding a self-referral or an existing opportunity will do.
+
+### Check before the next payout
+
+1. **Moving in.** Check `needsNewLink` for active affiliates losing their only links. Issue replacements at cutover. Never apply a later link to an earlier checkout. Without other qualifying evidence, leave the sale unattributed. If the old tool deducted a refund from a later transfer, include the refund’s full negative settlement once on that transfer. Compare the sum with finance.
+2. **Already here.** Earlier decisions stay on file. [Check both products](https://github.com/just-every/run-rattan/blob/v0.1.36/docs/programme.md#check-earlier-credit-across-two-products), especially sales left without credit after a change of terms. Run `rattan.tracking.inspect` on each affected checkout, `rattan.claim.resolve` for each sale and renewal, then `rattan.commission.reconcile`. Compare the adjustments with past receipts. Keep settled money settled.
+3. **Already back at the old tool on v0.1.35.** Repeat `rattan.migration.rollback` with the original `migrationId`, `rollbackCutoff`, `rollbackEvidence` and `fundingEvidence`, current revision and a fresh write key. This closes links and codes issued since the move and gives fresh [return lists](https://github.com/just-every/run-rattan/blob/v0.1.36/docs/move-in.md#go-back). The old key retrieves the old answer.
+
+The owner’s return request shows current balances, transfers already sent, who left and who wants no mail. Wait for execution. Keep everyone in `ended` inactive, including those who left before the move (`leftBefore`). Suppress `noContact` before enabling mail. Hold `onTheWay` even though it counts in `owed`. Record verified outcomes with `rattan.payout.record_receipts` and refresh the lists. Match `corrected`, `newTerms`, `newLinks` and paid receipts in the old tool before it pays anyone. A returned link can still open the page but earns nothing here. Open offers for returned partners close.
+
+### Update and undo
+
+No new migration or grant. [Back up the database](https://github.com/just-every/run-rattan/blob/v0.1.36/OPERATIONS.md#back-up-the-deployed-database), note the restore point, answer waiting requests, close writes and drain old writers. Refresh the tool list after updating. Follow [Update Rattan](https://github.com/just-every/run-rattan/blob/v0.1.36/docs/updating.md) for each version crossed. From v0.1.33 or earlier also do the three checks under v0.1.34. See v0.1.35 for earlier limits on imports, corrections and settlement. The trials used invented records on a local store. Compare real exports before switching. Rattan sends no payment.
+
+To undo, have the owner answer pending requests. Export statements and save the return lists. Withdraw every outstanding offer for returned programmes with `rattan.partner.invite` and `{id, withdraw: true, evidence}`, even if the return shows it as revoked. Otherwise it can reopen. Drain writers and restore signed v0.1.35 with matching source and keys on the same store. Returned links may give 404. Keep mail stops and transfer holds. Do not resolve multi-product or changed-terms claims or post or pay against them there. Repeat the checks above when back on v0.1.36.
+
 ## 0.1.35 · 2026-12-23
 
 This version has every mend of 0.1.34 and the new work below. Coming from 0.1.33 or earlier, do the three checks under **Look once, after the update** in 0.1.34 too.
