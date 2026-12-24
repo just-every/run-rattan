@@ -35,17 +35,30 @@ function agreements(book: Book, partner: Partner): Agreed[] {
   return agreed
 }
 
-/** The terms a membership had at one instant. */
-export function termsInForce(book: Book, partner: Partner, at: string): string {
+type Kind = Pick<Terms, 'track' | 'offering'>
+
+/** Terms for another product or track stand beside the ones a partner has and replace nothing. */
+function ofKind(book: Book, agreed: Agreed[], { track, offering }: Kind): Agreed[] {
+  const same = new Set(book.terms.filter(row => row.track === track && row.offering === offering).map(row => row.id))
+  return agreed.filter(row => same.has(row.termsId))
+}
+
+const inForce = (agreed: Agreed[], at: string) => agreed.filter(row => row.from <= time(at)).at(-1) ?? agreed[0]
+
+/** The terms a membership had at one instant. With a kind, its terms for that product and track if it has any. */
+export function termsInForce(book: Book, partner: Partner, at: string, kind?: Kind): string {
   const agreed = agreements(book, partner)
-  return (agreed.filter(row => row.from <= time(at)).at(-1) ?? agreed[0]!).termsId
+  return (kind && inForce(ofKind(book, agreed, kind), at) || inForce(agreed, at)!).termsId
 }
 
 /** Versions the partner accepted after the first one. Only customers brought from that day on earn under them. */
 export function acceptedLater(book: Book, partner: Partner) {
   const changes = termsChanges(book, partner.id), agreed = agreements(book, partner)
-  return agreed.flatMap(({ termsId, at, from }, i) => i === 0 || changes.some(change => change.termsId === termsId && change.changedAt === at) ? []
-    : [{ previousTermsId: agreed[i - 1]!.termsId, termsId, from: new Date(from).toISOString() }])
+  return agreed.flatMap(({ termsId, at, from }, i) => {
+    if (i === 0 || changes.some(change => change.termsId === termsId && change.changedAt === at)) return []
+    const own = book.terms.find(row => row.id === termsId)
+    return [{ previousTermsId: own && ofKind(book, agreed.slice(0, i), own).at(-1)?.termsId || null, termsId, from: new Date(from).toISOString() }]
+  })
 }
 
 /** When the partner joined. Accepting another version later keeps that day. */
@@ -66,11 +79,19 @@ export function rateTermsId(changes: TermsChange[], claim: Claim, paidAt: string
   }).at(-1)?.termsId ?? own
 }
 
+/** Whether these were the partner's terms for their product and track at one instant, or it had others by then. */
+export function agreedAt(book: Book, partner: Partner, own: Terms, at: string): 'yes' | 'not-yet' | 'others' {
+  const agreed = agreements(book, partner), same = ofKind(book, agreed, own), had = same.length ? same : agreed
+  const joined = had.some(row => time(row.at) <= time(at))
+  if (inForce(had, at)!.termsId === own.id) return joined ? 'yes' : 'not-yet'
+  // A dated claim keeps its original terms when a later acceptance replaced them.
+  return joined ? 'others' : 'yes'
+}
+
 /** A link or code shared under earlier terms goes on under the ones the partner has when it is used. Terms for something else keep their own links. */
 export function linkTermsId(book: Book, partner: Partner, termsId: string, usedAt: string): string {
-  if (!agreements(book, partner).some(row => row.termsId === termsId)) return termsId
-  const own = book.terms.find(row => row.id === termsId), inForce = book.terms.find(row => row.id === termsInForce(book, partner, usedAt))
-  return own && inForce && own.track === inForce.track && own.offering === inForce.offering ? inForce.id : termsId
+  const own = book.terms.find(row => row.id === termsId)
+  return own && agreements(book, partner).some(row => row.termsId === termsId) ? termsInForce(book, partner, usedAt, own) : termsId
 }
 
 /** Whether a link or code claim names terms its partner no longer had when the link or code was used. */

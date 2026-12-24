@@ -1,6 +1,6 @@
 import { correctedAmounts } from '../billing/corrections.ts'
 import { paymentRecordedAt } from '../billing/recorded.ts'
-import { claimTermsId, joinedAt, termsChanges, termsInForce } from '../membership/levels.ts'
+import { agreedAt, claimTermsId, termsChanges } from '../membership/levels.ts'
 import { precedences, type Book, type Claim, type Data, type Decision, type Fact, type Terms } from '../model.ts'
 import { withdrawnClaims } from '../tracking/correction.ts'
 import { sameSubject } from './near.ts'
@@ -159,12 +159,12 @@ function assess(
     || !(isNamed(claim) || claim.kind === 'link' || claim.kind === 'code')) {
     return { status: 'excluded', reason: 'The offering or claim kind is outside the assigned terms.' }
   }
-  const inForce = termsInForce(book, partner, claim.occurredAt)
-  if (effective > claimTime || (inForce === terms.id && time(joinedAt(book, partner)) > claimTime)) {
+  const agreed = agreedAt(book, partner, terms, claim.occurredAt)
+  if (effective > claimTime || agreed === 'not-yet') {
     return { status: 'excluded', reason: 'The assigned terms were not effective and accepted at the claim time.' }
   }
-  // A dated claim retains its original terms when a later acceptance replaces them.
-  if (inForce !== terms.id && accepted <= claimTime) {
+  // What an earlier version already credited goes on as it was.
+  if (agreed === 'others' && !book.decisions.some(row => row.claimId === claim.id)) {
     return { status: 'unresolved', reason: 'The recorded acceptance does not establish the assigned terms.' }
   }
   if (ended <= saleTime) {

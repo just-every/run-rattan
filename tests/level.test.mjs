@@ -165,6 +165,14 @@ test('Partners who accept new terms keep their links and codes, and only new cus
   assert.equal((await s.run('claim.resolve', { saleId: 'stuck' })).claimId, again.claimId)
   await s.run('commission.reconcile', {})
   assert.equal(s.earned('stuck'), 4000)
+
+  // Terms for another product stand beside these, so the same link goes on earning the same share.
+  await s.run('programme.publish', { ...links, id: 'tax', programme: 'tax', offering: 'tax', rateBps: 1000 })
+  await s.run('partner.invite', { id: 'offer-tax', partnerId: 'ada', name: 'Ada', email: 'ada@example.com', role: 'finance', termsId: 'tax', expiresAt: '2026-09-20T00:00:00Z' })
+  await s.run('partner.record_acceptance', { inviteId: 'offer-tax', termsId: 'tax', evidence: 'assent/tax' }, ada)
+  s.now = '2026-09-10T09:00:00Z'
+  await buy('beside', 'cus_beside', '2026-09-01T10:00:00Z', { code: 'ADA15' })
+  assert.equal(s.earned('beside'), 4000)
 })
 
 test('A change of level needs its evidence and order, and an offer of the old terms cannot undo it', async () => {

@@ -139,7 +139,7 @@ function submit(book: Book, input: Data, ctx: Context, draft: boolean): Data {
   if (existing && (existing.partnerId !== partnerId || existing.actor !== actor)) {
     throw new Error('Claim ID is already in use')
   }
-  const termsId = previous?.termsId ?? termsInForce(book, partner, occurredAt ?? ctx.now)
+  const termsId = previous?.termsId ?? termsInForce(book, partner, occurredAt ?? ctx.now, { track: 'agency', offering })
   if (value(input, 'termsId') !== undefined && text(input, 'termsId') !== termsId) {
     throw new Error('termsId does not match the membership terms')
   }
