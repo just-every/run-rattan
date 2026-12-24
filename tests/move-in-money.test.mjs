@@ -104,7 +104,12 @@ test('Going back lists exactly what the old tool missed and pays no moved partne
   await s.run('commission.reconcile', {})
   const [first] = live.awaitingIncumbent
   await s.run('payout.record_receipts', { id: 'old-tool-paid', batchId: first.batchId, status: 'settled', cents: first.cents, evidence: first.evidence, occurredAt: '2031-11-02T15:00:00Z' })
+  await s.run('partner.invite', { id: 'late-offer', partnerId: partner.id, name: partner.name, email: 'late@example.test', role: 'finance', termsId: partner.termsId, expiresAt: '2031-11-10T00:00:00Z' })
+  const offer = async () => (await s.run('partner.read', { inviteId: 'late-offer' })).source.status
+  assert.equal(await offer(), 'open')
   const { sinceCutover } = await s.rollback()
+  // Nothing more is paid here, so nobody can accept an offer that is still out.
+  assert.equal(await offer(), 'revoked')
   assert.deepEqual(sinceCutover.payments.map(row => [row.id, row.partnerId]).sort(), [['ch_new', partner.id], ['re_late', s.rows.claims.find(row => row.id === sold.claimId).partnerId]])
   // The old tool made that payment itself.
   assert.deepEqual(sinceCutover.receipts, [])
