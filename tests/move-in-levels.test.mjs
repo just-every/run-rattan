@@ -88,6 +88,7 @@ test('Going back names what each payment earned here, who changed level and who 
   // Terms for another product since then leave her sale here.
   s.book.terms.push({ ...s.book.terms.find(row => row.id === 'silver'), id: 'other', programme: 'other', offering: 'hr' })
   s.book.partners.find(row => row.id === 'wren').termsId = 'other'
+  await s.run('partner.set_membership', { id: 'marlow', endedAt: '2027-08-01T09:00:00Z', laterPayments: 'none', evidence: 'letter/marlow' })
   const back = { migrationId: 'move', rollbackCutoff: '2027-08-01T09:00:00Z', rollbackEvidence: 'old/on', fundingEvidence: 'owner/old' }
   // The owner is asked with what is owed on that day, not with the sums agreed at the switch.
   const asked = await requestWords('migration.rollback', '', { book: s.book, data: back, ctx: { actor: 'owner@example.test', role: 'owner', now: s.now, origin: 'https://rattan.test' } })
@@ -104,6 +105,8 @@ test('Going back names what each payment earned here, who changed level and who 
   assert.deepEqual(sinceCutover.newTerms, [{ partnerId: 'marlow', partnerName: 'Marlow', previousTermsId: 'silver', previousRateBps: 1500, termsId: 'silver-12', rateBps: 1200, from: '2027-08-15T00:00:00.000Z' }])
   // What was unpaid at the move and the one payment that earned since.
   assert.deepEqual(sinceCutover.owed, [{ partnerId: 'marlow', partnerName: 'Marlow', owedCents: 27930 + 1500, leftThereCents: 0 }])
+  // The old tool goes on crediting a partner who left here, so the list names it.
+  assert.deepEqual(sinceCutover.ended, [{ partnerId: 'marlow', partnerName: 'Marlow', endedAt: '2027-08-01T09:00:00Z', laterPayments: 'none' }])
 })
 
 test('A refund inside the hold moves in as the old tool shows it, still held', async () => {
