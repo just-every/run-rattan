@@ -45,10 +45,9 @@ export function reportFilters(book: Book, input: Data, ctx: Context) {
         && contact.email.trim().toLowerCase() === email))))) {
     throw new Error('Report access denied')
   }
-  if (!input || typeof input !== 'object' || Array.isArray(input)
-    || Object.keys(input).some(key => !['partnerId', 'mode', 'start', 'end', 'outcomesThrough'].includes(key))) {
-    throw new Error('Invalid report filters')
-  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid report filters')
+  const known = ['partnerId', 'mode', 'start', 'end', 'outcomesThrough'], unknown = Object.keys(input).find(key => !known.includes(key))
+  if (unknown !== undefined) throw new Error(`Invalid report filters. Unexpected ${JSON.stringify(unknown.slice(0, 40))}. The filters are ${known.join(', ')}`)
 
   const partnerId = Object.hasOwn(input, 'partnerId') ? input.partnerId : ctx.partnerId
   if ((partnerId !== undefined && !nonblank(partnerId)) || (!company && partnerId !== ctx.partnerId)) {

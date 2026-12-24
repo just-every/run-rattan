@@ -199,6 +199,7 @@ test('invalid filters fail closed and CSV encodes text formulas, quotes and mult
     { start: '2026-01-11', end: '2026-01-10' }, { end: '2026-01-01T24:00:00Z' },
     { start: '2030-01-01' }, { end: '2026-01-31\n' },
   ]) assert.throws(() => run(book, input), /Invalid report|starts after/)
+  assert.throws(() => run(book, { data: { mode: 'live' } }), /Unexpected "data"\. The filters are partnerId, mode, start, end, outcomesThrough$/)
   book.facts[0].evidence = ' \t\u200B=HYPERLINK("example")\nnext'
   const { csv } = exportReport(book, jan)
   assert.ok(csv.includes('"\' \t\u200B=HYPERLINK(""example"")\nnext"'))
