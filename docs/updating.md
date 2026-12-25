@@ -49,6 +49,7 @@ Then open a partner statement at `/app`, a partner’s link and one call of the 
 | v0.1.34 | A payout waits while a refund or dispute of that partner is not counted. The reason names the call that clears it. | Agent |
 | v0.1.35 | A request stays open while other entries are made, and ends only when a yes would do something else. An introduction recorded under affiliate terms and a checkout with a link nobody issued are refused. An existing grant for `rattan.partner.set_membership` now also covers whether a partner who left earns on later payments. | Agent, and the owner checks who holds that grant |
 | v0.1.36 | Links and codes follow accepted terms for each product. A programme returned on v0.1.35 needs another call to close later links and recover the lists. | Agent follows the checks below with the owner before paying |
+| v0.1.37 | An unclear send or save reads as unclear, with `uncertain: true`. Sending the same sign-in form again mails nobody twice. | Agent records an offer’s delivery as `unknown` before it sends |
 
 An update sends no message to partners or customers, pays nothing and posts no commission. Commission that comes out of its hold later does so on the agreed day, as before.
 
@@ -75,6 +76,7 @@ A version’s own undo note covers one step only. Over several versions do this,
 
 | Going back past | What the old version cannot do with work done since |
 | --- | --- |
+| [v0.1.37](../CHANGELOG.md#0137--2026-12-25) | Say that a send or save is unclear. It can say refused after a save that worked, and the same sign-in form sent again mails the partner again. Check the record before repeating anything. |
 | [v0.1.36](../CHANGELOG.md#0136--2026-12-24) | Keep accepted versions separate across products or close offers on return. Avoid issuing links or invitations for returned partners. Do not resolve multi-product or changed-terms claims there. Hold affected postings and payouts until back on v0.1.36, then repeat the credit and return checks above for activity in between. |
 | [v0.1.35](../CHANGELOG.md#0135--2026-12-23) | Know that later payments earn a partner who left nothing, that a checkout was corrected, or the terms with an introduction, then a code, then a link. For those partners and sales, and for a payment recorded again or added later, do not run `rattan.claim.resolve`, `rattan.commission.reconcile` or `rattan.payout.prepare`. Export a payment that was recorded with `paid` before its waiting time was over. After you return to v0.1.35, run `rattan.tracking.inspect`, `rattan.claim.resolve` and `rattan.commission.reconcile` for the sales recorded meanwhile. |
 | [v0.1.34](../CHANGELOG.md#0134--2026-12-23) | Hold a payout for a refund or dispute that is not counted, name a payment recorded twice, or count a partner’s own introduction from when it was entered. Prepare no payout and do not run `rattan.claim.resolve`. |

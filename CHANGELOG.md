@@ -1,5 +1,22 @@
 # Rattan changes
 
+## 0.1.37 · 2026-12-25
+
+When it is unclear whether a mail left or a record was saved, Rattan now says so. Before, it could say that the call was refused and ask to send it again.
+
+This touches companies that give partners sign-in access, and those whose agents deliver offers and handoffs themselves. It was found in tests with invented data, and no live case is known.
+
+- **Sign-in access.** Sending the same form again no longer mails the partner a second time. When the mail service gives no clear answer, the page says that arrival is not confirmed. When it refuses outright, you still get the link to pass on by hand.
+- **Offers and handoffs.** After a save that may have worked, the agent reads `uncertain: true`: do not send again, check the record and the sending service, and tell the owner. A repeated call no longer returns a handoff the owner approved, or an offer already recorded as `unknown`.
+- **Payments.** When the saving of a receipt is unclear, Rattan says that the money may have left. Ask finance before anybody pays again. Rattan itself moves no money.
+- **Your yes.** When the result of an approved request is unclear, the page says that it may have taken effect, not that it was refused.
+
+What an agent does. Before it delivers an offer, it records the delivery as `unknown`, then as `sent` or `failed`. Without that first step an offer can still be handed out twice.
+
+Limits. Two people who press **make a new link** in the same instant can still cause two mails. A verified handoff still returns its packet when its key is repeated. No real mail service was used in the tests.
+
+There is no migration or new permission. Answer waiting requests, back up and update. To go back, run v0.1.36 on the same store: it can again say refused after a save that worked.
+
 ## 0.1.36 · 2026-12-24
 
 A partner who accepts terms for a second product keeps earning on the first. Links and codes still work when the rate changes. Earlier customers keep their terms. The partner still earns the old rate on new referrals until it accepts the new terms and they take effect. A change of level can still change earnings on existing customers.
