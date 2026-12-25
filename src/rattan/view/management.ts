@@ -1,6 +1,6 @@
 import type { Batch, Book, Context } from '../model.ts'
 import { receivedCents } from '../payout/received.ts'
-import type { SignIn } from '../membership/sign-in.ts'
+import type { Access } from '../membership/sign-in.ts'
 import { contact, giveTogether, signIn } from './access.ts'
 import { records, acceptanceFor } from '../membership/records.ts'
 import { withdrawal } from '../membership/withdraw.ts'
@@ -12,7 +12,7 @@ import { backNote } from './balances.ts'
 import { link, names } from './ledger.ts'
 import { rate, termLink } from './timeline.ts'
 
-export function partners(book:Book,ctx:Context,access:ReadonlyMap<string,SignIn>=new Map()){
+export function partners(book:Book,ctx:Context,access:ReadonlyMap<string,Access>=new Map()){
   const labels=names(book)
   const list=book.partners.map(p=>{
     const t=book.terms.find(t=>t.id===p.termsId)

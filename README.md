@@ -2,6 +2,10 @@
 
 Show every partner how they earned it. Trace competing referrals through a collection, refunds, commission and external settlement evidence. One installation belongs to one company. Rattan has no transfer button or payment credentials.
 
+```sh
+curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-rattan
+```
+
 ## Open a statement
 
 Use Node 22.20 and the pinned pnpm. In the project directory run `pnpm install --frozen-lockfile`, then `pnpm exec rer dev`. Open the private `RER_OPEN` link in the terminal. Keep that link out of messages and logs. When finished, run `pnpm exec rer dev --stop`.

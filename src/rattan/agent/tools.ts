@@ -8,7 +8,7 @@ import { exportStatement, receiptEvidence } from '../settlement.ts'
 import { exportRevision, membershipRevision, offerRevision, payoutRevision } from '../revision.ts'
 import { changeSelector, changeUri } from './changes.ts'
 import { recipientSignIn } from '../membership/sign-in.ts'
-import { stale } from './answers.ts'
+import { maybeSent, stale, stoppedBefore } from './answers.ts'
 import { ended, heldCall, judge, type Verdict } from './held.ts'
 import { refusedData, wasAsked } from './refusal.ts'
 import { partnerRequestWords, requestWords } from './request/index.ts'
@@ -21,6 +21,8 @@ import { disputeRead } from './disputes.ts'
 import { listDisputes } from '../decision/disputes.ts'
 import { caseRead } from './cases.ts'
 import { listCases } from '../actions/cases.ts'
+import { attemptState } from '../actions/index.ts'
+import { deliveryHistory } from '../membership/index.ts'
 import { feed } from '../actions/feed.ts'
 import { HELD_ARGUMENT_BYTES } from '../../modules/agent-door/held-payload.ts'
 import { ToolRefusal, type ClassAndFacts, type Person, type PeopleAdapter, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
@@ -28,7 +30,7 @@ import { withMoneyDisplay, type MoneyDisplay } from '../../modules/agent-door/pa
 import { commands as product } from '../commands.ts'
 import { eligibleAdmin, partnerTools, salesIntake } from './discovery.ts'
 import { companyScope, writeAuthority } from './authority.ts'
-import { type Admission, AuthorityChanged, Conflict, current, execute, payoutPreparation, programmeDigest } from '../store.ts'
+import { type Admission, AuthorityChanged, Conflict, Unconfirmed, current, execute, payoutPreparation, programmeDigest } from '../store.ts'
 import { isCompany, scope } from '../access.ts'
 import { Closed, type Book, type Context, type Data, type Commands } from '../model.ts'
 import { describe, facts, rosterMeasure } from './catalogue.ts'
@@ -76,7 +78,7 @@ const descriptions:Record<string,string>={
   'claim.record_dispute':'A partner submits its own evidence with data.partnerId, saleId, claimId and evidence (at most 2,000 characters), using its membership revision.',
   'claim.explain':'Inspect a decision by data.saleId. Company access includes disputes and competing claims. A company may instead pass only data.disputeRef from rattan.claim.disputes. Partners include their own partnerId.',
   'commission.explain':'Trace the basis and adjustments by data.saleId or lineId. Partner finance supplies its own partnerId and lineId.',
-  'partner.invite':'Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Finance sees earnings and statements. Sales submits referrals. A partner who is already here and accepts new terms keeps its links, codes and customers, and only customers who come after that earn under the new terms. Preparation sends nothing. Read recipientSignIn beside the result before delivering, because the offer opens only for a recipient who can sign in. Never deliver a link that comes with a warning. Record the observed delivery with the same id, deliveryStatus (sent, failed or unknown) and evidence. To take back an offer nobody accepted send only id, withdraw true and evidence. Respect delivery restrictions.',
+  'partner.invite':'Prepare an agreed offer with data.id, partnerId, name, email, role (sales or finance), termsId and future expiresAt (UTC). Finance sees earnings and statements. Sales submits referrals. A partner who is already here and accepts new terms keeps its links, codes and customers, and only customers who come after that earn under the new terms. Preparation sends nothing. Read recipientSignIn beside the result before delivering, because the offer opens only for a recipient who can sign in. Never deliver a link that comes with a warning. Before you send, record the same id with deliveryStatus unknown and evidence naming the channel, so that nobody else sends it too. Send once, then record sent or failed. If the outcome or its saving is unclear, it may have been sent: do not send again, read partner.read and the sending service, and tell the owner. To take back an offer nobody accepted send only id, withdraw true and evidence. Respect delivery restrictions.',
   'partner.set_membership':'To import an existing agreement supply data.id, name, termsId, acceptedAt (UTC), evidence and contacts (email and role sales or finance). For a partner that is already here, id, contacts and evidence are enough. This changes partner access. Never use an invitation or draft as acceptance evidence. When the agreement moves a partner to another level supply only id, termsId (the new level), changedAt (UTC) and evidence. Payments from then on earn the new rate, also from customers the partner already has. If only new customers should earn it, use partner.invite with the new termsId instead. Then run commission.reconcile. When a partner leaves supply only id, endedAt (UTC, once that time has passed) and evidence. Later payments of customers who first paid before that day still earn for it, as its terms say. A customer it introduced who had not paid by then earns it nothing. If your agreement ends that too, add laterPayments "none": payments from endedAt on then earn it nothing, and what is already posted stays owed. For a partner who already left, send its same endedAt with laterPayments, and "earn" to undo it. Then run commission.reconcile. To judge an application instead supply applicationId, formId, partnerId, name, email, role, termsId, outcome (pending, approved or declined), evidence, and identityEvidence to approve. Approval gives no membership. Follow it with partner.invite using the same fields and applicationId.',
   'partner.read':'Inspect by data.partnerId, inviteId or applicationId. Company access includes acceptance evidence.',
   'partner.record_acceptance':'Retrieve your own native assent receipt by data.inviteId or applicationId and termsId. Only the named recipient can assent in person.',
@@ -93,7 +95,7 @@ const descriptions:Record<string,string>={
   'commission.reconcile':'Post commission entries under existing terms with empty data. Run claim.resolve for the sale first. If issues name a sale to resolve, run claim.resolve for it and reconcile again. If issues name a refund or dispute that is not counted, follow its reason first, because that partner’s payout waits for it. notices name sales that may be one payment recorded twice. They block nothing. Read back the resulting balances. An entry stays held until maturesAt. This makes no payment.',
   'payout.prepare':'Stage a statement with data.id, partnerId, mode and cutoff (UTC, not in the future). Entries in withheld carry the hold that stops them, such as immature or below-minimum. undecided names payments that point to this partner and are not in the sum, because nobody settled who earns them. Run claim.resolve and commission.reconcile for them first, or tell the owner that they are left out. If another partner claims a sale in it, alsoClaimed names them and why they do not earn it. notices name sales in it that may be one payment recorded twice. Tell the owner about both before anybody pays. If the money already left another way, such as a last bank transfer to a partner who has gone, add paid {cents, evidence, occurredAt} and leave out cutoff. That records the payment in the same step, also for commission that is immature or below-minimum, and for a balance the move left at the old tool. No transfer is made or authorised.',
   'payout.export':'Privately inspect one sensitive payout statement with only data.id, the current revision and a fresh idempotency_key. Requires separate company permission to inspect. Check mode, holds and prior receipts. No delivery, payment approval, transfer or change to paid status.',
-  'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. If the bank sends a settled transfer back, record status "returned" with that transfer’s same evidence, its whole settled amount and returnEvidence, the bank’s own line for the return. The same batch then owes it again. If money went out before you prepared its statement, prepare it with a cutoff no later than the transfer and record the real date. Policy measures the prepared batch even for partial evidence. This updates the ledger only. Never retry an unknown payment.',
+  'payout.record_receipts':'Record an observed external outcome with data.id, batchId, status, cents, evidence and occurredAt (UTC). Use incremental USD cents for settled events. If the bank sends a settled transfer back, record status "returned" with that transfer’s same evidence, its whole settled amount and returnEvidence, the bank’s own line for the return. The same batch then owes it again. If money went out before you prepared its statement, prepare it with a cutoff no later than the transfer and record the real date. Policy measures the prepared batch even for partial evidence. This updates the ledger only. If the outcome or its saving is unclear, the money may have left: do not pay again, read the batch and ask finance, and tell the owner.',
   'report.run':'Read clicks, claims, qualified enquiries, sales and adjustments. Supply mode and optional UTC start and end in data. Add outcomesThrough on or after end with both dates for a named referral cohort by programme, offering and partner. Trace first payments, renewals and refunds by saleId in commission.explain (company). Finance must include its own partnerId. ' +
     'Company only: add data.cohortPage {} with fixed past outcomesThrough for whole-cohort totals, coverage counts and paged details. ' +
     'Use cohortPage.limit (default 50, max 100) and nextOffset as cohortPage.offset with identical filters and top-level revision until null. Restart on change. The first page counts the full roster. Copy each continuation into cohortPage.continuation with unchanged limit and reader to count no additional partners that UTC day under the same policy. Withhold figures on partial reads. Feed completeness is unknown.',
@@ -279,6 +281,19 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         if(completed&&name==='claim.link_crm'&&Object.keys(data).length===1&&args.revision!==revision){
           throw stale(revision)
         }
+        // An earlier answer can still carry what was sent since. Never hand it out for a second send.
+        if(completed&&name==='partner.invite'&&data.deliveryStatus===undefined&&data.withdraw===undefined){
+          const delivered=deliveryHistory(book,String(data.id)).at(-1)?.status
+          if(delivered)throw maybeSent(`The delivery of this offer is recorded as ${delivered}, so this earlier answer no longer applies and it may already have been sent.`,
+            'Do not deliver it again. Read rattan.partner.read with data.inviteId, look at the sending service and tell the owner what you found.')
+        }
+        if(completed&&name==='handoff.assign'&&data.attemptId!==undefined){
+          const state=attemptState(book,data.caseId,data.attemptId)
+          // A held call hands its packet over when the agent first collects it. Any other has already answered once.
+          // A verified attempt is settled, and its key keeps returning the original receipt.
+          if(state&&state!=='verified'&&(state!=='reserved'||!await heldCall(ctx)))throw maybeSent(`Attempt ${JSON.stringify(data.attemptId)} was already handed out and is recorded as ${state}, so it may already have been sent.`,
+            'Do not dispatch it again. Read rattan.handoff.cases, verify the original attempt at the sending service, record what you find and tell the owner.')
+        }
         if(completed&&isCompany(context)){
           // The door validates admission against today's catalogue, then
           // evaluates the full original audit facts under current policy.
@@ -312,6 +327,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
             'Every amount must be a whole number of US cents. Nothing was saved.',{reason:'An amount is not a whole number of cents.',next:'Correct the amount and call again. The same idempotency_key still works.'})
           return measured
         }
+        const stopped=readOnly||completed?null:await stoppedBefore(ctx)
+        if(stopped)throw stopped
         try {
           if(args.revision!==revision)throw stale(revision)
           const {payout}=await verify(args,ctx,access)
@@ -406,7 +423,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         try {
           outcome=await execute(ctx.db,runCommands,name,data,context,!readOnly&&!exporting,proof||exporting?revision:snapshot,scoped,admission)
         } catch (e) {
-          if(e instanceof ToolRefusal)throw e
+          // The door keeps the key, so the same call cannot run twice, and says that the outcome is not known.
+          if(e instanceof ToolRefusal||e instanceof Unconfirmed)throw e
           if(e instanceof AuthorityChanged&&exporting)throw new ToolRefusal('forbidden',
             'Access or the verified preparation changed during export. No statement was returned.',
             {next:'Check the current grant and original batch evidence before requesting a fresh export.'})

@@ -1,9 +1,16 @@
 import { reportContext } from './report/withheld.ts'
 import { applyChanges, changesBetween, inParts, under, type Change } from './change.ts'
+import { ToolRefusal } from '../modules/agent-door/errors.ts'
 import { emptyBook, type Book, type Context, type Commands, type Data } from './model.ts'
 
 export class Conflict extends Error {}
 export class AuthorityChanged extends Error {}
+/** The save began and its answer never came. The records alone can tell whether it landed. */
+export class Unconfirmed extends Error {}
+const unconfirmed=(cause:unknown):never=>{
+  if (cause instanceof ToolRefusal) throw cause
+  throw new Unconfirmed('The answer to this save was lost, so it may or may not be recorded. Read the records before entering it again.',{cause})
+}
 export interface Admission { sql:string; bindings:(string|number|null)[] }
 interface AgentAdmission extends Admission {
   append(sql:string,bindings:unknown[],rest:D1PreparedStatement[]):Promise<D1Result>
@@ -178,8 +185,8 @@ export async function execute(db:D1Database, commands:Commands, name:string, inp
   // Keep revision uniqueness and the native checks in the guarded primary write.
   const [written]=admission
     ?[await admission.append(`${insert} WHERE ${admission.sql} AND ${start.sql} AND NOT EXISTS
-      (SELECT 1 FROM rattan_revisions WHERE revision=?) AND`,[...values,...admission.bindings,...start.bindings,revision+1],others)]
-    :await db.batch([db.prepare(`${insert} WHERE ${start.sql} ON CONFLICT(revision) DO NOTHING`).bind(...values,...start.bindings),...others])
+      (SELECT 1 FROM rattan_revisions WHERE revision=?) AND`,[...values,...admission.bindings,...start.bindings,revision+1],others).catch(unconfirmed)]
+    :await db.batch([db.prepare(`${insert} WHERE ${start.sql} ON CONFLICT(revision) DO NOTHING`).bind(...values,...start.bindings),...others]).catch(unconfirmed)
   if (!written.meta.changes) {
     if (admission && await db.prepare(`SELECT 1 WHERE ${start.sql} AND NOT EXISTS (SELECT 1 FROM rattan_revisions WHERE revision=?)`)
       .bind(...start.bindings,revision+1).first())

@@ -33,7 +33,7 @@ function trust(env: Bindings & OwnerClaimBindings): Trust | null {
 const prompts = [
   ['first_referral', 'Reach the first referral outcome', 'Take a new programme to its first reward. Read each result before the next call. ' +
     '1. rattan.programme.preview, then rattan.programme.publish once the owner has agreed the terms. ' +
-    '2. rattan.partner.invite. Follow recipientSignIn beside the result, deliver through the permitted channel, then confirm acceptance with rattan.partner.read. Only the recipient can accept. ' +
+    '2. rattan.partner.invite. Follow recipientSignIn beside the result, record deliveryStatus unknown, deliver once through the permitted channel and record the outcome, then confirm acceptance with rattan.partner.read. Only the recipient can accept. ' +
     '3. For a link, rattan.tracking.observe kind destination, then rattan.tracking.issue. Give the partner result.href. For a personal introduction use rattan.claim.record instead. ' +
     '4. After a verified payment, rattan.source.reconcile. For a link or code, record the checkout with rattan.tracking.observe, then rattan.tracking.inspect. ' +
     '5. rattan.claim.resolve, then rattan.commission.reconcile. Check issues and maturesAt. ' +
@@ -42,7 +42,7 @@ const prompts = [
     'Use the returned disputeRef with separately authorised rattan.claim.explain. Check history before acting again. A later decision alone cannot establish resolution. ' +
     'Have the host independently verify the account, offering and upstream identity. Check rattan.claim.read_crm for fresh status. Replayed writes are historical. Compare the competing claims, assigned terms, chronology and any prior deal. Record unresolved evidence without assigning credit.'],
   ['compare_migration', 'Compare the move', 'Move a running programme from another tool. Read rattan.migration.preview first, then preview, reconcile, apply and activate with carry. Prove counts, amounts, dates, open work and no-contact choices against the old tool. Agree with the owner when it stops and who makes each last payment.'],
-  ['assemble_close', 'Assemble the close', 'Reconcile collections and reversals. Match payment ids and totals in rattan.source.inspect to the billing tool, without tax. Trace each adjustment, check outstanding receipts and do not repeat an unknown settlement. Use the authorised finance workflow and verify the outcome.'],
+  ['assemble_close', 'Assemble the close', 'Reconcile collections and reversals. Match payment ids and totals in rattan.source.inspect to the billing tool, without tax. Trace each adjustment, check outstanding receipts and do not repeat an unknown settlement. If saving a receipt fails, the money may still have left: read the batch, ask finance and tell the owner. Use the authorised finance workflow and verify the outcome.'],
 ].map(([name, title, text]) => ({
   name: name!, title, description: text, clauses: ['PARTNER-AGENT-001'],
   messages: () => [{ role: 'user', content: { type: 'text', text } }],

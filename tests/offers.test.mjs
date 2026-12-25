@@ -36,7 +36,13 @@ test('one press gives several people their sign-in link, and a withdrawn offer c
   assert.match(given, /<h2>offer-dara<\/h2><p class="notice">No access given\. This offer is no longer open/)
   const links = [...given.matchAll(/\/auth\/confirm\?token=([\w-]+)/g)].map(row => row[1])
   assert.equal(new Set(links).size, 3)
-  assert.doesNotMatch(await page('/app/partners'), /type="checkbox"/)
+  // The same press again, as after a lost page, makes no second link. A page opened since then can.
+  assert.match(await (await give(ticked)).text(), /Sign-in access for 0 of 4 offers/)
+  const partners = await page('/app/partners')
+  assert.doesNotMatch(partners, /type="checkbox"/)
+  const known = partners.match(/name="inviteId" value="offer-cleo"><input type="hidden" name="link" value="([^"]+)"/)[1]
+  const renew = () => post('/app/partners/access', { inviteId: 'offer-cleo', link: known }, { cookie: s.cookie, 'cf-connecting-ip': '192.0.2.1' })
+  assert.deepEqual([(await renew()).status, (await renew()).status], [200, 409])
   assert.equal((await give([])).status, 400)
 
   // Each link signs in its own person, who reads the offer. Withdrawn afterwards, it cannot be accepted.

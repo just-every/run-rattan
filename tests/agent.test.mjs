@@ -14,7 +14,7 @@ const done=result=>{
   return result.structuredContent
 }
 test('One credited agency, net refund, Pause, competing batches and a replayed receipt',async t=>{
-  const {send,adopt,tool,call,cookie,request,sql}=await installation(t)
+  const {send,adopt,tool,call,cookie,request,sql,env}=await installation(t)
   assert.equal((await request(new Request(origin+'/app'))).status,303)
   assert.equal((await send('/mcp', {}, {cookie})).status,401)
   assert.equal((await tool('workspace.read')).status,401)
@@ -52,14 +52,24 @@ test('One credited agency, net refund, Pause, competing batches and a replayed r
   const other=await tool('payout.prepare',{revision:2,data:{...prepare,id:'competing'},idempotency_key:'other'})
   assert.ok(code(other)||other.structuredContent?.revision===2)
   assert.equal((await state()).result.batches.length,1)
-  const receipt={id:'external-74',batchId:prepare.id,status:'settled',cents:1500,evidence:'finance-journal-74',occurredAt:new Date().toISOString()}
-  const reconcile={revision:2,data:receipt,idempotency_key:'receipt'}
-  assert.equal(done(await tool('payout.record_receipts',reconcile)).revision,3)
-  assert.equal(done(await tool('payout.record_receipts',reconcile)).revision,3)
-  const duplicate=await tool('payout.record_receipts',{...reconcile,revision:3,idempotency_key:'new-import'})
-  assert.ok(code(duplicate)||duplicate.structuredContent?.revision===3)
+  const receipt={id:'external-74',batchId:prepare.id,status:'settled',cents:1000,evidence:'finance-journal-74',occurredAt:new Date().toISOString()}
+  const reconcile={revision:3,data:receipt,idempotency_key:'receipt'}
+  // A first part is saved and the answer to that save is lost. Nobody is told that it was refused, and the key runs once.
+  const part={revision:2,data:{...receipt,id:'external-73',cents:500,evidence:'finance-journal-73'},idempotency_key:'part'}
+  const {batch:save}=env.DB
+  env.DB.batch=async statements=>{
+    const saved=await save(statements)
+    if(sql.prepare('SELECT MAX(revision) AS last FROM rattan_revisions').get().last===3){env.DB.batch=save;throw Error('lost')}
+    return saved
+  }
+  for(let calls=0;calls<2;calls++)assert.equal(code(await tool('payout.record_receipts',part)),'execution_failed')
+  assert.equal(await balance(),1000)
+  assert.equal(done(await tool('payout.record_receipts',reconcile)).revision,4)
+  assert.equal(done(await tool('payout.record_receipts',reconcile)).revision,4)
+  const duplicate=await tool('payout.record_receipts',{...reconcile,revision:4,idempotency_key:'new-import'})
+  assert.ok(code(duplicate)||duplicate.structuredContent?.revision===4)
   assert.equal(await balance(),0)
-  assert.equal((await state()).revision,3)
+  assert.equal((await state()).revision,4)
   sql.exec('UPDATE bs_settings SET stopped=1')
   assert.equal((await tool('workspace.read')).status,401)
 })

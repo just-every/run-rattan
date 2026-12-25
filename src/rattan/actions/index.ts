@@ -96,6 +96,11 @@ export function lastAttempt(action: ActionCase): Attempt | undefined {
   return action.attempts[action.attempts.length - 1]
 }
 
+/** What is recorded of one attempt of a case, if it was ever handed out. */
+export function attemptState(book: Book, caseId: unknown, attemptId: unknown): AttemptState | undefined {
+  return cases(book).find(action => action.id === caseId)?.attempts.find(attempt => attempt.id === attemptId)?.state
+}
+
 function sameSubject(previous: Plan, current: Plan): boolean {
   return previous.kind === current.kind && previous.partnerId === current.partnerId &&
     previous.claimId === current.claimId && previous.batchId === current.batchId

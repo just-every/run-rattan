@@ -157,6 +157,7 @@ test('from signed discovery and native assent to an evidenced outcome on a retai
   const { state, list, partner, ops } = context
   const { result, outputs, replay } = await runJourney(t, context, source)
   checkOutcomes(result)
+  assert.equal(code(await replay.get('handoff.assign')()), 'conflict') // one packet, handed out once
   const saved = outputs.get('workspace.read').revision
   const check = async () => {
     await list({}, roles.owner)

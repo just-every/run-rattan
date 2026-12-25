@@ -4,9 +4,9 @@
  *   email: 'agent@example.test', role: 'sales', termsId: 'agency-v1',
  *   expiresAt: '2026-12-20T12:00:00Z' }.
  *
- * Send the returned delivery material through the authorized channel. Record
- * the observed result by calling partner.invite with { id, deliveryStatus,
- * evidence }. A resend uses a new id and resendOf, and repeats the offer.
+ * Record { id, deliveryStatus: 'unknown', evidence } before sending the returned
+ * delivery material once through the authorized channel. Then record the observed
+ * result by calling partner.invite with { id, deliveryStatus, evidence }. A resend uses a new id and resendOf, and repeats the offer.
  * To take back an offer nobody accepted pass { id, withdraw: true, evidence }.
  * The URL selects an invitation. The host authenticates its named recipient
  * at /partner/invitations and reconciles any ambiguous transport attempt

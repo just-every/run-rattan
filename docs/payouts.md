@@ -20,7 +20,7 @@ Open **Payouts**, choose the batch and compare its commission entries with finan
 - **Submitted** means an attempt was reported. Check the provider for its outcome.
 - **Settled** reduces the balance by the confirmed amount. A partial receipt is evidence for the batch and does not identify individual paid sales.
 - **Failed** records a confirmed failure. Keep any amount already settled.
-- **Outcome unknown** means finance has not established the result. Reconcile the original attempt before considering another.
+- **Outcome unknown** means finance has not established the result. Reconcile the original attempt before considering another. The same holds when the outcome is known and saving it failed: the money may have left, so check the batch and finance before anybody pays, and tell the owner.
 
 A late change can make the batch stale. Preserve the original reference. The [receipt guide](programme.md#record-an-external-payout-receipt) explains how the owner’s agent records the result. Policy checks the whole prepared batch on each new update, even when finance reports a partial settlement or an unknown outcome.
 

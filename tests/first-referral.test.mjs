@@ -65,8 +65,11 @@ test('An agent takes a new installation to its first held reward',async t=>{
   assert.equal(new URL(joined.headers.get('location'),origin).href,url)
   assert.equal((await page('/app',cookie)).status,403)
   assert.equal((await give(cookie)).status,403)
+  const first=(await read()).recipientSignIn
+  await call('partner.invite',{id:'offer-1',deliveryStatus:'unknown',evidence:'mail/attempt'})
   const ready=await read()
   assert.equal(ready.recipientSignIn.status,'active')
+  assert.notEqual(ready.recipientSignIn.next,first.next,'an offer that may have been sent is not offered for sending again')
   assert.equal(ready.result.acceptance,null)
   const opened=await (await page(url,cookie)).text()
   // They agree to rules they can read, without the store's own field names.

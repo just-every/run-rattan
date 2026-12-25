@@ -16,7 +16,7 @@ import { createBusinessSettings } from '../modules/business-settings/index.ts'
 import branding from '../branding.json' with { type: 'json' }
 import { agentResponse } from './agent/index.ts'
 import { scope, activeMemberships } from './access.ts'
-import { current, execute, Conflict } from './store.ts'
+import { current, execute, Conflict, Unconfirmed } from './store.ts'
 import { commands } from './commands.ts'
 import { shadow } from './shadow.ts'
 import { resolve } from './tracking/index.ts'
@@ -61,7 +61,7 @@ export async function rattan(request:Request,env:Bindings) {
       const ctx=scope(book,email,true,undefined,url.origin,now)
       if(path==='/app/partners'){
         const access=new Map(await Promise.all(records(book).flatMap(o=>o.kind==='invite'&&openInvite(book,o.id,now)
-          ?[signInStatus(env.DB,o.email,now).then(status=>[o.id,status] as const)]:[])))
+          ?[signInStatus(env.DB,o.email,now).then(access=>[o.id,access] as const)]:[])))
         return frame(brand,partners(book,ctx,access),true,200,'Partners')
       }
       if(path==='/app/programme')return frame(brand,programme(book,url.searchParams),true,200,'Programme')
@@ -107,7 +107,7 @@ export async function rattan(request:Request,env:Bindings) {
     }
     if(path==='/app/partners/access'){
       if(!owner)return deny(403)
-      return frame(brand,accessGiven(await giveAccess(request,env,book,form.getAll('inviteId'),now),url.origin),true,200,'Partners')
+      return frame(brand,accessGiven(await giveAccess(request,env,book,form.getAll('inviteId'),form.getAll('link'),now),url.origin),true,200,'Partners')
     }
     const ctx=scope(book,email,owner,input.partnerId,url.origin,now)
     if(path==='/app/import'&&owner){
@@ -125,7 +125,7 @@ export async function rattan(request:Request,env:Bindings) {
     }
     return deny(404)
   }catch(error){
-    const message=error instanceof OwnEntry||owner&&error instanceof Error?error.message:'The supplied evidence could not be recorded.'
+    const message=error instanceof OwnEntry||error instanceof Unconfirmed||owner&&error instanceof Error?error.message:'The supplied evidence could not be recorded.'
     return frame(brand,`<h1>Check the evidence</h1><p class="note">${esc(message)}</p><a href="/app">Return to statements</a>`,owner,error instanceof Conflict?409:400)
   }
 }

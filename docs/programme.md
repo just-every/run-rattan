@@ -382,7 +382,9 @@ this sequence with disposable Business authority and synthetic identities.
    single-use link to the offer. The subject is “You're invited to Rattan”, so name that one if you
    announce the mail. If mail is off, the owner sees that link once and passes it on.
    Call `rattan.partner.read` with `data.inviteId` to check again. `lapsed` means a link was
-   sent and not used in time, so ask the person before the owner makes a new one. An agent
+   made and not used in time, so ask the person before the owner makes a new one. If the
+   owner’s page fails after the press, the mail may have left. Rattan refuses the same press
+   sent again. Reopen **Partners** and look at the mail service before making another link. An agent
    cannot give this access. When several offers wait, the owner ticks up to 25 on
    **Partners** and gives access with one press. The page then names each person who got a
    link, and each offer that got none with the reason.
@@ -397,9 +399,12 @@ this sequence with disposable Business authority and synthetic identities.
    there, the address works only on the computer Rattan runs on, so do not
    deliver it. Once Rattan has its own web address, record that invitation as
    `failed` and prepare a new one with `resendOf`. For a permitted delivery,
-   use the authorised channel and record the observed result by calling
-   `rattan.partner.invite` with the original `id`, `deliveryStatus` and
-   `evidence`. In an isolated trial open the URL in the recipient's own session
+   first call `rattan.partner.invite` with the original `id`, `deliveryStatus`
+   `unknown` and `evidence` naming the channel. From then on nobody else is handed
+   the offer to send. Send it once through the authorised channel, then record
+   `sent` or `failed` the same way. If the outcome or its saving is unclear, it may have
+   been sent. Do not send it again. Read `rattan.partner.read`, look at the sending
+   service and tell the owner. In an isolated trial open the URL in the recipient's own session
    without delivering anything. Signed-out users sign in and return to the offer.
 5. Only the contracting party named in the offer can accept that exact version.
    This is the reserved act, because the agent cannot provide another person's
@@ -1052,7 +1057,9 @@ independently verify the result before continuing.
    provider reports a cumulative total, verify the previous credits and
    subtract them first. Supply optional verified `feeCents` separately.
    For `submitted` or `unknown`, use the declared amount or zero if unreported.
-   Never retry an uncertain payment. After finance verifies the unpaid
+   As soon as finance has submitted the transfer, record `submitted`. The batch then
+   offers nothing more to pay. If the outcome or its saving is unclear, the money may
+   have left. Do not pay again. Inspect the batch, ask finance and tell the owner. After finance verifies the unpaid
    remainder will never settle, record `failed` with zero cents.
    When the bank sends back a transfer already recorded as settled, record
    `returned` with the same `evidence`, its whole settled amount, the date it
@@ -1383,7 +1390,7 @@ No migration, data rewind or repeat dispatch is needed.
 
 ### Connect the action source
 
-For action cases, bind the company’s authorised case service as `RATTAN_ACTIONS`. The adapter reads only the service binding’s `/cases/{caseId}` endpoint. `handoff.sync` accepts a case ID and imports the scoped plan, materials and observed evidence [specified by the adapter](../src/rattan/actions/index.ts). Partner notes and provider text cannot change that authority. After `handoff.prepare`, persist the reservation with `handoff.assign`. Use the permitted external channel and reconcile the original attempt with `handoff.record_outcome`. An unknown result requires read-back before a repeat.
+For action cases, bind the company’s authorised case service as `RATTAN_ACTIONS`. The adapter reads only the service binding’s `/cases/{caseId}` endpoint. `handoff.sync` accepts a case ID and imports the scoped plan, materials and observed evidence [specified by the adapter](../src/rattan/actions/index.ts). Partner notes and provider text cannot change that authority. After `handoff.prepare`, persist the reservation with `handoff.assign`. Use the permitted external channel and reconcile the original attempt with `handoff.record_outcome`. An unknown result, or an outcome that could not be saved, may have been sent. Do not repeat it. Read `handoff.cases`, look at the sending service and tell the owner. The same `handoff.assign` call never hands out a packet twice, except to collect one a person approved.
 
 ## Billing intake
 
