@@ -9,7 +9,7 @@ import { exportRevision, membershipRevision, offerRevision, payoutRevision } fro
 import { changeSelector, changeUri } from './changes.ts'
 import { recipientSignIn } from '../membership/sign-in.ts'
 import { maybeSent, stale, stoppedBefore } from './answers.ts'
-import { ended, heldCall, judge, type Verdict } from './held.ts'
+import { answered, ended, heldCall, judge, type Verdict } from './held.ts'
 import { refusedData, wasAsked } from './refusal.ts'
 import { partnerRequestWords, requestWords } from './request/index.ts'
 import { amountMeans, type Asked } from './request/words.ts'
@@ -289,9 +289,8 @@ export function agentTools(readPerson:(id:string)=>Promise<Person|null>,source?:
         }
         if(completed&&name==='handoff.assign'&&data.attemptId!==undefined){
           const state=attemptState(book,data.caseId,data.attemptId)
-          // A held call hands its packet over when the agent first collects it. Any other has already answered once.
           // A verified attempt is settled, and its key keeps returning the original receipt.
-          if(state&&state!=='verified'&&(state!=='reserved'||!await heldCall(ctx)))throw maybeSent(`Attempt ${JSON.stringify(data.attemptId)} was already handed out and is recorded as ${state}, so it may already have been sent.`,
+          if(state&&state!=='verified'&&(state!=='reserved'||await answered(ctx)))throw maybeSent(`Attempt ${JSON.stringify(data.attemptId)} was already handed out and is recorded as ${state}, so it may already have been sent.`,
             'Do not dispatch it again. Read rattan.handoff.cases, verify the original attempt at the sending service, record what you find and tell the owner.')
         }
         if(completed&&isCompany(context)){

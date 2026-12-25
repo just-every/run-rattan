@@ -24,6 +24,15 @@ export async function heldCall(ctx: ToolContext): Promise<{ open: boolean; late:
     late: row.state === 'refused' && row.code === 'approval_evidence_changed', poll: row.decision !== ctx.operationId }
 }
 
+/** Whether the agent already has the answer of this finished call. A person's yes runs it before the agent collects the answer once. */
+export async function answered(ctx: ToolContext): Promise<boolean> {
+  const row = await ctx.db.prepare(`SELECT EXISTS(SELECT 1 FROM agent_door_approvals WHERE json_extract(saved,'$.decision_id')=c.decision_id) AS held,
+    EXISTS(SELECT 1 FROM agent_door_audit WHERE agent=c.agent AND json_extract(row,'$.replay_of')=c.decision_id
+      AND json_extract(row,'$.code') IS NULL AND json_array_length(row,'$.approval.by')>0) AS collected
+    FROM agent_door_calls c WHERE c.agent=? AND c.key=?`).bind(ctx.agent.id, ctx.idempotencyKey ?? null).first<{ held: number; collected: number }>()
+  return !row?.held || !!row.collected
+}
+
 /** The door decides policy on the amounts the owner read. A limit that today's records would pass still stops the call. */
 async function admitted(ctx: ToolContext, then: ClassAndFacts[], now: ClassAndFacts[], running: boolean) {
   if (JSON.stringify(then) === JSON.stringify(now)) return true
