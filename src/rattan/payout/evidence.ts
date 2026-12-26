@@ -1,5 +1,5 @@
 import { Closed, type Book } from '../model.ts'
-import { cents, changes, plan, snapshotsKey, sum, utc, type History, type PlanRule } from './ledger.ts'
+import { cents, changes, plan, planRules, snapshotsKey, sum, utc, type History, type PlanRule } from './ledger.ts'
 
 // Native payout records use implicit USD cents, including historical closes.
 // A conflicting declaration on any supporting record invalidates that inference.
@@ -72,7 +72,7 @@ export function verifyBatch(book: Book, item: History, earlier: History[], prepa
     const expected = plan(prepared ?? { ...book, lines, batches }, batch, earlier, rule)
     return expected.every((row, i) => row.lineId === evidence[i]?.lineId) && !changes(expected, evidence).length
   }
-  if (!agrees('current') && !agrees('lasting-reserve') && (amount > 0 || !agrees('every-refund'))) {
+  if (!planRules.some(rule => (amount === 0 || rule !== 'every-refund') && agrees(rule))) {
     throw Error('Reconcile the batch with its commission and source evidence')
   }
 }

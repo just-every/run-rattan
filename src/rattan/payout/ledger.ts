@@ -1,8 +1,8 @@
-import type { Batch, Book, Line, Receipt } from '../model.ts'
+import type { Batch, Book, Fact, Line, Receipt, Terms } from '../model.ts'
 import { receivedCents } from './received.ts'
 
 type Hold = 'immature' | 'after-cutoff' | 'missing-terms' | 'missing-source' |
-  'changed-scope' | 'collection-reserved' | 'pending-offset' | 'nonpositive-balance' | 'below-minimum'
+  'changed-scope' | 'manual-review' | 'collection-reserved' | 'pending-offset' | 'nonpositive-balance' | 'below-minimum'
 
 export interface Row {
   lineId: string
@@ -97,16 +97,59 @@ export function allocations(rows: Row[], settledCents: number) {
   })
 }
 
-function usedAmounts(history: History[]): Map<string, number> {
+export function usedAmounts(history: History[]) {
   const used = new Map<string, number>()
+  const paid = new Set<string>()
   for (const item of history) {
     const { settledCents } = progress(item)
     if (settledCents === 0) continue
     for (const { row, settled, appliedOffset } of allocations(item.snapshot.rows, settledCents)) {
       used.set(row.lineId, sum([used.get(row.lineId) ?? 0, appliedOffset, settled]))
+      if (settled > 0) paid.add(row.lineId)
     }
   }
-  return used
+  return { used, paid }
+}
+
+export function adjustmentRule(term?: Terms) {
+  if (term && 'adjustmentRule' in term &&
+    (term.adjustmentRule === 'manual-review' || term.adjustmentRule === 'carry-forward')) return term.adjustmentRule
+}
+
+// A refund first reduces the unpaid part of its own commission. Only the
+// excess against a paid entitlement needs review. Keep those open rows
+// together so neither side can be applied to a different sale.
+export function refundReviews(lines: Iterable<Line>, facts: Map<string, Fact>, terms: Map<string, Terms>,
+  { used, paid }: ReturnType<typeof usedAmounts>) {
+  const reviews = new Map<string, number>()
+  if (!paid.size) return reviews
+  const groups = new Map<string, Line[]>()
+  for (const line of lines) {
+    if (adjustmentRule(terms.get(line.termsId)) !== 'manual-review') continue
+    if (line.factId !== line.saleId && facts.get(line.factId)?.kind !== 'refund') continue
+    const key = JSON.stringify([line.partnerId, line.mode, line.saleId, line.claimId, line.termsId])
+    const group = groups.get(key) ?? []
+    group.push(line)
+    groups.set(key, group)
+  }
+  const remaining = (line: Line) => line.cents - (used.get(line.id) ?? 0)
+  for (const group of groups.values()) {
+    const accruals = group.filter(line => line.saleId === line.factId)
+    if (!accruals.some(line => paid.has(line.id))) continue
+    const refunds = group.filter(line => line.saleId !== line.factId && remaining(line) !== 0)
+    const unpaid = Math.max(0, sum(accruals.map(remaining)))
+    let excess = -sum(refunds.map(remaining)) - unpaid
+    if (excess <= 0) continue
+    if (unpaid) for (const line of accruals) reviews.set(line.id, 0)
+    // Use the unpaid amount against the earliest refunds first.
+    refunds.sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
+    for (const line of refunds) {
+      const amount = Math.min(excess, Math.max(0, -remaining(line)))
+      reviews.set(line.id, amount)
+      excess -= amount
+    }
+  }
+  return reviews
 }
 
 export type Scope = Pick<Batch, 'partnerId' | 'mode' | 'cutoff' | 'paidBySource' | 'paidOutside'>
@@ -180,7 +223,8 @@ function reservedCollections(book: Book, scope: Scope, lasting: boolean): Set<st
 
 // A statement keeps the rules it was prepared under, so that it can still be checked. 'lasting-reserve' is the rule
 // up to v0.1.34: a reserve never ended, and held a share back without what was taken off it.
-export const planRules = ['current', 'lasting-reserve', 'every-refund'] as const
+// 'automatic-offset' also deducted refunds that required company review.
+export const planRules = ['current', 'automatic-offset', 'lasting-reserve', 'every-refund'] as const
 export type PlanRule = typeof planRules[number]
 
 // What a partner earned on a reserved sale waits as a whole, so a share taken away again costs it nothing on other
@@ -197,11 +241,15 @@ function reserve(rows: Row[], reserved: Set<string>, heldBySale: Map<string, num
 // the rest of the balance only when that sale's own held commission cannot cover it.
 // Closes prepared before this rule withheld for any held refund ('every-refund').
 export function plan(book: Book, scope: Scope, history: History[], rule: PlanRule = 'current'): Row[] {
-  const heldBySale = new Map<string, number>(), lasting = rule !== 'current'
-  const used = usedAmounts(history)
+  const heldBySale = new Map<string, number>(), lasting = rule === 'lasting-reserve' || rule === 'every-refund'
+  const usage = usedAmounts(history)
   const reserved = reservedCollections(book, scope, lasting)
   const terms = new Map(book.terms.map(term => [term.id, term]))
   const facts = new Map(book.facts.map(fact => [fact.id, fact]))
+  const reviews = rule === 'current' && usage.paid.size
+    ? refundReviews(book.lines.filter(line => line.partnerId === scope.partnerId && line.mode === scope.mode
+      && utc(line.occurredAt, 'Commission occurrence') <= scope.cutoff), facts, terms, usage)
+    : new Map<string, number>()
   const otherScopeIds = new Set(book.batches
     .filter(batch => batch.partnerId !== scope.partnerId || batch.mode !== scope.mode)
     .flatMap(batch => batch.lineIds))
@@ -212,11 +260,12 @@ export function plan(book: Book, scope: Scope, history: History[], rule: PlanRul
     if (line.partnerId !== scope.partnerId || line.mode !== scope.mode) continue
     if (ids.has(line.id)) throw new Error(`Duplicate commission line ${line.id}`)
     ids.add(line.id)
-    const row = rowFor(line, scope, facts, terms, used.get(line.id) ?? 0, otherScopeIds.has(line.id))
+    const row = rowFor(line, scope, facts, terms, usage.used.get(line.id) ?? 0, otherScopeIds.has(line.id))
     if (row.hold === 'immature' || row.hold === 'after-cutoff' || row.hold !== null && row.remainingCents < 0) {
       heldBySale.set(row.saleId, sum([heldBySale.get(row.saleId) ?? 0, row.remainingCents]))
     }
     if (row.remainingCents === 0 || (row.hold === 'after-cutoff' && row.remainingCents > 0)) continue
+    if (row.hold === null && reviews.has(line.id)) row.hold = 'manual-review'
     if (lasting && row.hold === null && row.remainingCents > 0 && reserved.has(row.saleId)) row.hold = 'collection-reserved'
     rows.push(row)
   }
@@ -229,7 +278,7 @@ export function plan(book: Book, scope: Scope, history: History[], rule: PlanRul
   let offset = sum(eligible.filter(row => row.remainingCents < 0).map(row => -row.remainingCents))
   const net = gross - offset
   const minimum = scope.paidBySource || scope.paidOutside ? 0 : eligible.reduce((max, row) => Math.max(max, row.minimumCents ?? 0), 0)
-  const pendingOffset = rows.some(row => row.hold !== null && row.remainingCents < 0 &&
+  const pendingOffset = rows.some(row => row.hold !== null && row.hold !== 'manual-review' && row.remainingCents < 0 &&
     (rule === 'every-refund' || heldBySale.get(row.saleId)! < 0))
 
   for (const row of eligible) {

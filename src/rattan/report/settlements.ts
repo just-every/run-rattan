@@ -1,7 +1,8 @@
 import type { Book, Line, Receipt } from '../model.ts'
+import { adjustmentRule, usedAmounts, type History } from '../payout/ledger.ts'
 import { paidThere } from '../payout/outside.ts'
 import { receivedCents } from '../payout/received.ts'
-import { receiptTimes, verifiedWithholding, type ReportContext } from './withheld.ts'
+import { paidHistory, receiptTimes, verifiedWithholding, type ReportContext } from './withheld.ts'
 import { nonblank, sum, utc } from './filters.ts'
 import type { Filters } from './filters.ts'
 
@@ -45,6 +46,8 @@ export function settlements(
     receiptsByBatch.set(batch.id, batchReceipts)
   }
 
+  const history: History[] = []
+  const reviewTerms = new Set(book.terms.filter(term => adjustmentRule(term) === 'manual-review').map(term => term.id))
   const batchRows = []
   const receiptRows = []
   const timed = { ...ctx, recordedAt: receiptTimes(book) }
@@ -83,6 +86,10 @@ export function settlements(
 
     const recordedSettledCents = sum(evidencedReceipts.map(receivedCents))
     const overBatch = supported && recordedSettledCents > batch.cents
+    if (supported && !overBatch && recordedSettledCents > 0 && batchLines.some(line => reviewTerms.has(line!.termsId))) {
+      const paid = paidHistory(book, batch, lines, evidencedReceipts)
+      if (paid) history.push(paid)
+    }
     if (overBatch) {
       exceptions.push({ code: 'settlement_exceeds_batch', recordId: batch.id, partnerId: batch.partnerId })
     }
@@ -108,5 +115,5 @@ export function settlements(
     })
   }
 
-  return { batches: batchRows, receipts: receiptRows }
+  return { batches: batchRows, receipts: receiptRows, usage: usedAmounts(history) }
 }

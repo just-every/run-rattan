@@ -6,6 +6,10 @@
  * times cover the whole UTC day. Mode defaults to live. Period flows use each
  * row's occurrence time. Commission lines and receipts include earlier rows
  * flagged inPeriod: false to support the balances at cutoff.
+ * pendingCents is signed. Owed and credit balances exclude deductions
+ * awaiting manual review and are summed separately across partners. Owed
+ * includes held earnings. Matured outstanding also excludes those deductions.
+ * Only a current payout can show availability.
  * With both bounds, add outcomesThrough to follow the named referral cohort
  * through a separate inclusive cutoff. This leaves period counts intact and
  * omits free text from the entire response.
@@ -29,6 +33,7 @@
  * intervals leave feed completeness unknown.
  */
 import type { Book, Commands, Context, Data } from '../model.ts'
+import { adjustmentRule, refundReviews } from '../payout/ledger.ts'
 import { referralCohort } from './cohort.ts'
 import { csvReport } from './csv.ts'
 import { reportFilters, sum } from './filters.ts'
@@ -66,15 +71,19 @@ function receiptTotals(receipts: ReturnType<typeof settlements>['receipts']) {
 
 function balanceTotals(
   lines: ReturnType<typeof reportLedger>['lineRows'],
+  reviews: Map<string, number>,
   receipts: ReturnType<typeof settlements>['receipts'],
 ) {
   const heldCents = sum(lines.filter(row => row.maturity === 'held').map(row => row.commissionCents))
-  const maturedCents = sum(lines.filter(row => row.maturity === 'matured').map(row => row.commissionCents))
+  const matured = lines.filter(row => row.maturity === 'matured')
+  const maturedCents = sum(matured.map(row => row.commissionCents))
+  const maturedReview = sum(matured.map(row => reviews.get(row.id) ?? 0))
   const { recordedSettledCents, settledCents } = receiptTotals(receipts)
   return {
     heldCents, maturedCents, recordedSettledCents, settledCents,
+    manualReviewCents: sum(lines.map(row => reviews.get(row.id) ?? 0)),
     pendingCents: sum([heldCents, maturedCents, -settledCents]),
-    maturedOutstandingCents: sum([maturedCents, -settledCents]),
+    maturedOutstandingCents: sum([maturedCents, -settledCents, maturedReview]),
   }
 }
 
@@ -94,11 +103,19 @@ function runReport(book: Book, input: Data, ctx: Context) {
   const { partnerId, mode, start, end, cutoff } = filters
   const exceptions: ReportException[] = []
   const ledger = reportLedger(book, filters, exceptions)
-  const { batches, receipts } = settlements(book, filters, ledger.lines, exceptions, ctx)
+  const { batches, receipts, usage } = settlements(book, filters, ledger.lines, exceptions, ctx)
   const { clicks, milestones, influence, coverage, latestStage, invalidObservationCount,
     influencedSaleCount, influencedCollectedCents } = observations(book, filters, ledger.claims, ledger.facts)
 
-  const { sales, lineRows: lines } = ledger
+  const { sales } = ledger
+  const reviews = refundReviews(ledger.lines.values(), ledger.facts, ledger.terms, usage)
+  const lines = ledger.lineRows.map(row => {
+    if (row.kind !== 'refund') return row
+    const rule = adjustmentRule(ledger.terms.get(row.termsId))
+    const manualReviewCents = reviews.get(row.id)
+    if (manualReviewCents) exceptions.push({ code: 'refund_manual_review', recordId: row.id, partnerId: row.partnerId })
+    return { ...row, ...(rule && { adjustmentRule: rule }), ...(manualReviewCents && { manualReviewCents }) }
+  })
   const linesByFact = groupBy(lines, row => row.factId)
   const postedFactIds = new Set([...ledger.lines.values()].map(line => line.factId))
   const visibleSaleIds = new Set([...lines.map(row => row.saleId), ...influence.map(row => row.saleId)])
@@ -159,7 +176,6 @@ function runReport(book: Book, input: Data, ctx: Context) {
   const periodLines = lines.filter(row => row.inPeriod)
   const periodClaims = claims.filter(row => row.inPeriod)
   const periodReceipts = receipts.filter(row => row.inPeriod)
-  const balances = balanceTotals(lines, receipts)
   const totals = {
     ...basisTotals(sales), ...commissionTotals(periodLines), ...receiptTotals(periodReceipts),
     claimCount: periodClaims.length, clickCount: clicks.length, qualifiedCount: qualified.size, influencedSaleCount, influencedCollectedCents,
@@ -174,6 +190,10 @@ function runReport(book: Book, input: Data, ctx: Context) {
     const id = partner.id
     const partnerLines = linesByPartner.get(id) ?? []
     const partnerReceipts = receiptsByPartner.get(id) ?? []
+    const balance = balanceTotals(partnerLines, reviews, partnerReceipts)
+    // The signed ledger includes the full refund. A review is not authority
+    // to deduct it from another sale or from another partner's earnings.
+    const outstanding = sum([balance.pendingCents, balance.manualReviewCents])
     const partnerInfluencedSales = new Map(influenceByPartner.get(id)?.map(row => [row.saleId, row.collectedCents]))
     return {
       partnerId: id,
@@ -185,9 +205,14 @@ function runReport(book: Book, input: Data, ctx: Context) {
       clickCount: clicksByPartner.get(id)?.length ?? 0,
       influencedSaleCount: partnerInfluencedSales.size,
       influencedCollectedCents: sum(partnerInfluencedSales.values()),
-      balances: balanceTotals(partnerLines, partnerReceipts),
+      balances: { ...balance, owedCents: Math.max(0, outstanding), creditCents: Math.max(0, -outstanding) },
     }
   })
+  const balances = {
+    ...balanceTotals(lines, reviews, receipts),
+    owedCents: sum(byPartner.map(row => row.balances.owedCents)),
+    creditCents: sum(byPartner.map(row => row.balances.creditCents)),
+  }
   const salesByProgramme = groupBy(sales, row => row.programme)
   const linesByProgramme = groupBy(periodLines, row => ledger.terms.get(row.termsId)?.programme ?? null)
   const claimsByProgramme = groupBy(periodClaims, row => row.programme)

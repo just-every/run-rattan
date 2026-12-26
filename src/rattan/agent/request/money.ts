@@ -59,6 +59,7 @@ const holds: Record<NonNullable<Row['hold']>, string> = {
   immature: 'still in its waiting time', 'after-cutoff': 'after the last day of this payout', 'missing-terms': 'its terms are missing',
   'missing-source': 'its payment evidence is missing', 'changed-scope': 'it belongs to another payout',
   'collection-reserved': 'another partner was already paid for this sale', 'pending-offset': 'a refund has to be taken off first',
+  'manual-review': 'the company reviews this refund after settlement with the partner',
   'nonpositive-balance': 'refunds are as large as the commission', 'below-minimum': 'below the smallest payout',
 }
 function rowWords(book: Book, row: Row) {

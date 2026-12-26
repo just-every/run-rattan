@@ -97,6 +97,13 @@ function supportsAllocation(batch: Batch, snapshot: Snapshot, lines: Map<string,
     })
 }
 
+// Use only the receipts reconciled through the report cutoff. A preparation
+// on its own does not turn a refund into a post-settlement adjustment.
+export function paidHistory(book: Book, batch: Batch, lines: Map<string, Line>, receipts: Receipt[]): History | undefined {
+  const snapshot = snapshotFor(book, batch)
+  if (snapshot && supportsAllocation(batch, snapshot, lines, receipts)) return { batch, snapshot, receipts }
+}
+
 function verify(book: Book, batch: Batch, lines: Map<string, Line>, ctx: ReportContext) {
   const snapshot = snapshotFor(book, batch)
   if (!snapshot || snapshot.supersededBy !== null || !snapshot.rows.length) return false
