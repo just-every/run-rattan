@@ -1,20 +1,59 @@
-import type { Book, Line, Receipt } from '../model.ts'
-import { adjustmentRule, usedAmounts, type History } from '../payout/ledger.ts'
+import type { Book, Receipt } from '../model.ts'
+import { adjustmentRule, refundReviews, usedAmounts, type History } from '../payout/ledger.ts'
 import { paidThere } from '../payout/outside.ts'
 import { receivedCents } from '../payout/received.ts'
 import { paidHistory, receiptTimes, verifiedWithholding, type ReportContext } from './withheld.ts'
 import { nonblank, sum, utc } from './filters.ts'
+import type { reportLedger } from './ledger.ts'
 import type { Filters } from './filters.ts'
 
 export type ReportException = {
   code: string
   recordId: string
   partnerId?: string
+  batchId?: string
+}
+
+// A v0.1.37 receipt proves the net payment. The partner may still dispute
+// the offset. Check selected refunds against prior payments on their sales
+// before counting the offset as used. Only reconciled batches with a positive
+// settlement through the report cutoff are in history.
+function appliedRefundReviews(history: History[], { lines, facts, terms }: ReturnType<typeof reportLedger>) {
+  const applied = new Map<string, { batchId: string; cents: number }>()
+  const earlier = new Map<string, Set<History>>()
+  for (const item of history) {
+    const selected = item.batch.lineIds.map(id => lines.get(id)!)
+    const prior = new Set<History>()
+    for (const line of selected) {
+      if (facts.get(line.factId)?.kind !== 'refund') continue
+      for (const payment of earlier.get(line.saleId) ?? []) prior.add(payment)
+    }
+    if (prior.size) {
+      const usage = usedAmounts([...prior])
+      // Fully paid accruals no longer appear on the offset statement.
+      const covered = new Set(selected)
+      for (const id of usage.paid) {
+        const line = lines.get(id)!
+        if (line.factId === line.saleId) covered.add(line)
+      }
+      for (const [id, cents] of refundReviews(covered, facts, terms, usage)) {
+        if (cents) applied.set(id, { batchId: item.batch.id, cents })
+      }
+    }
+    for (const line of selected) {
+      if (line.factId !== line.saleId) continue
+      const payments = earlier.get(line.saleId) ?? new Set<History>()
+      payments.add(item)
+      earlier.set(line.saleId, payments)
+    }
+  }
+  return applied
 }
 
 export function settlements(
-  book: Book, filters: Filters, lines: Map<string, Line>, exceptions: ReportException[], ctx: ReportContext,
+  book: Book, filters: Filters, ledger: ReturnType<typeof reportLedger>, exceptions: ReportException[], ctx: ReportContext,
 ) {
+  const { lines } = ledger
   const batches = new Map(book.batches.map(batch => [batch.id, batch]))
   const receiptsByBatch = new Map<string, Map<string, Receipt>>()
   const undatedReceipts = new Set<string>()
@@ -115,5 +154,9 @@ export function settlements(
     })
   }
 
-  return { batches: batchRows, receipts: receiptRows, usage: usedAmounts(history) }
+  return {
+    batches: batchRows, receipts: receiptRows,
+    reviews: refundReviews(lines.values(), ledger.facts, ledger.terms, usedAmounts(history)),
+    applied: appliedRefundReviews(history, ledger),
+  }
 }

@@ -13,7 +13,8 @@ const activityColumns = [
   'attributedGrossBasisCents', 'attributedBasisAdjustmentsCents', 'netBasisCents',
   'grossCommissionCents', 'commissionAdjustmentsCents', 'netCommissionCents',
   'recordedSettledCents', 'reconciledSettledCents', 'settledCents', 'saleCount', 'claimCount',
-  'clickCount', 'qualifiedCount', 'influencedSaleCount', 'influencedCollectedCents', 'adjustmentRule', 'manualReviewCents', 'metric', 'value',
+  'clickCount', 'qualifiedCount', 'influencedSaleCount', 'influencedCollectedCents',
+  'adjustmentRule', 'manualReviewCents', 'appliedManualReviewCents', 'metric', 'value',
 ]
 
 function cell(value: Cell): string {

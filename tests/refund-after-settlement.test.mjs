@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { commands } from '../src/rattan/commands.ts'
+import { emptyBook } from '../src/rattan/model.ts'
 import { current, execute } from '../src/rattan/store.ts'
 import { database } from './installation.mjs'
 import { event } from './payout-policy.mjs'
@@ -112,4 +113,74 @@ test('a late refund follows the settled referral’s terms across restart, repla
     assert.deepEqual([returned.settledCents, returned.owedCents, returned.manualReviewCents], [0, 2500, 0])
     assert.deepEqual(await report(21), prior)
   }
+})
+
+test('a receipt for a .37 offset leaves the deduction visible for agreement without reopening the payout', async () => {
+  const owner = { role: 'owner', actor: 'owner@example.test', origin: 'https://rattan.test' }
+  const finance = { ...owner, role: 'finance', actor: 'fin@example.test', partnerId }
+  const actor = 'rep@example.test'
+  let book = emptyBook()
+  const call = (n, name, data = {}, ctx = owner) => commands[name](book, data, { ...ctx, now: day(n) })
+  await call(1, 'programme.publish', { ...terms, adjustmentRule: 'manual-review' })
+  await call(2, 'partner.set_membership', { id: partnerId, name: 'Agency', termsId: terms.id,
+    acceptedAt: day(2), contacts: [{ email: actor, role: 'sales' }, { email: finance.actor, role: 'finance' }], evidence: 'agreement' })
+  await call(3, 'claim.record', { id: 'intro', partnerId, actor, customer, offering, kind: 'introduction',
+    occurredAt: day(3), evidence: 'crm/1' })
+  await call(5, 'source.reconcile', { facts: [sale] })
+  await call(5, 'claim.resolve', { saleId: sale.id })
+  await call(5, 'commission.reconcile')
+  await call(10, 'payout.prepare', batch('original', 10))
+  await call(11, 'payout.record_receipts', receipt)
+  await call(20, 'source.reconcile', { facts: [refund, renewal] })
+  await call(20, 'claim.resolve', { saleId: renewal.id })
+  await call(20, 'commission.reconcile')
+
+  // Retained preparation from 3c94bb51. Today's planner would withhold the refund.
+  book.batches.push({ ...batch('later', 21), lineIds: ['commission:2', 'commission:3'], cents: 500 })
+  book.extra['payout.batches'].push({
+    batchId: 'later', preparedAt: day(21), preparedBy: owner.actor, supersededBy: null, rows: [
+      { lineId: 'commission:2', saleId: sale.id, factId: refund.id, termsId: terms.id, basis: -2500, cents: -500,
+        remainingCents: -500, occurredAt: day(15), maturesAt: day(15), reason: 'Succeeded refund', factKind: 'refund',
+        sourceEvidence: refund.evidence, minimumCents: 0, hold: null, payableCents: 0 },
+      { lineId: 'commission:3', saleId: renewal.id, factId: renewal.id, termsId: terms.id, basis: 5000, cents: 1000,
+        remainingCents: 1000, occurredAt: day(20), maturesAt: day(20), reason: 'Collected revenue', factKind: 'sale',
+        sourceEvidence: renewal.evidence, minimumCents: 0, hold: null, payableCents: 500 },
+    ],
+  })
+  const paid = event('journal-2', 500, { batchId: 'later', occurredAt: day(22) })
+  await call(22, 'payout.record_receipts', paid)
+  book = JSON.parse(JSON.stringify(book))
+  await call(23, 'payout.record_receipts', paid)
+  const balances = async n => (await call(30, 'report.run', { end: day(n) })).balances
+  const before = await balances(21)
+  assert.deepEqual([before.owedCents, before.manualReviewCents, before.appliedManualReviewCents], [1000, 500, 0])
+  for (const ctx of [owner, finance]) {
+    const statement = await call(23, 'payout.export', { id: 'later' }, ctx)
+    assert.deepEqual([statement.offsetCents, statement.settledCents, statement.receipts.length, statement.availableToSubmitCents],
+      [500, 500, 1, 0])
+    const { balances: b, lines, exceptions, byPartner } = await call(23, 'report.run', {}, ctx)
+    assert.deepEqual(b, byPartner[0].balances)
+    assert.deepEqual([b.settledCents, b.pendingCents, b.owedCents, b.manualReviewCents, b.appliedManualReviewCents],
+      [2500, 0, 0, 0, 500])
+    const line = lines.find(row => row.factId === refund.id)
+    assert.equal(line.appliedManualReviewCents, 500)
+    assert.deepEqual(exceptions, [{ code: 'refund_manual_review_offset', recordId: line.id, partnerId, batchId: 'later' }])
+    const { csv } = await call(23, 'report.export', {}, ctx)
+    assert.match(csv, /^"exception",.*"refund_manual_review_offset",.*"later","commission:2",/m)
+    assert.match(csv, /^"commission_line","commission:2",.*"manual-review",,500,,/m)
+    assert.equal(csv.match(/"appliedManualReviewCents",500\r\n/g)?.length, 2)
+  }
+  assert.equal((await call(23, 'payout.prepare', batch('next', 23))).availableToSubmitCents, 0)
+  await call(24, 'payout.record_receipts', { ...paid, id: 'return-2', status: 'returned',
+    occurredAt: day(24), returnEvidence: 'finance/return-2' })
+  const back = await balances(24)
+  assert.deepEqual([back.settledCents, back.owedCents, back.manualReviewCents, back.appliedManualReviewCents], [2000, 1000, 500, 0])
+  assert.equal((await balances(22)).appliedManualReviewCents, 500)
+  await call(25, 'payout.record_receipts', event('journal-3', 500, { batchId: 'later', occurredAt: day(25) }))
+  const third = { ...renewal, id: 'third', saleId: 'third', cents: 4000, occurredAt: day(26), evidence: 'billing/3' }
+  await call(26, 'source.reconcile', { facts: [third] })
+  await call(26, 'claim.resolve', { saleId: third.id })
+  await call(26, 'commission.reconcile')
+  const later = await call(27, 'payout.prepare', batch('third-close', 27))
+  assert.deepEqual([later.availableToSubmitCents, later.offsetCents, (await balances(27)).appliedManualReviewCents], [800, 0, 500])
 })

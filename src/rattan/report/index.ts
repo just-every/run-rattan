@@ -9,6 +9,9 @@
  * pendingCents is signed. Owed and credit balances exclude deductions
  * awaiting manual review and are summed separately across partners. Owed
  * includes held earnings. Matured outstanding also excludes those deductions.
+ * manualReviewCents is still withheld. appliedManualReviewCents was
+ * already deducted from a settled batch and needs separate reconciliation.
+ * It neither reopens the payment nor authorises another deduction.
  * Only a current payout can show availability.
  * With both bounds, add outcomesThrough to follow the named referral cohort
  * through a separate inclusive cutoff. This leaves period counts intact and
@@ -33,7 +36,7 @@
  * intervals leave feed completeness unknown.
  */
 import type { Book, Commands, Context, Data } from '../model.ts'
-import { adjustmentRule, refundReviews } from '../payout/ledger.ts'
+import { adjustmentRule } from '../payout/ledger.ts'
 import { referralCohort } from './cohort.ts'
 import { csvReport } from './csv.ts'
 import { reportFilters, sum } from './filters.ts'
@@ -71,7 +74,8 @@ function receiptTotals(receipts: ReturnType<typeof settlements>['receipts']) {
 
 function balanceTotals(
   lines: ReturnType<typeof reportLedger>['lineRows'],
-  reviews: Map<string, number>,
+  reviews: ReturnType<typeof settlements>['reviews'],
+  applied: ReturnType<typeof settlements>['applied'],
   receipts: ReturnType<typeof settlements>['receipts'],
 ) {
   const heldCents = sum(lines.filter(row => row.maturity === 'held').map(row => row.commissionCents))
@@ -82,6 +86,7 @@ function balanceTotals(
   return {
     heldCents, maturedCents, recordedSettledCents, settledCents,
     manualReviewCents: sum(lines.map(row => reviews.get(row.id) ?? 0)),
+    appliedManualReviewCents: sum(lines.map(row => applied.get(row.id)?.cents ?? 0)),
     pendingCents: sum([heldCents, maturedCents, -settledCents]),
     maturedOutstandingCents: sum([maturedCents, -settledCents, maturedReview]),
   }
@@ -103,18 +108,20 @@ function runReport(book: Book, input: Data, ctx: Context) {
   const { partnerId, mode, start, end, cutoff } = filters
   const exceptions: ReportException[] = []
   const ledger = reportLedger(book, filters, exceptions)
-  const { batches, receipts, usage } = settlements(book, filters, ledger.lines, exceptions, ctx)
+  const { batches, receipts, reviews, applied } = settlements(book, filters, ledger, exceptions, ctx)
   const { clicks, milestones, influence, coverage, latestStage, invalidObservationCount,
     influencedSaleCount, influencedCollectedCents } = observations(book, filters, ledger.claims, ledger.facts)
 
   const { sales } = ledger
-  const reviews = refundReviews(ledger.lines.values(), ledger.facts, ledger.terms, usage)
   const lines = ledger.lineRows.map(row => {
     if (row.kind !== 'refund') return row
     const rule = adjustmentRule(ledger.terms.get(row.termsId))
     const manualReviewCents = reviews.get(row.id)
     if (manualReviewCents) exceptions.push({ code: 'refund_manual_review', recordId: row.id, partnerId: row.partnerId })
-    return { ...row, ...(rule && { adjustmentRule: rule }), ...(manualReviewCents && { manualReviewCents }) }
+    const offset = applied.get(row.id)
+    if (offset) exceptions.push({ code: 'refund_manual_review_offset', recordId: row.id, partnerId: row.partnerId, batchId: offset.batchId })
+    return { ...row, ...(rule && { adjustmentRule: rule }), ...(manualReviewCents && { manualReviewCents }),
+      ...(offset && { appliedManualReviewCents: offset.cents }) }
   })
   const linesByFact = groupBy(lines, row => row.factId)
   const postedFactIds = new Set([...ledger.lines.values()].map(line => line.factId))
@@ -190,7 +197,7 @@ function runReport(book: Book, input: Data, ctx: Context) {
     const id = partner.id
     const partnerLines = linesByPartner.get(id) ?? []
     const partnerReceipts = receiptsByPartner.get(id) ?? []
-    const balance = balanceTotals(partnerLines, reviews, partnerReceipts)
+    const balance = balanceTotals(partnerLines, reviews, applied, partnerReceipts)
     // The signed ledger includes the full refund. A review is not authority
     // to deduct it from another sale or from another partner's earnings.
     const outstanding = sum([balance.pendingCents, balance.manualReviewCents])
@@ -209,7 +216,7 @@ function runReport(book: Book, input: Data, ctx: Context) {
     }
   })
   const balances = {
-    ...balanceTotals(lines, reviews, receipts),
+    ...balanceTotals(lines, reviews, applied, receipts),
     owedCents: sum(byPartner.map(row => row.balances.owedCents)),
     creditCents: sum(byPartner.map(row => row.balances.creditCents)),
   }
