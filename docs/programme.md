@@ -1419,7 +1419,8 @@ an identical repeat both give $24 less $6, or **$18**.
 Using the displayed shadow `saleId` and `customer` with `refund-034` as a
 **new fact ID** in `rattan.source.reconcile` counts that refund again despite
 identical evidence. Even after `claim.resolve`, preview can show another
-−600 cents with no issue. Verify each refund independently.
+−600 cents with no issue. Since v0.1.41 [`refundNotices`](#check-refunds-that-may-be-one-return)
+names such a pair. Verify each refund independently.
 
 | Evidence for the $160 sale | Refunds counted | Remaining basis | Commission after posting |
 | --- | --- | --- | --- |
@@ -1439,7 +1440,8 @@ whole programme. Read the explanation again to verify the signed lines.
 evidence reference, never the fact ID, and Rattan compares IDs.
 
 - A second **sale** for the same customer within a day returns the notice
-  `possible_duplicate`. A second **refund** returns no notice and no issue.
+  `possible_duplicate`. A second **refund** gets no notice in that answer. Look for
+  it with [the reads that compare refunds](#check-refunds-that-may-be-one-return).
 - Repeating a call is safe only with the ID it had before. Keep the `shadow-` IDs
   and the billing IDs, and write down which pairs are the same event.
 - `mappedReceipts` never lists what a shadow close recorded. An empty list does
@@ -1458,6 +1460,68 @@ If already posted, preview should show +600 cents to restore $18 here.
 introduction. Record both facts through `source.reconcile` using `payment-408`
 and `refund-034` as their IDs. After resolving and posting, resubmitting the
 unchanged facts returns `added: 0`. Preview has no new lines and commission stays at $18.
+
+### Check refunds that may be one return
+
+Since v0.1.41 four reads name refunds that may be one return under two IDs, in
+`refundNotices`. **No figure changes by it.** Both IDs count until you withdraw one,
+and nothing is blocked.
+
+| Read | Refunds it compares | Notices it lists |
+| --- | --- | --- |
+| `rattan.source.inspect({})` | All on file in every mode, credited to a partner or not | 50 a page, up to 200 with `limit`. Go on with `offset` |
+| `rattan.commission.preview({})`, or with `saleId` | Those in the commission calculation, posted or not. Sales without credit are missing | First 10 |
+| `rattan.commission.explain({saleId})` | The same for one sale, beside all its `facts`, `lines` and `pending` | First 10 |
+| `rattan.report.run({mode: "shadow"})` | Those in one mode and period, for the company only. Without `mode` it reads live | First 10 |
+
+`total` is the number of notices, also of those not listed. A notice stands for one
+sale and one amount. It names up to five refunds, and `refundCount` counts them all.
+The statements, `report.export`, cohort pages, `payout.prepare` and the answers of
+`source.reconcile` and `commission.reconcile` do not carry it.
+
+**What is compared.** The refunds have the same sale, mode and amount. In addition they
+lie less than 24 hours apart (`within24Hours`) or carry exactly the same `evidence`
+(`sharedEvidence`). Neither proves anything.
+
+| It names, although all is right | It misses, although one return counts twice |
+| --- | --- |
+| Two real returns of the same amount within a day | Different amounts, such as one with tax or one split in two |
+| Two real returns recorded with one order number as `evidence` | 24 hours or more apart with different references, or one reference written in two ways |
+| | Entered on two sales, or the sale itself is there twice |
+| | One of the two lies outside `from` and `to` or the report’s period |
+| | With `sourceId`, refunds that did not come from that source, such as those of a shadow close |
+| | In a report for one partner or with `outcomesThrough`, pairs that share only the reference |
+
+1. Read `rattan.source.inspect({})` without `sourceId` or period, through the last page.
+   Hold the figures of each sale it names.
+2. Read `rattan.commission.explain({saleId})`. Under `facts` each refund has its `evidence`,
+   `occurredAt` in UTC and `cents`. A notice says only that references match, not what they are.
+3. Compare **both** IDs with the billing tool: reference, time, amount and how many refunds
+   it has for this payment.
+   - **One return.** Withdraw only the mistaken mapped entry with
+     [`source.reconcile` corrections](#carry-payments-from-a-billing-tool) at zero cents, with
+     its ID, reason and evidence. Keep the `shadow-` refund.
+   - **Two returns.** Change nothing. The notice stays, so write down that you checked the pair.
+   - **Not clear.** Change nothing, go on holding the figure and ask whoever keeps billing.
+4. Read `lines` and `issues` in `rattan.commission.preview({})`, post with
+   `rattan.commission.reconcile({})`, which covers the whole programme, and read the explanation again.
+
+**Posted or pending.** In `preview` and `explain` each refund in a notice shows
+`postedCommissionCents`, the net of its posted entries, and `pendingCommissionCents`, what the
+next posting would add. Below zero is a deduction. The $40 refund of the $160 sale above,
+entered under a second ID by mistake:
+
+| Step | Close’s refund, posted | Second ID, posted | Second ID, pending | Posted commission |
+| --- | --- | --- | --- | --- |
+| Entered | −600 | 0 | −600 | $18 |
+| Posted | −600 | −600 | 0 | $12 in error |
+| Withdrawn | −600 | −600 | +600 | $12 in error |
+| Posted again | −600 | 0 | 0 | $18 |
+
+**The notice is gone from the third row on**, while the correction is still pending. You then see
+the +600 under `lines` in the preview and under `pending` in the explanation. Do not take the
+missing notice as settled before you have posted. What was already paid out stays settled, and
+the difference is carried as an adjustment.
 
 ### Read a corrected refund before it posts
 
@@ -1479,7 +1543,8 @@ refund is corrected to $31.20. The balance stays at $24.50 until you post, then 
 
 1. Compare every refund on file with the billing tool by reference, date and amount.
    **The same refund under two IDs is counted twice**, also when the basis is reconciled,
-   and nothing warns you. [Correct a verified duplicate](#check-a-later-refund) first.
+   and the statement does not warn you.
+   [Look for pairs and correct a verified duplicate](#check-refunds-that-may-be-one-return) first.
 2. Read `lines` and `issues` in `rattan.commission.preview({})`. Stop at anything you cannot explain.
 3. Post with `rattan.commission.reconcile({})`. It covers the whole programme and adds
    entries. Earlier ones stay.

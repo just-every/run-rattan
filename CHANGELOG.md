@@ -1,5 +1,39 @@
 # Rattan changes
 
+## 0.1.41 · 2026-12-27
+
+You ran a shadow close and then entered the same refund from your billing tool. Now it stands there under two IDs and lowers the partner’s commission twice. Until now nothing said so. Rattan now names refunds that may be one return, before and after they post.
+
+This touches every company that records refunds, in live, test and shadow mode.
+
+- **Where the agent sees it.** `rattan.source.inspect`, `rattan.commission.preview`, `rattan.commission.explain` for a sale and `rattan.report.run` carry `refundNotices`. It shows the sale, the amount, the refund IDs and their times.
+- **What is named.** Refunds of the same amount on the same sale that lie less than 24 hours apart or carry exactly the same reference.
+- **Posted or pending.** The two commission reads also show what each refund has already taken off and what the next posting would add.
+
+**It is a hint, and no figure changes.** Two IDs still count twice until you withdraw the mistaken one. Rattan corrects nothing, blocks nothing and calculates and posts as before.
+
+### Check when you update
+
+1. **Read the notices** for each mode you use, before you pass on a commission figure or prepare a payout.
+2. **Compare each pair with your billing tool**: both references, times and amounts. [The guide](https://github.com/just-every/run-rattan/blob/v0.1.41/docs/programme.md#check-refunds-that-may-be-one-return) shows the steps and an example.
+3. **One return:** withdraw only the mistaken entry, then post the difference. **Two returns, or not sure:** leave both as they are.
+
+### Limits
+
+- **A notice can be wrong.** Two real returns of the same amount on one day look the same.
+- **No notice is no proof.** Rattan misses one return entered with two amounts, on two sales, or a day or more apart with different references.
+- **Lists are cut.** The preview and the report name the first 10 cases. A case names up to five refunds and counts them all.
+- **Not on pages.** The partner’s statement, the owner’s shadow statement, the CSV export and the payout do not show the notice.
+- **It goes when you withdraw**, before the correction is posted. Post the difference as well.
+
+The trials ran the commands on one computer with invented records, without the app. v0.1.40 and this version were given the same steps and gave the same entries and totals. No hosted copy was tried.
+
+### Update and undo
+
+No new migration, tool or permission. Answer waiting requests, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.41/OPERATIONS.md#back-up-the-deployed-database) and update.
+
+To go back, first stop using commission figures and save the notices. Keep every record and run signed v0.1.40 on the same store. It counts the same but no longer warns, so do the checks under [Go back](https://github.com/just-every/run-rattan/blob/v0.1.41/docs/updating.md#go-back) by hand.
+
 ## 0.1.40 · 2026-12-27
 
 You corrected a refund in a shadow close, or withdrew one entered by mistake. Until the correction was posted, the partner’s statement still showed the old commission and said nothing about it. Now the owner sees the change on the shadow statement and in its preview before it posts.
