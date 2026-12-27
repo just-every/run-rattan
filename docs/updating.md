@@ -8,7 +8,7 @@ Three things matter most:
 - **After going back, count on the agent standing still until the owner sends the company policy again**, by pressing Pause in the Business and lifting it, or by saving the policy. A return to v0.1.21 or earlier always needs it. From v0.1.35 to v0.1.34 the agent went on without it in our trial.
 - **The way back is the older version on the same store.** It keeps what was recorded since. If the store itself has to go back, use the restore point, within the days Cloudflare keeps it. Everything recorded after that point is then gone. The saved copy is a way back only when none of its lines is too long, which [the runbook](../OPERATIONS.md#back-up-the-deployed-database) shows how to check.
 
-The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a month of invented records, forward, back and forward again. Partners, balances, paid statements, links, open invitations and sign-ins came through. Going back was also tried to v0.1.29, v0.1.28 and v0.1.22, and from v0.1.35 to v0.1.34 and forward again. Local trials also went from v0.1.35 to v0.1.36, back and forward again with an active programme and one already returned. From v0.1.37 to v0.1.38, back and forward again, local trials covered refunds before and after a payment, open statements and a shadow close. From v0.1.38 to v0.1.39 and back, one invented list of materials was read from local files. v0.1.39 and v0.1.40 were given the same invented shadow records, each on a store of its own, and posted the same entries. v0.1.40 and v0.1.41 gave the same entries and totals for the same invented refunds, and one set of these records was read by v0.1.41, corrected on v0.1.40 and read again by v0.1.41. That trial ran the commands without the app. A hosted copy has not been tried.
+The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a month of invented records, forward, back and forward again. Partners, balances, paid statements, links, open invitations and sign-ins came through. Going back was also tried to v0.1.29, v0.1.28 and v0.1.22, and from v0.1.35 to v0.1.34 and forward again. Local trials also went from v0.1.35 to v0.1.36, back and forward again with an active programme and one already returned. From v0.1.37 to v0.1.38, back and forward again, local trials covered refunds before and after a payment, open statements and a shadow close. From v0.1.38 to v0.1.39 and back, one invented list of materials was read from local files. v0.1.39 and v0.1.40 were given the same invented shadow records, each on a store of its own, and posted the same entries. v0.1.40 and v0.1.41 gave the same entries and totals for the same invented refunds, and one set of these records was read by v0.1.41, corrected on v0.1.40 and read again by v0.1.41. The same was done from v0.1.42 to v0.1.41 and forward again. Those trials ran the commands without the app. A hosted copy has not been tried.
 
 ## Before you start
 
@@ -54,6 +54,7 @@ Then open a partner statement at `/app`, a partner’s link and one call of the 
 | v0.1.39 | Expired or unsupported wording in a partner’s kit reads `null`, and each material shows `publishedAt`. The newest version by date counts, also in a list edited by hand. | Agent checks what reads the text and compares the packs in use |
 | v0.1.40 | The owner’s shadow statement and its preview show corrected and withdrawn refunds before they post, and say when the sale basis needs reconciliation. The offline materials guide checks text apart from files. | Agent reconciles before anybody uses a shadow figure |
 | v0.1.41 | Four reads name refunds that may be one return under two IDs, in `refundNotices`. Both still count. | Agent compares each pair with billing before anybody uses a figure |
+| v0.1.42 | The company’s `rattan.report.run` always says in `refundCheck` which refunds it compared and whether it compared references. Figures, partner finance and the CSV are the same. | Agent does the checks below before anybody ranks or pays partners |
 
 An update sends no message to partners or customers, pays nothing and posts no commission. Commission that comes out of its hold later does so on the agreed day, as before.
 
@@ -101,6 +102,15 @@ There is no new migration, tool or grant. No entry, balance or payment changes. 
 2. **[Compare each pair with billing](programme.md#check-refunds-that-may-be-one-return).** Some of these refunds may have lowered commission long ago. Leave two real returns and unclear ones as they are.
 3. **After a withdrawal, post the difference.** The notice is gone before that.
 
+### From v0.1.41 to v0.1.42
+
+There is no new migration, tool or grant. No entry, balance or payment changes. A script that compares whole company reports finds one more field, `refundCheck`. Do this before you rank or pay partners.
+
+1. **Look again at rankings made on v0.1.41** from reports with `partnerId` or `outcomesThrough`. Those reports compared refund times only and did not say so. Hold these figures until steps 2 to 4 are done.
+2. **Read every page of `rattan.source.inspect({})`** without `sourceId`, `from` or `to`, using `offset`. It covers all modes and compares references too.
+3. **Read `rattan.commission.explain({saleId})` for each sale behind the figures**, also without a notice. `lines` is posted, `pending` is not.
+4. **[Compare both IDs with billing](programme.md#check-refunds-that-may-be-one-return)**: references, UTC dates and amounts. Leave two real returns and unclear ones as they are, and go on holding each disputed figure.
+
 ## Go back
 
 A version’s own undo note covers one step only. Over several versions do this, in this order. Putting a Worker of v0.1.28 or earlier back alone is **not enough** once v0.1.29 or later has recorded anything: every page, partner link and payment notice then fails until step 3 is done. Nothing is overwritten by that.
@@ -116,6 +126,8 @@ A version’s own undo note covers one step only. Over several versions do this,
    **Before restoring signed v0.1.39, stop handing out shadow figures and material packs.** Rattan has no switch for this and sends neither. Tell everybody who passes them on. While v0.1.40 still runs, save each shadow statement in use and `rattan.commission.preview({})`, and keep a copy of `MATERIALS.md`.
 
    **Before restoring signed v0.1.40, pause commission figures.** Rattan has no switch for this. Tell everybody who passes them on, and prepare no payout. While v0.1.41 still runs, save every page of `refundNotices` from `rattan.source.inspect({})` and `rattan.commission.preview({})`, with what you found out about each pair.
+
+   **Before restoring signed v0.1.41, pause commission figures and payouts.** Rattan has no switch for this. Tell everybody who passes figures on, and prepare no payout. While v0.1.42 still runs, save `refundCheck` and `refundNotices` from each company report in use, every page of `rattan.source.inspect({})` and `rattan.commission.preview({})`, with what you found out about each pair.
 2. Close writes, drain old writers and note a restore point.
 3. **Going to v0.1.28 or earlier:** run `scripts/whole-programme.mjs` from the newer checkout, before you leave it. Its first lines give the three commands. On your own computer use `--local` in place of `--remote`. It adds one revision that older versions can read and changes none. It works while the whole programme is under 2,000,000 bytes. Past that, only the backup from before the update goes back, without anything recorded since.
 4. Install the signed old version with matching source and the same keys on the same store. Leave the schema, migration journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations in place. Never replay an approval or reset usage.
@@ -124,6 +136,7 @@ A version’s own undo note covers one step only. Over several versions do this,
 
 | Going back past | What the old version cannot do with work done since |
 | --- | --- |
+| [v0.1.42](../CHANGELOG.md#0142--2026-12-27) | Say in the company’s report which refunds were compared and that references were left out. It counts the same and still gives `refundNotices`. Rank and pay nobody until the check below is done. |
 | [v0.1.41](../CHANGELOG.md#0141--2026-12-27) | Name refunds that may be one return under two IDs. It counts them the same and says nothing. Pass on no commission figure until the check below is done. |
 | [v0.1.40](../CHANGELOG.md#0140--2026-12-27) | Show on a shadow statement, before it posts, that a refund was recorded, corrected or withdrawn. The balance is the posted one, as on v0.1.40. The materials guide is the old one, which calls a listed fact missing. Hand out nothing until the check below is done. |
 | [v0.1.39](../CHANGELOG.md#0139--2026-12-27) | Withhold expired or unsupported wording: the agent reads it again beside its `issues`. In a list edited by hand the last row counts, whatever its date, so replaced or withdrawn items can look usable, and a version with two contents gives no error. Hand out nothing until the check below is done. |
@@ -141,6 +154,14 @@ A version’s own undo note covers one step only. Over several versions do this,
 | [v0.1.27](../CHANGELOG.md#0127--2026-12-22) | Record or withdraw a refusal of credit, or explain a corrected amount. |
 | [v0.1.26](../CHANGELOG.md#0126--2026-12-21) | Show who was given sign-in access. They keep it until the owner turns it off. |
 | [v0.1.25](../CHANGELOG.md#0125--2026-12-21), [v0.1.22](../CHANGELOG.md#0122--2026-12-21) | Check a saved approval as strictly. Leave none open. |
+
+**On v0.1.41 after v0.1.42**, before anybody ranks or pays partners:
+
+1. Keep every refund, correction and entry.
+2. Treat every report with `partnerId` or `outcomesThrough` as checked for timing only, up to its `cutoff`. It no longer says so.
+3. Read every page of `rattan.source.inspect({})` without filters and compare it with the results you saved. Read `rattan.commission.explain({saleId})` for each sale behind the figures and compare open pairs with the billing tool.
+4. Run `rattan.commission.preview({})`. If a withdrawn refund still has a difference there, post it with `rattan.commission.reconcile({})`.
+5. Hold the figures of every unclear pair. Lift the pause for the rest.
 
 **On v0.1.40 after v0.1.41**, before anybody passes on a commission figure:
 

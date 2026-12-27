@@ -799,7 +799,7 @@ Use `cohort.referrals` for individual claim IDs, terms versions, milestones,
 credit outcomes and payments. Use the `cohort_` CSV records for this analysis.
 Adding activity rows to cohort rows would count some events twice.
 
-Before ranking partners, [read `refundCheck`](#check-refunds-that-may-be-one-return)
+Before ranking or paying partners, [read `refundCheck`](#check-refunds-that-may-be-one-return)
 in the company activity report. With `outcomesThrough` it checks timing alone
 and stops at the activity cutoff, even if the cohort follows refunds for longer.
 
@@ -1483,15 +1483,17 @@ sale and one amount. It names up to five refunds, and `refundCount` counts them 
 The statements, `report.export`, cohort pages, `payout.prepare` and the answers of
 `source.reconcile` and `commission.reconcile` do not carry it.
 
-**Before ranking partners**, read `refundCheck` in the company's `report.run` result,
-even when `refundNotices` is absent. `refundCount` counts positive refund facts
-visible in the selected mode and activity period through `cutoff`. Earlier rows
-that support balances, later cohort outcomes and withdrawn refunds are excluded.
-Partner finance, CSV and cohort pages omit this check.
+**Before ranking or paying partners**, read `refundCheck` in the company's `report.run`
+result, even when `refundNotices` is absent. It is there since v0.1.42.
+`refundCount` counts positive refund facts visible in the selected mode and activity
+period through `cutoff`. Earlier rows that support balances, later cohort outcomes and
+withdrawn refunds are excluded. Partner finance, CSV and cohort pages omit this check.
 
 - With `references: "included"`, the check can use exact references as well as timing.
 - With `partnerId`, `outcomesThrough` or both, `references: "withheld"` means only
   timing can flag a pair. The result tells you nothing about whether references match.
+- The report's commission holds posted entries only. A second ID or a withdrawal that is
+  still pending has not changed it yet.
 
 For example, two $30 refunds against a $200 shadow sale at 20% leave **$28**
 posted. If the IDs are dated 72 hours apart, timing alone gives no notice.
@@ -1516,8 +1518,8 @@ lie less than 24 hours apart (`within24Hours`) or carry exactly the same `eviden
 1. Follow `refundCheck.next` even if no pair was flagged. With company permission,
    read `rattan.source.inspect({})` separately without `sourceId`, `from` or `to`.
    Use `offset` until you have all `refundNotices.total` notices. Even this check
-   can miss a duplicate. Treat each figure under review as provisional.
-2. For each sale in question, take `saleId` from the report's refund facts or a notice
+   can miss a duplicate. Hold each figure under review.
+2. For each sale behind the figures, take `saleId` from the report's facts or a notice
    and read `rattan.commission.explain({saleId})`. Check posted `lines` and `pending`.
    Under `facts` each refund has its `evidence`, `occurredAt` in UTC and `cents`.
 3. Compare **both** IDs with the billing tool: reference, time, amount and how many refunds

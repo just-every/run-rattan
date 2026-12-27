@@ -1,5 +1,37 @@
 # Rattan changes
 
+## 0.1.42 · 2026-12-27
+
+You read the report for one partner to see who earned more. One of its returns stood there under two IDs, dated three days apart, and lowered its commission twice. The report named no pair and did not say that it had left the references out of the check. Now the company’s report always says what its refund check covered, also when it names nothing.
+
+This touches everybody at the company who ranks or pays partners from `rattan.report.run`.
+
+- **What was checked.** `refundCheck` gives the number of refunds in the check, whether references were compared, the period and rule, and what to read next.
+- **The check ends at the activity cutoff.** It counts refunds in the mode and period you chose, up to `cutoff`. With `outcomesThrough` the cohort can follow refunds for longer. Those later refunds are not in the check.
+- **Timing only.** With `partnerId`, `outcomesThrough` or both, `references` reads `withheld`. Then only refunds less than 24 hours apart are named. A pair that shares its reference but lies further apart is not.
+
+**No money changes.** Two IDs still count twice until you withdraw the mistaken one. What a partner’s finance sees and the CSV export are the same as before. Neither carries the check, and neither do cohort pages.
+
+### Before you rank or pay partners
+
+1. **Read every page of `rattan.source.inspect({})`**, without filters, even when the report names no pair.
+2. **Read `rattan.commission.explain({saleId})` for each sale** behind the figures. `lines` is posted, `pending` is not. The report’s commission holds posted entries only.
+3. **Compare both IDs with your billing tool**: references, UTC dates and amounts. [The guide](https://github.com/just-every/run-rattan/blob/v0.1.42/docs/programme.md#check-refunds-that-may-be-one-return) shows the steps and an example.
+4. **Leave two real returns and unclear ones as they are**, and hold each disputed figure. Withdraw only a confirmed duplicate, then post the difference.
+
+### Limits
+
+- **No notice is no proof**, also with `references: "included"`. One return entered with two amounts, on two sales, or a day or more apart with different references is missed.
+- **A notice can be wrong.** Two real returns can share a day and an amount, or one order number.
+
+The trials ran the commands on one computer with invented records, without the app. v0.1.41 gave the same figures and notices. No hosted copy was tried.
+
+### Update and undo
+
+No new migration, tool or permission. Answer waiting requests, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.42/OPERATIONS.md#back-up-the-deployed-database) and update.
+
+To go back, first pause commission figures and payouts and save the check results. Keep every record and run signed v0.1.41 on the same store. It still names pairs but no longer says what the report left out, so do the checks under [Go back](https://github.com/just-every/run-rattan/blob/v0.1.42/docs/updating.md#go-back) by hand.
+
 ## 0.1.41 · 2026-12-27
 
 You ran a shadow close and then entered the same refund from your billing tool. Now it stands there under two IDs and lowers the partner’s commission twice. Until now nothing said so. Rattan now names refunds that may be one return, before and after they post.
