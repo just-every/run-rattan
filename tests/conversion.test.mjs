@@ -176,7 +176,12 @@ test('Signed finance sees only its own cohort. Sales, expired access, Pause, rev
   const explanation = await read('commission.explain', { partnerId: 'alpha', lineId: inherited.lineIds[0] },
     { ...partner.token, scope: 'rattan:commission:read' })
   assert.equal(explanation.line.saleId, inherited.saleId)
-  assert.deepEqual(own, await read('report.run', data))
+  assert.equal('refundCheck' in own, false)
+  const { refundCheck, ...shared } = await read('report.run', data)
+  assert.ok(refundCheck)
+  assert.equal(refundCheck.refundCount, 1)
+  assert.equal(refundCheck.references, 'withheld')
+  assert.deepEqual(own, shared)
   const csv = (await read('report.export', data, finance)).csv
   assert.match(csv, /cohort_referral/)
   assert.match(csv, /stage:intro:1/)
