@@ -799,6 +799,10 @@ Use `cohort.referrals` for individual claim IDs, terms versions, milestones,
 credit outcomes and payments. Use the `cohort_` CSV records for this analysis.
 Adding activity rows to cohort rows would count some events twice.
 
+Before ranking partners, [read `refundCheck`](#check-refunds-that-may-be-one-return)
+in the company activity report. With `outcomesThrough` it checks timing alone
+and stops at the activity cutoff, even if the cohort follows refunds for longer.
+
 | Question | Counting rule |
 | --- | --- |
 | Which referrals entered? | One evidenced named claim ID with matching agency terms and an occurrence in the inclusive intake window. Registrations and introductions have separate counts. Clicks, codes, links and drafts stay outside this denominator. |
@@ -1479,6 +1483,23 @@ sale and one amount. It names up to five refunds, and `refundCount` counts them 
 The statements, `report.export`, cohort pages, `payout.prepare` and the answers of
 `source.reconcile` and `commission.reconcile` do not carry it.
 
+**Before ranking partners**, read `refundCheck` in the company's `report.run` result,
+even when `refundNotices` is absent. `refundCount` counts positive refund facts
+visible in the selected mode and activity period through `cutoff`. Earlier rows
+that support balances, later cohort outcomes and withdrawn refunds are excluded.
+Partner finance, CSV and cohort pages omit this check.
+
+- With `references: "included"`, the check can use exact references as well as timing.
+- With `partnerId`, `outcomesThrough` or both, `references: "withheld"` means only
+  timing can flag a pair. The result tells you nothing about whether references match.
+
+For example, two $30 refunds against a $200 shadow sale at 20% leave **$28**
+posted. If the IDs are dated 72 hours apart, timing alone gives no notice.
+An ordinary company read covering both flags them if their references match.
+With two genuine returns the partner keeps $28. If billing confirms a single
+return, correcting the mistaken entry and posting restores **$34**. That
+reverses the ranking against a partner earning $31.
+
 **What is compared.** The refunds have the same sale, mode and amount. In addition they
 lie less than 24 hours apart (`within24Hours`) or carry exactly the same `evidence`
 (`sharedEvidence`). Neither proves anything.
@@ -1492,10 +1513,13 @@ lie less than 24 hours apart (`within24Hours`) or carry exactly the same `eviden
 | | With `sourceId`, refunds that did not come from that source, such as those of a shadow close |
 | | In a report for one partner or with `outcomesThrough`, pairs that share only the reference |
 
-1. Read `rattan.source.inspect({})` without `sourceId` or period, through the last page.
-   Hold the figures of each sale it names.
-2. Read `rattan.commission.explain({saleId})`. Under `facts` each refund has its `evidence`,
-   `occurredAt` in UTC and `cents`. A notice says only that references match, not what they are.
+1. Follow `refundCheck.next` even if no pair was flagged. With company permission,
+   read `rattan.source.inspect({})` separately without `sourceId`, `from` or `to`.
+   Use `offset` until you have all `refundNotices.total` notices. Even this check
+   can miss a duplicate. Treat each figure under review as provisional.
+2. For each sale in question, take `saleId` from the report's refund facts or a notice
+   and read `rattan.commission.explain({saleId})`. Check posted `lines` and `pending`.
+   Under `facts` each refund has its `evidence`, `occurredAt` in UTC and `cents`.
 3. Compare **both** IDs with the billing tool: reference, time, amount and how many refunds
    it has for this payment.
    - **One return.** Withdraw only the mistaken mapped entry with

@@ -154,14 +154,14 @@ function runReport(book: Book, input: Data, ctx: Context) {
         ...(activeScope && { partnerId: effective.partnerId }),
       })
     }
-    if (inPeriod && fact.kind === 'refund') {
-      refunds.push({ ...fact, evidence: filters.includeNotes ? fact.evidence : undefined })
-    }
-    facts.push({
+    const row = {
       id: fact.id, saleId: fact.saleId, kind: fact.kind, cents: fact.cents, occurredAt: fact.occurredAt,
       inPeriod, lineIds: linkedLines.map(row => row.id),
       ...(filters.includeNotes && { evidence: fact.evidence }),
-    })
+    }
+    facts.push(row)
+    // Use the same redacted activity rows for both the count and the comparisons.
+    if (inPeriod && row.kind === 'refund' && row.cents > 0) refunds.push({ ...row, mode: fact.mode })
   }
 
   const supportingClaimIds = new Set([
@@ -255,7 +255,20 @@ function runReport(book: Book, input: Data, ctx: Context) {
   }
   return {
     partnerId, mode, start, end, cutoff, currency: 'USD',
-    ...(isCompany(ctx) && refundNotices(refunds)),
+    ...(isCompany(ctx) && {
+      refundCheck: {
+        refundCount: refunds.length,
+        references: filters.includeNotes ? 'included' : 'withheld',
+        scope: 'Positive refunds visible in this mode and activity period through cutoff. Later cohort outcomes are excluded.',
+        rule: filters.includeNotes
+          ? 'For the same sale and amount, flag refunds less than 24 hours apart or with identical references.'
+          : 'For the same sale and amount, flag only refunds less than 24 hours apart. With partnerId or outcomesThrough, references are not compared.',
+        next: 'A duplicate can go unflagged. Before ranking partners, read all pages of source.inspect({}) using offset without source or date filters. ' +
+          'For each sale under review, use commission.explain({saleId}) to check posted and pending lines. ' +
+          'Compare refund IDs, references, UTC times and amounts with billing. Leave distinct or uncertain returns unchanged.',
+      },
+      ...refundNotices(refunds),
+    }),
     totals, balances, byPartner, byProgramme, byTrack, byClaimKind, byClaimStage,
     ...(filters.outcomes && { cohort: referralCohort(book, filters, ledger) }),
     coverage: { observed, intervals: coverage, invalidObservationCount },

@@ -124,7 +124,7 @@
       "executable": false
     },
     "docs/programme.md": {
-      "sha256": "0317ed704d31f75009256e38387144669c6a98d941ad3dbdf41e3d66aacb6a7c",
+      "sha256": "b1b0fbe8050a07b60edefb1f045cde46420473942b743cfb5b67c90cb0f2b1e5",
       "executable": false
     },
     "docs/site.json": {
@@ -2748,7 +2748,7 @@
       "executable": false
     },
     "src/rattan/report/index.ts": {
-      "sha256": "524b34f87f1a2179b0d424917fdcc50c2c880df1b3c83ab4ee901b1d3f187719",
+      "sha256": "bdfedd2c8696371c341251f00e6daaddac0201bcc2fc8511c33a79e007055ddd",
       "executable": false
     },
     "src/rattan/report/ledger.ts": {
@@ -3268,7 +3268,7 @@
       "executable": false
     },
     "tests/refund-notices.test.mjs": {
-      "sha256": "119986eb791a98f4b4fa84fd16fb01c82722ec996437f2cfbd8162b400f54684",
+      "sha256": "47c7c9a6849728d566edab8b958222d785848e0a7cd23fe3e06fae2a86ac517c",
       "executable": false
     },
     "tests/release-blockers.test.mjs": {
