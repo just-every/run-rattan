@@ -6,6 +6,10 @@ Show every partner how they earned it. Trace competing referrals through a colle
 curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-rattan
 ```
 
+## Check material kits offline
+
+With a checkout and Node 22.20.0, [compare two local kits](MATERIALS.md), replace a brochure in just one and spot missing or expired items. The exercise runs without starting the app.
+
 ## Open a statement
 
 Use Node 22.20 and the pinned pnpm. In the project directory run `pnpm install --frozen-lockfile`, then `pnpm exec rer dev`. Open the private `RER_OPEN` link in the terminal. Keep that link out of messages and logs. When finished, run `pnpm exec rer dev --stop`.

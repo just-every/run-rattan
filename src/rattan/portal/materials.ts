@@ -69,16 +69,22 @@ function content(record: Data): Content {
   return { kind, ...fields, text: body, supported: record.supported }
 }
 
-function publications(book: Book): Publication[] {
-  return (book.extra.portal ?? []).map(record => ({
+function publication(record: Data): Publication {
+  return {
     ...content(record),
     publishedAt: date(record.publishedAt, 'publishedAt'),
     publishedBy: text(record.publishedBy, 'publishedBy'),
-  }))
+  }
 }
 
 function key(item: Content): string {
   return item.kind === 'settings' ? item.kind : `${item.kind}:${item.id}`
+}
+
+function sameContent(prior: Publication, proposal: Content): boolean {
+  const fields: Data = content(prior)
+  return Object.keys(fields).length === Object.keys(proposal).length &&
+    Object.entries(proposal).every(([field, value]) => fields[field] === value)
 }
 
 function issues(item: Material, now: number): ('expired' | 'unsupported')[] {
@@ -97,17 +103,13 @@ export function preparePublication(book: Book, input: Data, ctx: Context, publis
     throw new Error('Unexpected publication field')
   }
 
-  const history = publications(book).filter(item => key(item) === key(proposal))
+  const history = (book.extra.portal ?? []).map(publication).filter(item => key(item) === key(proposal))
   const current = history.at(-1)
   const prior = history.find(item => item.version === proposal.version)
   const now = date(ctx.now, 'now')
 
   if (prior) {
-    const priorContent: Data = content(prior)
-    if (Object.keys(priorContent).length !== Object.keys(proposal).length ||
-        Object.entries(proposal).some(([field, value]) => priorContent[field] !== value)) {
-      throw new Error('Publication version already used')
-    }
+    if (!sameContent(prior, proposal)) throw new Error('Publication version already used')
     return { ...prior, action: 'replay', currentVersion: current?.version,
       ...(prior.kind === 'settings' ? {} : { issues: issues(prior, millis(now)) }) }
   }
@@ -139,14 +141,46 @@ export function preparePublication(book: Book, input: Data, ctx: Context, publis
     currentVersion: entry.version }
 }
 
-export function kit(book: Book, partnerId: string, termsId: string, active: boolean, now: number) {
+function currentPublications(book: Book, now: number) {
+  if (!Number.isFinite(now)) throw new Error('Invalid kit date')
   const current = new Map<string, Publication>()
-  for (const item of publications(book)) {
-    if (millis(item.publishedAt) <= now) current.set(key(item), item)
-  }
+  const versions = new Map<string, Publication>()
+  const problems = new Map<string, string>()
+  for (const record of book.extra.portal ?? []) {
+    const item = publication(record)
+    const at = millis(item.publishedAt)
+    if (at > now) continue
+    const id = key(item)
+    if (item.kind !== 'settings') {
+      // Keep an editing error with its material so independent kits can still be checked.
+      if (Object.keys(record).some(field => !Object.hasOwn(item, field))) {
+        problems.set(id, 'Unexpected material field. Use expiresAt for a withdrawal.')
+      }
+      // A saved copy may repeat a row. Replaying it cannot undo a later withdrawal.
+      const revision = JSON.stringify([id, item.version])
+      const prior = versions.get(revision)
+      if (prior) {
+        if (millis(prior.publishedAt) !== at || !sameContent(prior, content(item))) {
+          problems.set(id, 'Material version reused with a different date or content')
+        }
+        continue
+      }
+      versions.set(revision, item)
 
+      // Use the latest dated revision, breaking ties by original record order.
+      // Check expiry only after selection so an older version cannot take its place.
+      const latest = current.get(id)
+      if (latest && millis(latest.publishedAt) > at) continue
+    }
+    current.set(id, item)
+  }
+  return { current, problems }
+}
+
+export function kit(book: Book, partnerId: string, termsId: string, active: boolean, now: number) {
   let settings: Settings | undefined
   const materials = []
+  const { current, problems } = currentPublications(book, now)
   for (const item of current.values()) {
     if (item.kind === 'settings') {
       settings = item
@@ -155,13 +189,15 @@ export function kit(book: Book, partnerId: string, termsId: string, active: bool
     if (!active || (item.partnerId !== undefined && item.partnerId !== partnerId) ||
         (item.termsId !== undefined && item.termsId !== termsId)) continue
 
+    const problem = problems.get(key(item))
+    if (problem) throw new Error(problem)
     const flags = issues(item, now)
     const fields = { id: item.id, kind: item.kind, version: item.version, title: item.title,
-      source: item.source, expiresAt: item.expiresAt ?? null, issues: flags }
+      source: item.source, publishedAt: item.publishedAt, expiresAt: item.expiresAt ?? null, issues: flags }
     if (item.kind === 'asset') {
       materials.push({ ...fields, url: flags.length === 0 ? item.url : null })
     } else {
-      materials.push({ ...fields, text: item.text })
+      materials.push({ ...fields, text: flags.length === 0 ? item.text : null })
     }
   }
 
