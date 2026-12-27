@@ -156,7 +156,7 @@
       "executable": false
     },
     "MATERIALS.md": {
-      "sha256": "5af96376a90ec2880669571d3f017c78f68887531c9c537e8745c634ef57e444",
+      "sha256": "75766d116c592b54d07504b59529d66b216c23b6a415815f2ad451e9815a2929",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
