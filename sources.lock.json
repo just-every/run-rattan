@@ -2860,7 +2860,7 @@
       "executable": false
     },
     "src/rattan/view/kit.ts": {
-      "sha256": "aababbb328ff4c6715fae23e577959ac76d5a6383b5b6b413f8c24afb698b196",
+      "sha256": "cbb848f13efb6d8aee91a7d99f2303afb9def3478437367f17d368fb77ce258a",
       "executable": false
     },
     "src/rattan/view/ledger.ts": {

@@ -26,7 +26,11 @@ export function memberHome(book:Book,ctx:Context,revision:string){
     ${view.links.map(link=>row(link.code??'Referral link',
       // A moved link earns only under the address the company's website knows it by.
       link.sharedUrl??ctx.origin+'/r/'+encodeURIComponent(link.id))).join('')}
-    ${view.materials.map(m=>`<h3>${esc(m.title)}</h3><p>${esc(m.issues.length?m.issues.join(', '):'text' in m?m.text:m.url)}</p><small>${esc(m.source)}</small>`).join('')}
+    ${view.materials.map(m=>{
+      const content=esc(m.issues.length?m.issues.join(', '):'text' in m?m.text:m.url)
+      const body=m.kind==='product_fact'&&!m.issues.length?content.replace(/\r\n?|\n/g,'<br>'):content
+      return `<h3>${esc(m.title)}</h3><p>${body}</p><small>${esc(m.source)}</small>`
+    }).join('')}
     ${view.dispute?row('Questions',view.dispute.email):''}</div>`
 }
 
