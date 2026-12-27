@@ -836,6 +836,20 @@ the link, add `claimId` and `evidenceId`, both the ID of the claim under
 Settle it before the customer pays again, because that next payment earns nobody
 commission until you do.
 
+**Tell inherited credit from a decision of its own.** A renewal can earn from the
+first sale’s decision. The cohort then counts it as `inherited_repeat`. The
+activity report counts only sales that were decided themselves and lists the
+renewal as `sale_without_effective_claim`. For a $160 sale less a $40 refund and
+an $80 renewal at 15%:
+
+| | Activity `saleCount` and basis | Cohort payments and basis | Net commission |
+| --- | --- | --- | --- |
+| Renewal inherits the first decision | 1, $120 | 2, $200, `inherited_repeat` | $30 |
+| After `claim.resolve` for the renewal | 2, $200 | 2, $200, `explicit_repeat` | $30 |
+
+Neither count is wrong, and deciding the renewal posts nothing new. Say which one
+you quote, and never add them.
+
 **Reconcile the evidence.** Follow `payments[].saleId`, `firstSaleId` and
 `adjustments[].factId`. For example, the owner can use these calls privately
 with `rattan:commission:read` and `rattan:claim:read`, respectively. Each
@@ -941,7 +955,7 @@ credited claim is left out of `totals` and listed in `exceptions`.
 3. Call `claim.resolve`, then `claim.explain`. Each entry in `candidates` has the claim's time, `termsId`, evidence, `outcome` and `reason`. The losing claim's reason names the precedence rule and the claim that was credited. `history` records when the ruling was made and who made it.
 4. `commission.reconcile` posts the earned entry. A refund recorded later through `source.reconcile` gets its own entry on the same `saleId` and `claimId` after the next `commission.reconcile`. Keep the original fact IDs on replay, even when evidence arrives out of order. [Check a shadow close first](#check-a-later-refund). A refund or dispute that was received for a sale and cannot be counted yet, for example because it covers part of a taxed payment, stands in `issues` with its id. The partner's payout waits until you record the cents without tax under that id, or 0 if nothing is missing.
 5. `payout.prepare` opens one batch for the payable balance. A second ID for the same balance is refused with `already reserves this balance`. When nothing is payable, the batch carries no entries and offers zero, and `withheld` lists what is held back, such as a refund after settlement.
-6. Use `portal.read_partner_view` with `{partnerId, role: 'finance'}` to see exactly what that partner sees. `finance.balance` gives commission, adjustments, settled and outstanding amounts. Each item's `adjusts` names the entry it reduces. `unstatedItemIds` lists entries that are not yet on a statement, such as a refund after settlement. A negative outstanding amount is carried forward under the terms' adjustment rule. Rattan never moves money.
+6. Use `portal.read_partner_view` with `{partnerId, role: 'finance'}` to see exactly what that partner sees. `finance.balance` gives commission, adjustments, settled and outstanding amounts. Each item's `adjusts` names the entry it reduces. `unstatedItemIds` lists entries that are not yet on a statement, such as a refund after settlement. A negative outstanding amount comes off later earnings if the terms carry refunds forward. Under `manual-review` a refund [waits for the company](#review-a-refund-after-the-partner-was-paid). Rattan never moves money.
 
 ### Export one prepared batch
 
@@ -1119,6 +1133,71 @@ replay records and daily usage. Check statements and decisions against finance.
 Keep receipt recording paused on v0.1.12 because its policy calculation includes
 unrelated sales. Never repeat a transfer. After restoring the corrected build,
 recheck authority and reconcile pending attempts before lifting Stop.
+
+### Review a refund after the partner was paid
+
+Terms with `adjustmentRule: "manual-review"` say that the company looks at a
+refund that arrives after the commission was paid. Since v0.1.38 Rattan holds
+that refund and leaves the partner’s other earnings alone. With
+`carry-forward` it comes off the next payout, and there is nothing to review.
+
+A 20% agreement, $20 paid on a $100 sale, then a $25 refund and a new $50 sale:
+
+| | `manual-review` | `carry-forward` |
+| --- | --- | --- |
+| New entries | −$5 and +$10 | −$5 and +$10 |
+| Next statement offers | $10 | $5 |
+| Report, `owedCents` | 1000 | 500 |
+| Report, `manualReviewCents` | 500 | 0 |
+
+Only the part above what is still unpaid on the same sale is held. Before
+anything was paid, a refund simply lowers that commission.
+
+1. Record the refund with `source.reconcile` under its own stable ID, then run
+   `commission.reconcile`. Sending the same fact again returns `added: 0` and
+   posts nothing. If the sale came from a shadow close,
+   [check that first](#check-a-later-refund).
+2. Call `rattan.report.run({mode: "live"})` and read `exceptions`.
+
+   | Code | Meaning | Amount on the line |
+   | --- | --- | --- |
+   | `refund_manual_review` | Held. No payout has taken it off. | `manualReviewCents` |
+   | `refund_manual_review_offset` | The settled batch in `batchId` already took it off, usually on v0.1.37 or earlier. | `appliedManualReviewCents` |
+
+3. Call `rattan.commission.explain({lineId})` with the `recordId`. Note the
+   refund’s fact ID, the rate and the original entry. Match the refund with the
+   billing tool.
+4. **Reconcile with the partner before any payout to that partner.** Show the
+   original statement, the refund and the amount, and for a past deduction the
+   batch that took it. The owner decides. Keep the decision and the partner’s
+   answer in your own records under the line and batch IDs.
+5. Prepare the payout. `withheld` names the held refund with `manual-review`.
+   Finance pays the statement in full, or waits.
+
+**What Rattan cannot do here.** It never settles a review. No action records
+the outcome, takes an agreed amount off or gives a past deduction back.
+
+- The refund stays listed after you have agreed. Your own record says that it is done.
+- If the partner owes you money, settle it outside Rattan. Paying less than the statement leaves the rest owed.
+- If you owe the partner a past deduction, pay it outside Rattan and keep the bank’s line. Rattan refuses it as more than is owed.
+- Never correct a real refund to zero or add an invented record to clear the list. That changes what the partner earned.
+- `owedCents` leaves the held refund out. `pendingCents`, the Reports page and the partner’s own page take all of it off, so in the example the partner reads $5 outstanding beside a statement of $10.
+- Only refunds are held. A corrected sale amount or a dispute after payment still comes off later payouts, whatever the terms say.
+
+### Read the advice on rival claims
+
+`commission.preview`, `commission.reconcile` and `payout.prepare` add `alsoClaimed`
+when another partner has a claim to a sale that earns. `partnerId` has the credit
+on record. Each entry in `alsoClaimedBy` names a rival, its claim and why it does
+not earn. Since v0.1.38 a partner who lost the sale is no longer named as credited
+when its refund is reversed, and a renewal past its term is left out.
+
+It is advice. It holds no payment, settles no dispute and changes no credit. If a
+reason says that the terms **would credit this claim**, read
+`rattan.claim.explain({saleId})`, let the owner decide, then run `claim.resolve`
+and `commission.preview` before anybody is paid. A claim counts as a rival only
+under the same customer and offering, written the same way. No `alsoClaimed`
+therefore does not prove that nobody else has a claim.
 
 ### Find partner disputes after a restart
 
@@ -1323,6 +1402,21 @@ and eligible `cents`. Check `rattan.commission.preview({saleId})` and source
 totals again. Stop on any mismatch. Review `rattan.commission.preview({})`
 before posting with `rattan.commission.reconcile({})`, which covers the
 whole programme. Read the explanation again to verify the signed lines.
+
+**What mixed IDs cannot tell you.** A shadow close and a billing record share the
+evidence reference, never the fact ID, and Rattan compares IDs.
+
+- A second **sale** for the same customer within a day returns the notice
+  `possible_duplicate`. A second **refund** returns no notice and no issue.
+- Repeating a call is safe only with the ID it had before. Keep the `shadow-` IDs
+  and the billing IDs, and write down which pairs are the same event.
+- `mappedReceipts` never lists what a shadow close recorded. An empty list does
+  not mean that no refund is counted.
+- Shadow and live totals are separate books. Never add them. A shadow statement
+  offers nothing to pay.
+
+No total proves that both sides match. Before any payout, compare the refunds one
+by one with the billing tool and settle open questions with the partner.
 
 **Undo a verified duplicate** by [correcting only the mistaken mapped fact](#carry-payments-from-a-billing-tool)
 to zero cents with its ID, reason and evidence. Keep the shadow refund.

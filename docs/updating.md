@@ -8,7 +8,7 @@ Three things matter most:
 - **After going back, count on the agent standing still until the owner sends the company policy again**, by pressing Pause in the Business and lifting it, or by saving the policy. A return to v0.1.21 or earlier always needs it. From v0.1.35 to v0.1.34 the agent went on without it in our trial.
 - **The way back is the older version on the same store.** It keeps what was recorded since. If the store itself has to go back, use the restore point, within the days Cloudflare keeps it. Everything recorded after that point is then gone. The saved copy is a way back only when none of its lines is too long, which [the runbook](../OPERATIONS.md#back-up-the-deployed-database) shows how to check.
 
-The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a month of invented records, forward, back and forward again. Partners, balances, paid statements, links, open invitations and sign-ins came through. Going back was also tried to v0.1.29, v0.1.28 and v0.1.22, and from v0.1.35 to v0.1.34 and forward again. Local trials also went from v0.1.35 to v0.1.36, back and forward again with an active programme and one already returned. A hosted copy has not been tried.
+The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a month of invented records, forward, back and forward again. Partners, balances, paid statements, links, open invitations and sign-ins came through. Going back was also tried to v0.1.29, v0.1.28 and v0.1.22, and from v0.1.35 to v0.1.34 and forward again. Local trials also went from v0.1.35 to v0.1.36, back and forward again with an active programme and one already returned. From v0.1.37 to v0.1.38, back and forward again, local trials covered refunds before and after a payment, open statements and a shadow close. A hosted copy has not been tried.
 
 ## Before you start
 
@@ -50,6 +50,7 @@ Then open a partner statement at `/app`, a partner’s link and one call of the 
 | v0.1.35 | A request stays open while other entries are made, and ends only when a yes would do something else. An introduction recorded under affiliate terms and a checkout with a link nobody issued are refused. An existing grant for `rattan.partner.set_membership` now also covers whether a partner who left earns on later payments. | Agent, and the owner checks who holds that grant |
 | v0.1.36 | Links and codes follow accepted terms for each product. A programme returned on v0.1.35 needs another call to close later links and recover the lists. | Agent follows the checks below with the owner before paying |
 | v0.1.37 | An unclear send or save reads as unclear, with `uncertain: true`. Sending the same sign-in form again mails nobody twice. | Agent records an offer’s delivery as `unknown` before it sends |
+| v0.1.38 | Under `manual-review` terms a refund after payment waits for the company and no longer comes off the next payout. An unpaid statement that deducted one offers nothing. The report names deductions already made. | Agent follows the checks below, owner decides with the partner |
 
 An update sends no message to partners or customers, pays nothing and posts no commission. Commission that comes out of its hold later does so on the agreed day, as before.
 
@@ -61,6 +62,18 @@ There is no new migration or grant. Keep the pinned tools and lockfile. Have the
 2. [Check both products](programme.md#check-earlier-credit-across-two-products) for partners who changed terms. Publication alone leaves even new sales on the prior agreement. Look for missed credit, then run `rattan.tracking.inspect` on verified checkouts, `rattan.claim.resolve` for the affected sales and renewals and `rattan.commission.reconcile`. Check the amounts against earlier settlements.
 3. For a programme **already returned** on v0.1.35, [repeat the return](move-in.md#go-back) with the same `migrationId`, `rollbackCutoff`, `rollbackEvidence` and `fundingEvidence`. Use the current `revision` and a new `idempotency_key`. This expires later links and codes at the original cutoff. Check the owner’s answer, then use the fresh `sinceCutover` lists. Keep leavers inactive, suppress mail and hold every unconfirmed transfer on both sides, even when included in `owed`. Check sales since the cutoff for credit recorded in both tools. Settle discrepancies with the owner before allowing one side to pay.
 
+### From v0.1.37 to v0.1.38
+
+There is no new migration, tool or grant. Do this before the next payout, for each mode you use.
+
+1. **List the refunds.** Run `rattan.report.run({mode: "live"})`. Under `exceptions`, `refund_manual_review` names a refund that is held, and `refund_manual_review_offset` one that a settled batch already took off, with its `batchId`. Without an entry, Rattan knows of no such refund. That does not show that billing is complete.
+2. **Close open statements that took one off.** `rattan.payout.export` shows such a v0.1.37 statement with `stale: true` and `availableToSubmitCents: 0`, and its reservation blocks a new one. Ask finance.
+   - Money left: record the real outcome on that batch. Once settled, it is listed as a past deduction.
+   - Nothing left and nothing will: record `failed` with zero cents, then call `rattan.payout.prepare` with a new ID. It offers the amount without the deduction.
+   - Finance is unsure: leave it reserved.
+3. **Review each refund with the partner**, as in [the guide](programme.md#review-a-refund-after-the-partner-was-paid). Past deductions stay as they are.
+4. **Check shadow closes** for [a refund under two IDs](programme.md#check-a-later-refund).
+
 ## Go back
 
 A version’s own undo note covers one step only. Over several versions do this, in this order. Putting a Worker of v0.1.28 or earlier back alone is **not enough** once v0.1.29 or later has recorded anything: every page, partner link and payment notice then fails until step 3 is done. Nothing is overwritten by that.
@@ -68,6 +81,8 @@ A version’s own undo note covers one step only. Over several versions do this,
 1. While the newer version still runs, have the owner answer every waiting request, and [export each statement](programme.md#export-one-prepared-batch) prepared since the update. A yes given after the return runs nothing.
 
    **Before restoring signed v0.1.35**, save the latest return lists and withdraw every outstanding offer for returned programmes, including offers to new partners and those shown as `revoked` only because of the return. Use `rattan.partner.invite` with `{id, withdraw: true, evidence}` for each, then verify `withdrawn` with `rattan.partner.read`. Otherwise v0.1.35 can reopen them. Keep transfers with unknown outcomes reserved. Undoing the software does not reverse a programme return.
+
+   **Before restoring signed v0.1.37, freeze payouts.** Rattan has no switch for this. Press Pause in the Business or take `rattan:payout:manage` from every agent, and tell whoever pays in finance. Save `rattan.report.export` and [export each statement](programme.md#export-one-prepared-batch) with a refund under `withheld`, because v0.1.37 refuses to open one, paid or not. Keep the freeze until you are back on v0.1.38.
 2. Close writes, drain old writers and note a restore point.
 3. **Going to v0.1.28 or earlier:** run `scripts/whole-programme.mjs` from the newer checkout, before you leave it. Its first lines give the three commands. On your own computer use `--local` in place of `--remote`. It adds one revision that older versions can read and changes none. It works while the whole programme is under 2,000,000 bytes. Past that, only the backup from before the update goes back, without anything recorded since.
 4. Install the signed old version with matching source and the same keys on the same store. Leave the schema, migration journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations in place. Never replay an approval or reset usage.
@@ -76,6 +91,7 @@ A version’s own undo note covers one step only. Over several versions do this,
 
 | Going back past | What the old version cannot do with work done since |
 | --- | --- |
+| [v0.1.38](../CHANGELOG.md#0138--2026-12-27) | Hold a refund for review or name one already deducted. It takes open reviews off the next payout, and offers an unpaid statement with an old deduction again. Prepare no payout and start no transfer. Record only a transfer that already left. Do the checks below before you resume. |
 | [v0.1.37](../CHANGELOG.md#0137--2026-12-25) | Say that a send or save is unclear. It can say refused after a save that worked, and the same sign-in form sent again mails the partner again. Check the record before repeating anything. |
 | [v0.1.36](../CHANGELOG.md#0136--2026-12-24) | Keep accepted versions separate across products or close offers on return. Avoid issuing links or invitations for returned partners. Do not resolve multi-product or changed-terms claims there. Hold affected postings and payouts until back on v0.1.36, then repeat the credit and return checks above for activity in between. |
 | [v0.1.35](../CHANGELOG.md#0135--2026-12-23) | Know that later payments earn a partner who left nothing, that a checkout was corrected, or the terms with an introduction, then a code, then a link. For those partners and sales, and for a payment recorded again or added later, do not run `rattan.claim.resolve`, `rattan.commission.reconcile` or `rattan.payout.prepare`. Export a payment that was recorded with `paid` before its waiting time was over. After you return to v0.1.35, run `rattan.tracking.inspect`, `rattan.claim.resolve` and `rattan.commission.reconcile` for the sales recorded meanwhile. |
@@ -89,6 +105,14 @@ A version’s own undo note covers one step only. Over several versions do this,
 | [v0.1.27](../CHANGELOG.md#0127--2026-12-22) | Record or withdraw a refusal of credit, or explain a corrected amount. |
 | [v0.1.26](../CHANGELOG.md#0126--2026-12-21) | Show who was given sign-in access. They keep it until the owner turns it off. |
 | [v0.1.25](../CHANGELOG.md#0125--2026-12-21), [v0.1.22](../CHANGELOG.md#0122--2026-12-21) | Check a saved approval as strictly. Leave none open. |
+
+**Back on v0.1.38 after v0.1.37**, keep payouts frozen until this is done:
+
+1. Compare sales, refunds, commission entries, receipts and batches with the report you saved. Nothing recorded before the return may differ.
+2. Compare each `refund_manual_review` and `refund_manual_review_offset` with it. A refund that moved from the first to the second was deducted by a payout made in between.
+3. Open every batch prepared in between, and check with finance whether money left for it.
+4. Go through the owner’s decisions on refunds and the credit decisions made meanwhile. Rattan does not know what you agreed.
+5. Settle differences with the partner, then lift the freeze. A held statement from before the return opens again and keeps its amount.
 
 Payments, refunds, partners, paid statements and links recorded since the update stay. To go forward again, update as above. No conversion is needed, and the statements the old version could not export can be exported again.
 

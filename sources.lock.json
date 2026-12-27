@@ -84,7 +84,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "0e45dd679d9106b24b7735992557a4e717b574e203336aab92f06bf3758bc771",
+      "sha256": "3a58d450908af1fadc6b45e9db35432b8f92bc3e76da81015699b50a926f0c5c",
       "executable": false
     },
     "CONTRACT.md": {
@@ -120,11 +120,11 @@
       "executable": false
     },
     "docs/payouts.md": {
-      "sha256": "d33647cf2d8ab2545a2d5007ca6e3509048ff52faa92646fab3557ebd5525680",
+      "sha256": "0cd5c31de6e9e6efb4572010756f8415ef0c72072fb980cbcfd2feb6189cd867",
       "executable": false
     },
     "docs/programme.md": {
-      "sha256": "cff7d3b6a9eba609e5374db622603bf7fac0e0d673a9d8086001154292a17c83",
+      "sha256": "bb52f2a22fba28bf4c00015fbba7d54ce47898daf1e8c9ead92bdaace069a1cf",
       "executable": false
     },
     "docs/site.json": {
@@ -136,7 +136,7 @@
       "executable": false
     },
     "docs/updating.md": {
-      "sha256": "c56d77b10f8d8468451e299da999b4923903284a796358b53538f1a042742bd0",
+      "sha256": "bab48b2acc657a3da7b33ede76ec45c848857103cbde1c83826115d170b15197",
       "executable": false
     },
     "edition.json": {
@@ -276,7 +276,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "deadf66fb4b95ff01d98f8cb5fcd31ebdf19ebe1dbba6716fbb61e8b3b39f96e",
+      "sha256": "adc26b6b82e5d6a0a399810a43b837222829a6be04ed8310f25eec255aabf9c4",
       "executable": false
     },
     "packaging.json": {
@@ -412,7 +412,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "d7dcbeb9b8a96751958200b0b9f733f384337438850f6885e46803e1011e36af",
+      "sha256": "8d9e0e777d420a6f0064581bc2f24404446b6dc9b9db08ca2e964ac624e5afad",
       "executable": false
     },
     "rer-project.json": {
@@ -600,7 +600,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "06f0969013eb4cf7994a879d4e0f697a320878595fd52d1e7b1145665884bde7",
+      "sha256": "7de4002a6e97f42648c7b5f71c5bbb810d2ad9878d535672d5881c5b74c467b2",
       "executable": false
     },
     "src/auth.server.ts": {

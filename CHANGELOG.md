@@ -1,5 +1,38 @@
 # Rattan changes
 
+## 0.1.38 · 2026-12-27
+
+A customer gets money back after you paid the partner. If your terms say that the company looks at such refunds, Rattan now waits for you. Before, it took the amount off the partner’s next payout without asking.
+
+This touches programmes whose terms set `adjustmentRule` to `manual-review`. Terms with `carry-forward` still take the refund off the next payout, as agreed.
+
+- **Later refunds.** A partner got $20 for a $100 sale, and $25 of that sale is refunded. The $5 stands under review. The next $10 earned is offered in full, where v0.1.37 offered $5.
+- **Past deductions.** The report now names each refund that an earlier payout already took off under such terms, and the payout that did it. It changes no payment and pays nothing back.
+- **Two partners, one sale.** The advice before a posting or payout names the partner who has the credit now. Before, reversing a refund could also name the partner who had just lost the sale. It is advice only: it stops nothing and settles no claim.
+- **Shadow close.** The guide shows [how to check which refund a close already counts](https://github.com/just-every/run-rattan/blob/v0.1.38/docs/programme.md#check-a-later-refund) before you record another.
+
+### Check before the next payout
+
+1. **Statements prepared on v0.1.37 and not paid.** One with such a deduction now offers nothing. Ask finance whether money left for it, then [close it or record the payment](https://github.com/just-every/run-rattan/blob/v0.1.38/docs/updating.md#from-v0137-to-v0138).
+2. **Past deductions.** Go through each `refund_manual_review_offset` in the report [with the partner](https://github.com/just-every/run-rattan/blob/v0.1.38/docs/programme.md#review-a-refund-after-the-partner-was-paid) before you pay that partner again.
+3. **Shadow closes.** Compare every refund with your billing tool, so that none stands under two IDs. If one does, withdraw only the second.
+
+### Limits
+
+- Rattan reconciles nothing with the partner for you. It cannot record what you agreed, take an agreed part or pay a past deduction back. The refund stays listed as under review, so keep the decision in your own records.
+- The same refund under two IDs is counted twice, and nothing warns you.
+- Only refunds wait. A corrected sale amount or a dispute after payment still comes off later payouts under every kind of terms.
+- The Reports page and the partner’s own page take the whole refund off the outstanding amount, so they can show less than the statement offers. Tell the partner why.
+- A renewal that earns from the first sale’s decision counts in the referral cohort, but not as a sale in the activity report until it is decided itself. The commission is the same.
+
+The trials used invented records on a local store, with the released v0.1.37 and this version taking turns. No real bank, billing tool or hosted copy was tried. Rattan moves no money.
+
+### Update and undo
+
+No new migration, tool or permission. Answer waiting requests, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.38/OPERATIONS.md#back-up-the-deployed-database) and update.
+
+To go back, freeze payouts first, then run signed v0.1.37 on the same store. Everything recorded stays. v0.1.37 shows no reviews and takes the open ones off the next payout, so prepare and pay nothing there. When you return, look at every open review, past deduction and decision [before you resume](https://github.com/just-every/run-rattan/blob/v0.1.38/docs/updating.md#go-back).
+
 ## 0.1.37 · 2026-12-25
 
 When it is unclear whether a mail left or a record was saved, Rattan now says so. Before, it could say that the call was refused and ask to send it again.

@@ -24,6 +24,10 @@ Open **Payouts**, choose the batch and compare its commission entries with finan
 
 A late change can make the batch stale. Preserve the original reference. The [receipt guide](programme.md#record-an-external-payout-receipt) explains how the owner’s agent records the result. Policy checks the whole prepared batch on each new update, even when finance reports a partial settlement or an unknown outcome.
 
+## A refund after the partner was paid
+
+The accepted terms say what happens. Either the refund comes off the next payout, or the company looks at it first. In the second case Rattan holds it and offers the next payout in full. At the end of **Reports**, `refund manual review` marks a held refund and `refund manual review offset` one that an earlier payout already took off. **Download CSV · All tracks** has the amounts. **Outstanding balance** on the page takes the whole refund off, so it can be lower than the payout offered. Agree on both kinds with the partner before you pay again, and keep the outcome in your own records, because Rattan cannot record it. The [review guide](programme.md#review-a-refund-after-the-partner-was-paid) has the steps.
+
 ## Match the cut-off
 
 Open **Reports** and choose the mode and date range. Select **Update**. The sales table can show one track. The balances and **Download CSV · All tracks** include both tracks. Earlier entries can contribute to the balance through the cut-off. Read source coverage before relying on totals. Missing coverage leaves completeness unknown.
