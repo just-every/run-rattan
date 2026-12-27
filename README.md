@@ -14,7 +14,7 @@ Choose **Shadow close** to compare two historical claims under an introduction-f
 
 For example, under a 20% agreement a $100 eligible sale earns $20. Refunding $25 reduces earnings by $5. The agency statement shows $15 outstanding, the affiliate earns zero, and the balance stays separate from live obligations. Expand the sale to inspect the evidence. An identical close leaves the same result. A conflicting source reference needs reconciliation.
 
-The comparison covers a first sale, a single partial refund and agreed terms common to both tracks. Use the programme tools to handle other terms and subsequent adjustments. A staged batch or an exported file never proves settlement.
+The comparison covers a first sale, a single partial refund and agreed terms common to both tracks. Before recording a later refund, [check which refund the shadow close already deducted](docs/programme.md#check-a-later-refund). Use the programme tools for other terms. A staged batch or an exported file never proves settlement.
 
 ## Work through the agent
 

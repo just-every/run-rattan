@@ -939,7 +939,7 @@ credited claim is left out of `totals` and listed in `exceptions`.
 1. Publish both tracks for the same offering with `programme.publish`, both with `precedence: 'introduction-code-link'`, or `'introduction'` if no link competes with a code. Record each membership with `partner.set_membership`. To give partners the sale reference, basis and reason on their statements, publish `portal.publish_material` with kind `settings` and `statementSharing: 'detail'`.
 2. Record the agency's introduction with `claim.record` (kind `introduction`, original actor, time and evidence). The affiliate claim comes from checkout evidence. Issue the link and map the provider code before the sale. Record the collection with `source.reconcile`. Then call `tracking.observe` with kind `checkout` and the code, followed by `tracking.inspect`. The returned `claimId` is the affiliate's claim.
 3. Call `claim.resolve`, then `claim.explain`. Each entry in `candidates` has the claim's time, `termsId`, evidence, `outcome` and `reason`. The losing claim's reason names the precedence rule and the claim that was credited. `history` records when the ruling was made and who made it.
-4. `commission.reconcile` posts the earned entry. A refund recorded later through `source.reconcile` gets its own entry on the same `saleId` and `claimId` after the next `commission.reconcile`. Evidence that repeats or arrives out of order produces the same final entries. A refund or dispute that was received for a sale and cannot be counted yet, for example because it covers part of a taxed payment, stands in `issues` with its id. The partner's payout waits until you record the cents without tax under that id, or 0 if nothing is missing.
+4. `commission.reconcile` posts the earned entry. A refund recorded later through `source.reconcile` gets its own entry on the same `saleId` and `claimId` after the next `commission.reconcile`. Keep the original fact IDs on replay, even when evidence arrives out of order. [Check a shadow close first](#check-a-later-refund). A refund or dispute that was received for a sale and cannot be counted yet, for example because it covers part of a taxed payment, stands in `issues` with its id. The partner's payout waits until you record the cents without tax under that id, or 0 if nothing is missing.
 5. `payout.prepare` opens one batch for the payable balance. A second ID for the same balance is refused with `already reserves this balance`. When nothing is payable, the batch carries no entries and offers zero, and `withheld` lists what is held back, such as a refund after settlement.
 6. Use `portal.read_partner_view` with `{partnerId, role: 'finance'}` to see exactly what that partner sees. `finance.balance` gives commission, adjustments, settled and outstanding amounts. Each item's `adjusts` names the entry it reduces. `unstatedItemIds` lists entries that are not yet on a statement, such as a refund after settlement. A negative outstanding amount is carried forward under the terms' adjustment rule. Rattan never moves money.
 
@@ -1284,6 +1284,55 @@ Retain the prior application revision and take a private backup before changing 
 
 Call `rattan.claim.reconcile_shadow` with the same evidence as the signed-in form. Supply strings for `programme`, `offering`, `terms`, `customer`, `agency`, `intro`, `affiliate`, `code`, `sale` and `refund`. Use YYYY-MM-DD for `accepted`, `introduced`, `sold` and `returned`. Use a percentage string for `rate`, the agreed positive whole number of days for `window`, and decimal USD strings for `amount` and `offset`. These form inputs are converted to integer cents at intake. Use the returned sale ID with `rattan.commission.explain`.
 
+### Check a later refund
+
+**The close already includes the sale and one refund.** Compare it with
+[billing](#carry-payments-from-a-billing-tool) at the same UTC cutoff. Never
+import one full history over the other or add their totals.
+
+Try the [synthetic example](../tests/close.mjs) in a fresh book with
+`amount: "160.00"`, `rate: "15"` and `offset: "40.00"`. The first close and
+an identical repeat both give $24 less $6, or **$18**.
+
+1. Read `rattan.commission.explain({saleId})` with the returned ID. Match
+   `sale.evidence` to `payment-408`. In `facts`, find the refund by its
+   `evidence` (`refund-034`), date (March 15) and amount (4000 cents).
+   The close generates a `shadow-` ID for each fact. Match the refund's `id` to
+   `lines[].factId` for the posted −600 cents. Check `pending` and `issues` too.
+2. Read `rattan.source.inspect({})` at the same revision. The close creates
+   no mapped receipts. Here `mappedReceipts.total` is zero but the `shadow`
+   rows in `totals` count one sale (16000 cents) and one refund (4000).
+   Compare references, counts and sums with billing for all sales in scope.
+   **Stop before writing** if the refund is present or its identity is unclear.
+
+Using the displayed shadow `saleId` and `customer` with `refund-034` as a
+**new fact ID** in `rattan.source.reconcile` counts that refund again despite
+identical evidence. Even after `claim.resolve`, preview can show another
+−600 cents with no issue. Verify each refund independently.
+
+| Evidence for the $160 sale | Refunds counted | Remaining basis | Commission after posting |
+| --- | --- | --- | --- |
+| Original close or identical repeat | 1 × $40 | $120 | $18 |
+| Same refund entered under two IDs by mistake | 2 × $40 | $80 | $12 in error |
+| Original refund plus `refund-035` on March 20 | 2 × $40 | $80 | $12 |
+
+For a distinct second refund, send **only that fact** to `rattan.source.reconcile`
+in `data.facts`. Use the sale's `saleId`, `customer`, `offering` and `mode: "shadow"`
+with `kind: "refund"` and the new refund's stable `id`, `evidence`, UTC `occurredAt`
+and eligible `cents`. Check `rattan.commission.preview({saleId})` and source
+totals again. Stop on any mismatch. Review `rattan.commission.preview({})`
+before posting with `rattan.commission.reconcile({})`, which covers the
+whole programme. Read the explanation again to verify the signed lines.
+
+**Undo a verified duplicate** by [correcting only the mistaken mapped fact](#carry-payments-from-a-billing-tool)
+to zero cents with its ID, reason and evidence. Keep the shadow refund.
+If already posted, preview should show +600 cents to restore $18 here.
+
+**Check source replay separately** in a fresh book with the same terms and
+introduction. Record both facts through `source.reconcile` using `payment-408`
+and `refund-034` as their IDs. After resolving and posting, resubmitting the
+unchanged facts returns `added: 0`. Preview has no new lines and commission stays at $18.
+
 ## Action evidence
 
 ### Find my retained handoffs
@@ -1399,7 +1448,8 @@ For a historical comparison, use the shadow form or configure a mapped source. D
 ### Carry payments from a billing tool
 
 An agent with read access to the company's billing tool can carry each payment
-itself. Neither tool needs a connection to the other.
+itself. Neither tool needs a connection to the other. If you already ran a
+[shadow close](#check-a-later-refund), check what it includes before using these IDs.
 [tests/carried-billing.test.mjs](../tests/carried-billing.test.mjs) runs these steps on synthetic data.
 
 | In the billing tool | In `source.reconcile` |

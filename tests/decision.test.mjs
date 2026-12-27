@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { requestWords } from '../src/rattan/agent/request/index.ts'
+import { commands as all } from '../src/rattan/commands.ts'
 import { emptyBook } from '../src/rattan/model.ts'
 import { refusedData } from '../src/rattan/agent/refusal.ts'
 import { listDisputes } from '../src/rattan/decision/disputes.ts'
@@ -140,6 +142,120 @@ test('re-resolution captures late evidence and reevaluates earlier collected sal
   assert.equal(decide(book, 'sale/1').claimId, 'promo')
   assert.equal(decide(book, 'next').claimId, 'promo')
   assert.throws(() => resolve(book, { saleId: 'refund' }, owner), /Sale not found/)
+})
+
+function reconciliation() {
+  const book = fixture()
+  const sale = { ...book.facts.pop(), mode: 'test', cents: 16000 }
+  const refund = { ...sale, id: 'refund/1', kind: 'refund', cents: 4000, occurredAt: date(9), evidence: 'refund-source' }
+  const run = (name, data = {}) => all[name](book, data, owner)
+  for (const terms of book.terms) terms.rateBps = 1500
+  run('source.reconcile', { facts: [sale, refund] })
+  return { book, sale, refund, run }
+}
+
+const advisories = result => (result.alsoClaimed ?? []).map(row =>
+  [row.partnerId, row.saleIds, row.alsoClaimedBy.map(rival => rival.claimId)])
+
+test('reversing a refund does not credit the former partner in the reconciliation request', async () => {
+  const { book, sale, run } = reconciliation()
+  const agency = book.claims.shift(), input = { saleId: sale.id }
+  assert.equal(run('claim.resolve', input).claimId, 'promo')
+  const initial = run('commission.reconcile')
+  assert.deepEqual(initial.lines.map(line => line.cents), [2400, -600])
+  assert.equal(initial.alsoClaimed, undefined)
+
+  run('claim.record', { ...agency, id: 'intro', kind: 'introduction', occurredAt: date(1), evidence: 'earlier-introduction' })
+  run('claim.resolve', input)
+  const { current, history } = run('claim.explain', input)
+  assert.equal(current.claimId, 'intro')
+  assert.deepEqual(history.map(row => row.claimId), ['promo', 'intro'])
+  const request = () => requestWords('commission.reconcile', '', { book, data: {}, ctx: owner })
+  const shown = await request()
+  const preview = run('commission.preview', input)
+  const posted = run('commission.reconcile')
+  assert.deepEqual(posted, preview)
+  assert.deepEqual(book.lines.map(line => [line.partnerId, line.cents]), [
+    ['affiliate', 2400], ['affiliate', -600], ['affiliate', 600], ['affiliate', -2400],
+    ['agency', 2400], ['agency', -600],
+  ])
+  assert.deepEqual(advisories(posted), [['agency', [sale.id], ['promo']]])
+  assert.ok(shown.items.includes('Look first: Affiliate also claimed 1 sale in here'))
+  assert.match(shown.text, /Also claimed: Affiliate, code .*Credited to Agency\. A named introduction ranks ahead/)
+  assert.doesNotMatch(shown.text, /Credited to Affiliate/)
+  assert.match(shown.text, /Affiliate: USD 6\.00, reversal/)
+
+  const earned = partnerId => run('report.run', { mode: sale.mode, partnerId }).totals.netCommissionCents
+  assert.deepEqual([earned('agency'), earned('affiliate')], [1800, 0])
+  assert.ok((await request()).items.includes('Nothing new to post'))
+  assert.deepEqual(run('commission.reconcile'), { lines: [], issues: [] })
+
+  // The old entries remain on the affiliate's statement beside an unrelated sale.
+  const other = { ...sale, id: 'other', saleId: 'other', customer: 'customer#2', evidence: 'other-payment' }
+  book.claims.push({ ...book.claims[0], id: 'other-code', customer: other.customer, evidence: 'other-code-source' })
+  run('source.reconcile', { facts: [other] })
+  run('claim.resolve', { saleId: other.id })
+  run('commission.reconcile')
+  const statement = run('payout.prepare', { id: 'former', mode: 'test', partnerId: 'affiliate', cutoff: owner.now })
+  assert.deepEqual([statement.cents, statement.availableToSubmitCents], [2400, 0])
+  assert.equal(statement.alsoClaimed, undefined)
+})
+
+test('a renewal keeps recorded credit while only one of the rival claims leads on new evidence', () => {
+  const { book, sale, refund, run } = reconciliation()
+  const agency = book.claims.shift()
+  run('claim.resolve', { saleId: sale.id })
+  run('commission.reconcile')
+  run('claim.record', agency)
+  run('claim.record', { ...agency, id: 'intro', kind: 'introduction', occurredAt: date(1), evidence: 'earlier-introduction' })
+  run('source.reconcile', {
+    facts: [{ ...sale, id: 'renewal', saleId: 'renewal', occurredAt: date(11), evidence: 'renewal-source' }],
+    corrections: [{ id: refund.id, cents: 0, reason: 'Recorded in error', evidence: 'refund-review' }],
+  })
+  const { current, evaluated } = run('claim.explain', { saleId: sale.id })
+  assert.deepEqual([current.claimId, evaluated.claimId], ['promo', 'intro'])
+  const preview = run('commission.preview')
+  assert.deepEqual(preview.lines.map(line => [line.factId, line.cents]), [[refund.id, 600], ['renewal', 2400]])
+  assert.deepEqual(advisories(preview), [['affiliate', [sale.id, 'renewal'], ['intro', 'reg']]])
+  const [intro, registration] = preview.alsoClaimed[0].alsoClaimedBy
+  assert.match(intro.reason, /With the evidence on file now, the terms would credit this claim/)
+  assert.match(registration.reason, /An earlier eligible claim ranks ahead/)
+  assert.deepEqual(run('commission.reconcile'), preview)
+})
+
+test('a withdrawn collection cannot hide the replacement and its renewal in a preview or statement', () => {
+  const { book, sale, refund, run } = reconciliation()
+  run('claim.resolve', { saleId: sale.id })
+  run('commission.reconcile')
+  run('source.reconcile', {
+    corrections: [sale, refund].map(({ id }) => ({ id, cents: 0, reason: 'Imported in error', evidence: 'review/' + id })),
+    facts: ['replacement', 'renewal'].map((id, i) => ({ ...sale, id, saleId: id, occurredAt: date(10 + i), evidence: 'source/' + id })),
+  })
+  run('claim.resolve', { saleId: 'replacement' })
+  const expected = [['agency', ['replacement', 'renewal'], ['promo']]]
+  const preview = run('commission.preview')
+  assert.deepEqual(advisories(preview), expected)
+  assert.equal(run('claim.resolve', { saleId: sale.id }).claimId, null)
+  assert.deepEqual(run('commission.reconcile'), preview)
+  const data = { id: 'draft', mode: 'test', partnerId: 'agency', cutoff: owner.now }
+  const statement = run('payout.prepare', data)
+  assert.deepEqual([statement.cents, statement.availableToSubmitCents], [4800, 0])
+  assert.deepEqual(advisories(statement), expected)
+  assert.deepEqual(advisories(run('payout.prepare', data)), expected)
+  assert.deepEqual(book.receipts, [])
+})
+
+test('a backfilled first sale leaves an expired renewal out of the credit detail', () => {
+  const { book, sale, run } = reconciliation()
+  for (const terms of book.terms) terms.renewalDays = 2
+  run('claim.resolve', { saleId: sale.id })
+  run('commission.reconcile')
+  run('source.reconcile', { facts: [{ ...sale, id: 'first', saleId: 'first', occurredAt: date(5), evidence: 'earlier-payment' }] })
+  for (const saleId of ['first', sale.id]) assert.equal(run('claim.resolve', { saleId }).claimId, 'reg')
+  const expired = run('commission.preview', { saleId: sale.id })
+  assert.deepEqual(expired.lines.map(line => line.cents), [600, -2400])
+  assert.equal(expired.alsoClaimed, undefined)
+  assert.deepEqual(advisories(run('commission.reconcile')), [['agency', ['first'], ['promo']]])
 })
 
 test('a verified correction keeps previous decisions, is idempotent and follows the entitlement', () => {
