@@ -922,6 +922,38 @@ command. The test reopens the same disposable store on both builds.
 
 Omit `outcomesThrough` for an activity report alone. Before rollback, isolate traffic and enable Business Stop. Restore the complete v0.1.15 Worker with current keys and the latest stores. Preserve decisions, revocations, grants, usage, replay, audit, receipts and the full journal. Omit outcomesThrough. Quarantine returning credit from reporting and settlement because the prior build can show zero basis beside valid commission. Recheck original decisions and signed lines on the corrected build before reopening. Never repost or repeat a payment.
 
+## Check which materials are still usable
+
+After a correction or a withdrawal, find out for each partner what may still be handed out. [Compare two invented kits offline](../MATERIALS.md) first if this is new to you.
+
+1. Write down what each pack needs: kind, `id` and version of every item. Rattan does not know this list and does not report a missing item.
+2. Call `rattan.portal.read_partner_view` with `{partnerId, role: "sales"}` for each partner. Compare `materials` with your list.
+
+   | In the kit | Do this |
+   | --- | --- |
+   | `issues` is empty, version as on your list | Use it. |
+   | `issues` is empty, another version | Find out which version the partner should have. |
+   | `expired` or `unsupported` | Leave it out. Since v0.1.39 `text` is `null` here, as `url` was before. |
+   | On your list, not in the kit | It was never published for this partner, was moved to another one, or the partner has left. The pack is incomplete. |
+
+3. Ask each partner to replace the copies it already has. Rattan sends nothing and recalls nothing.
+
+**Correct an item.** Call `rattan.portal.publish_material` with the same `kind` and `id`, a new `version`, every other field again, and `expectedVersion` with the version it has now. Repeat `partnerId` and `termsId` too. Without them the item goes to every partner.
+
+**Withdraw an item.** Do the same with `expiresAt` set to the present time. Then read the view again and look for `expired`. There is no delete, and the earlier version does not come back.
+
+- Under another `kind` or `id` the old item stays on offer.
+- If your policy asks the owner first, the old item stays on offer until the yes. The request names the title, version and source, but not the expiry. Say in the source that it is a withdrawal.
+- The file stays at its address. Take it down yourself, after checking whether another kit uses the same one.
+- Materials in action cases come from [your case service](#connect-the-action-source). Withdraw them there as well.
+
+**In a list you edit or merge by hand**
+
+- **Same time.** Of two versions with exactly the same `publishedAt`, the later row counts. If the withdrawal stands above its original, the original is offered. Ask who published them and date the withdrawal correctly.
+- **Two contents under one version.** The kit stops with `Material version reused with a different date or content`, and a newer version does not clear it. Keep the original list and correct a copy. If one of the two rows names another partner’s kit, that kit can miss the item without a warning, so compare it with its packing list.
+- **A missing or invalid field.** This stops every kit, not only the one it belongs to.
+- **An older list** cannot know about a later withdrawal. Check its last date.
+
 ## Close and corrections
 
 Reconcile payments using the canonical collection reference. Inspect the underlying source before accepting a mapping. Review the account, offering, timing, evidence and applied precedence with `claim.explain` and `claim.resolve`. Run `commission.preview` before `commission.reconcile`. Inspect the basis and signed adjustments in the resulting statement. An unresolved claim belongs with the agent until evidence establishes credit.

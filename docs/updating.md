@@ -8,7 +8,7 @@ Three things matter most:
 - **After going back, count on the agent standing still until the owner sends the company policy again**, by pressing Pause in the Business and lifting it, or by saving the policy. A return to v0.1.21 or earlier always needs it. From v0.1.35 to v0.1.34 the agent went on without it in our trial.
 - **The way back is the older version on the same store.** It keeps what was recorded since. If the store itself has to go back, use the restore point, within the days Cloudflare keeps it. Everything recorded after that point is then gone. The saved copy is a way back only when none of its lines is too long, which [the runbook](../OPERATIONS.md#back-up-the-deployed-database) shows how to check.
 
-The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a month of invented records, forward, back and forward again. Partners, balances, paid statements, links, open invitations and sign-ins came through. Going back was also tried to v0.1.29, v0.1.28 and v0.1.22, and from v0.1.35 to v0.1.34 and forward again. Local trials also went from v0.1.35 to v0.1.36, back and forward again with an active programme and one already returned. From v0.1.37 to v0.1.38, back and forward again, local trials covered refunds before and after a payment, open statements and a shadow close. A hosted copy has not been tried.
+The jump from v0.1.20 to v0.1.33 was tried in one step on a local store with a month of invented records, forward, back and forward again. Partners, balances, paid statements, links, open invitations and sign-ins came through. Going back was also tried to v0.1.29, v0.1.28 and v0.1.22, and from v0.1.35 to v0.1.34 and forward again. Local trials also went from v0.1.35 to v0.1.36, back and forward again with an active programme and one already returned. From v0.1.37 to v0.1.38, back and forward again, local trials covered refunds before and after a payment, open statements and a shadow close. From v0.1.38 to v0.1.39 and back, one invented list of materials was read from local files. A hosted copy has not been tried.
 
 ## Before you start
 
@@ -51,6 +51,7 @@ Then open a partner statement at `/app`, a partner’s link and one call of the 
 | v0.1.36 | Links and codes follow accepted terms for each product. A programme returned on v0.1.35 needs another call to close later links and recover the lists. | Agent follows the checks below with the owner before paying |
 | v0.1.37 | An unclear send or save reads as unclear, with `uncertain: true`. Sending the same sign-in form again mails nobody twice. | Agent records an offer’s delivery as `unknown` before it sends |
 | v0.1.38 | Under `manual-review` terms a refund after payment waits for the company and no longer comes off the next payout. An unpaid statement that deducted one offers nothing. The report names deductions already made. | Agent follows the checks below, owner decides with the partner |
+| v0.1.39 | Expired or unsupported wording in a partner’s kit reads `null`, and each material shows `publishedAt`. The newest version by date counts, also in a list edited by hand. | Agent checks what reads the text and compares the packs in use |
 
 An update sends no message to partners or customers, pays nothing and posts no commission. Commission that comes out of its hold later does so on the agreed day, as before.
 
@@ -74,6 +75,14 @@ There is no new migration, tool or grant. Do this before the next payout, for ea
 3. **Review each refund with the partner**, as in [the guide](programme.md#review-a-refund-after-the-partner-was-paid). Past deductions stay as they are.
 4. **Check shadow closes** for [a refund under two IDs](programme.md#check-a-later-refund).
 
+### From v0.1.38 to v0.1.39
+
+There is no new migration, tool or grant. Stored materials stay as they are.
+
+1. **Check what reads the text.** `rattan.portal.read_partner_view` returns `text: null` for a material with `issues`, where v0.1.38 returned the old wording. A script that expects a string there can fail. `publishedAt` is new. The partner’s own page already showed the reason instead of the wording and looks the same.
+2. **Compare the packs in use** with [the kit of each partner](programme.md#check-which-materials-are-still-usable). An agent could read expired wording before and may have passed it on.
+3. **Check lists edited by hand** with [the offline exercise](../MATERIALS.md). One that v0.1.38 read can now stop because a version stands there twice with different contents.
+
 ## Go back
 
 A version’s own undo note covers one step only. Over several versions do this, in this order. Putting a Worker of v0.1.28 or earlier back alone is **not enough** once v0.1.29 or later has recorded anything: every page, partner link and payment notice then fails until step 3 is done. Nothing is overwritten by that.
@@ -83,6 +92,8 @@ A version’s own undo note covers one step only. Over several versions do this,
    **Before restoring signed v0.1.35**, save the latest return lists and withdraw every outstanding offer for returned programmes, including offers to new partners and those shown as `revoked` only because of the return. Use `rattan.partner.invite` with `{id, withdraw: true, evidence}` for each, then verify `withdrawn` with `rattan.partner.read`. Otherwise v0.1.35 can reopen them. Keep transfers with unknown outcomes reserved. Undoing the software does not reverse a programme return.
 
    **Before restoring signed v0.1.37, freeze payouts.** Rattan has no switch for this. Press Pause in the Business or take `rattan:payout:manage` from every agent, and tell whoever pays in finance. Save `rattan.report.export` and [export each statement](programme.md#export-one-prepared-batch) with a refund under `withheld`, because v0.1.37 refuses to open one, paid or not. Keep the freeze until you are back on v0.1.38.
+
+   **Before restoring signed v0.1.38, pause the handing out of materials.** Rattan has no switch for this and sends none itself. Tell everybody who gives partners packs, and take `rattan:portal:manage` from every agent. Save `rattan.portal.read_partner_view` for each partner while v0.1.39 still runs. Partners can go on opening their own page.
 2. Close writes, drain old writers and note a restore point.
 3. **Going to v0.1.28 or earlier:** run `scripts/whole-programme.mjs` from the newer checkout, before you leave it. Its first lines give the three commands. On your own computer use `--local` in place of `--remote`. It adds one revision that older versions can read and changes none. It works while the whole programme is under 2,000,000 bytes. Past that, only the backup from before the update goes back, without anything recorded since.
 4. Install the signed old version with matching source and the same keys on the same store. Leave the schema, migration journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations in place. Never replay an approval or reset usage.
@@ -91,6 +102,7 @@ A version’s own undo note covers one step only. Over several versions do this,
 
 | Going back past | What the old version cannot do with work done since |
 | --- | --- |
+| [v0.1.39](../CHANGELOG.md#0139--2026-12-27) | Withhold expired or unsupported wording: the agent reads it again beside its `issues`. In a list edited by hand the last row counts, whatever its date, so replaced or withdrawn items can look usable, and a version with two contents gives no error. Hand out nothing until the check below is done. |
 | [v0.1.38](../CHANGELOG.md#0138--2026-12-27) | Hold a refund for review or name one already deducted. It takes open reviews off the next payout, and offers an unpaid statement with an old deduction again. Prepare no payout and start no transfer. Record only a transfer that already left. Do the checks below before you resume. |
 | [v0.1.37](../CHANGELOG.md#0137--2026-12-25) | Say that a send or save is unclear. It can say refused after a save that worked, and the same sign-in form sent again mails the partner again. Check the record before repeating anything. |
 | [v0.1.36](../CHANGELOG.md#0136--2026-12-24) | Keep accepted versions separate across products or close offers on return. Avoid issuing links or invitations for returned partners. Do not resolve multi-product or changed-terms claims there. Hold affected postings and payouts until back on v0.1.36, then repeat the credit and return checks above for activity in between. |
@@ -105,6 +117,14 @@ A version’s own undo note covers one step only. Over several versions do this,
 | [v0.1.27](../CHANGELOG.md#0127--2026-12-22) | Record or withdraw a refusal of credit, or explain a corrected amount. |
 | [v0.1.26](../CHANGELOG.md#0126--2026-12-21) | Show who was given sign-in access. They keep it until the owner turns it off. |
 | [v0.1.25](../CHANGELOG.md#0125--2026-12-21), [v0.1.22](../CHANGELOG.md#0122--2026-12-21) | Check a saved approval as strictly. Leave none open. |
+
+**On v0.1.38 after v0.1.39**, look through superseded copies by hand before anybody gets a pack:
+
+1. Compare each item with the view you saved, by kind, `id` and version. v0.1.38 shows no dates.
+2. Leave out everything with an entry in `issues`, even where v0.1.38 shows its text.
+3. Set aside every copy with another version than the saved view. If you published something since, compare with that publication.
+4. Do not rely on v0.1.38 for a list edited by hand. Check that list on v0.1.39.
+5. Back on v0.1.39, read each view again and compare it with the packs handed out in between. Then lift the pause.
 
 **Back on v0.1.38 after v0.1.37**, keep payouts frozen until this is done:
 

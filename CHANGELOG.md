@@ -1,5 +1,39 @@
 # Rattan changes
 
+## 0.1.39 · 2026-12-27
+
+You corrected a brochure for one partner and withdrew an insert. Which materials can still go into the pack? Rattan now goes by the date of each version, so an older or repeated row can no longer bring back a file you replaced or withdrew.
+
+This touches companies that give partners materials: files, product facts and suggested copy.
+
+- **Corrections and withdrawals.** For each item the newest version that applies at the time you check counts, whatever the order of the rows. If that version has expired, nothing older takes its place.
+- **Old wording.** Expired or unsupported text now reads `null`, as a file’s address already did. Its title, version, source and the reason stay.
+- **Dates.** Each material also shows `publishedAt`, the time its version was published.
+- **Conflicts.** If one version of an item stands there with two different contents or dates, the kit it belongs to stops with an error. Other kits can still be read.
+- **Try it offline.** [Compare two invented kits](https://github.com/just-every/run-rattan/blob/v0.1.39/MATERIALS.md) on your own computer without starting the app.
+
+In an installation Rattan dates each version itself and refuses to use a version again. There the choice of version stays the same. What changes is the withheld text and the added date. The order of rows matters for a list you edit or merge by hand.
+
+### Check when you update
+
+1. **What reads the text.** An agent or script that takes `text` from `rattan.portal.read_partner_view` must expect `null`. Read `issues` first. The partner’s own page needs nothing: it already showed the reason instead of the text.
+2. **What partners were given.** Before this version the agent could read expired wording and pass it on. [Compare your packs](https://github.com/just-every/run-rattan/blob/v0.1.39/docs/programme.md#check-which-materials-are-still-usable) with what the kit offers now.
+
+### Limits
+
+- **Same date.** If two versions carry exactly the same time, the later row counts. A withdrawal that stands above its original then has no effect. Give it a later time.
+- **Conflicts.** A newer version does not clear one. Correct the saved copy. A row with a missing or invalid field stops every kit, not only its own.
+- **Incomplete packs.** Rattan does not know what a pack needs and does not report a missing item. Keep a packing list.
+- **Withdrawal.** It ends the offer in Rattan only. The file stays at its address, and copies that partners have saved stay with them. Take the file down and tell the partners yourself.
+
+The trials used an invented inventory in local files, read by v0.1.38 and this version in turn. No installation, partner page or real material was used.
+
+### Update and undo
+
+No new migration, tool or permission. Answer waiting requests, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.39/OPERATIONS.md#back-up-the-deployed-database) and update.
+
+To go back, pause the handing out of materials first, then run signed v0.1.38 on the same store. Everything recorded stays. v0.1.38 returns expired wording again, and from a hand-edited list it can offer replaced or withdrawn files as usable. Compare every item by hand [before anybody gets a pack](https://github.com/just-every/run-rattan/blob/v0.1.39/docs/updating.md#go-back).
+
 ## 0.1.38 · 2026-12-27
 
 A customer gets money back after you paid the partner. If your terms say that the company looks at such refunds, Rattan now waits for you. Before, it took the amount off the partner’s next payout without asking.
