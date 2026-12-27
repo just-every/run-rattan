@@ -1,4 +1,5 @@
 import type { Book, Context, Fact, Partner } from '../model.ts'
+import { correctedAmounts } from '../billing/corrections.ts'
 import { wentBack } from '../migration/went-back.ts'
 import { commands, type Report } from '../report/index.ts'
 import { query } from './frame.ts'
@@ -22,6 +23,10 @@ export function names(book:Book){
 
 export function ledger(book:Book,ctx:Context,mode:Mode){
   const report=run(book,ctx,{mode})
+  const shadow=mode==='shadow'?{
+    previous:correctedAmounts(book),
+    sales:new Map(report.sales.map(s=>[s.saleId,s]))
+  }:undefined
   const claims=new Map(book.claims.map(c=>[c.id,c]))
   const decisions=new Map(book.decisions.map(d=>[d.saleId,d]))
   const verified=new Set(report.lines.map(l=>l.id))
@@ -52,7 +57,14 @@ export function ledger(book:Book,ctx:Context,mode:Mode){
       const due=entries.reduce((n,l)=>n+l.cents,0)
       const settled=batches.length>0&&batches.every(b=>b.reconciled&&b.cents!==null&&b.cents>0&&b.reconciledSettledCents===b.cents)
         &&entries.every(l=>batches.some(b=>b.lineIds.includes(l.id)))
-      return {...s,entries,credited,batches,due,settled}
+      // Current refund evidence can change before the next commission posting.
+      const refunds=shadow&&credited?s.activity.filter(f=>f.kind==='refund')
+        .sort((a,b)=>Date.parse(a.occurredAt)-Date.parse(b.occurredAt))
+        .map(fact=>({fact,previous:shadow.previous.get(fact.id)?.at(-1)})):[]
+      const reported=shadow?.sales.get(s.fact.id)
+      // A payment that rightly earned nothing has no commission to reconcile.
+      const shadowRefunds=refunds.length?{refunds,basisCents:reported?.basisReconciled?reported.netBasisCents:undefined,unearned:reported?.code}:null
+      return {...s,entries,credited,batches,due,settled,shadowRefunds}
     })
     const totals={...balances({totals:result,balances:result.balances}),back:mode==='live'&&wentBack(book,id)}
     const status=groups.some(s=>s.contested)?'Disputed':groups.some(s=>!s.decision?.claimId)?'Review':

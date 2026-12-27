@@ -2864,7 +2864,7 @@
       "executable": false
     },
     "src/rattan/view/ledger.ts": {
-      "sha256": "b89157e6b3daf5eb3ea01ddd967628230f3afac895fbe9896382652bdc103625",
+      "sha256": "3d2546b010754171e4747eeaa8f9e5d92320291da2b231d9e35ba71e394d6b52",
       "executable": false
     },
     "src/rattan/view/management.ts": {
@@ -2884,7 +2884,7 @@
       "executable": false
     },
     "src/rattan/view/statement.ts": {
-      "sha256": "d99a92c87bc8873a43204cc8045ed4ad6d911e36fb32fca3e62167109349b86c",
+      "sha256": "ab7b0aa50daf42202e2a6ec2a155e4ad946e80510eccfbd8fcff0ec2ec350361",
       "executable": false
     },
     "src/rattan/view/timeline.ts": {

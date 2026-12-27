@@ -28,10 +28,23 @@ function commissionNote(entries:Line[],facts:Fact[]) {
 
 function summary(s:Sale,id:string){
   const intro=s.considered.find(c=>c.id===s.decision?.claimId&&c.partnerId===id&&c.kind==='introduction'&&s.entries.every(l=>l.claimId===c.id))
-  const detail=[intro&&'Introduction '+intro.evidence,commissionNote(s.entries,s.activity),
+  const commission=s.shadowRefunds&&s.shadowRefunds.basisCents===undefined&&!s.shadowRefunds.unearned?'Sale basis needs reconciliation':commissionNote(s.entries,s.activity)
+  const detail=[intro&&'Introduction '+intro.evidence,commission,
     !s.decision?.claimId?'Needs reconciliation':!s.credited?'Considered, not credited':'',s.contested&&'Disputed'].filter(Boolean).join(' · ')
   return `<strong>${s.decision?.claimId||s.entries.length?money(s.due):'—'}</strong>${esc(s.fact.offering)} · ${esc(s.fact.evidence)}
     ${detail?'<small>'+esc(detail)+'</small>':''}`
+}
+function refundEvidence(s:Sale){
+  if(!s.shadowRefunds)return ''
+  const {refunds,basisCents,unearned}=s.shadowRefunds
+  const items=refunds.map(({fact,previous})=>{
+    const current=previous!==undefined&&fact.cents===0?'Withdrawn':money(fact.cents)
+    return row(date(fact.occurredAt)+' · '+fact.evidence,current+(previous===undefined?'':' (was '+money(previous)+')'))
+  }).join('')
+  const basis=unearned?'<p>'+(unearned==='after_partner_left'?'Paid after its partner left':'Paid after its earning period')+'. No commission applies.</p>':basisCents===undefined?
+    '<p>Sale basis needs reconciliation. The balance includes only posted entries. Check pending changes with your agent before recording another refund.</p>':
+    row('Reconciled sale basis',money(basisCents))
+  return `<section class="note"><h3>Refunds on file</h3>${items}${basis}</section>`
 }
 function compare(book:Book,s:Sale,index:number){
   return `<dialog class="compare" id="compare-${index}" aria-labelledby="claims-${index}"><form method="dialog"><button class="secondary">Close</button></form><h2 id="claims-${index}">Compare claims</h2><div class="detail fields">${s.considered.map(c=>{
@@ -58,7 +71,7 @@ export function statement(book:Book,r:Statement,now:string,revision:number,param
   const sale=params.get('sale')
   const limit=Math.max(20,Number(params.get('show'))||0,groups.findIndex(s=>s.fact.id===sale)+1)
   const details=groups.slice(0,limit).map((s,i)=>`<details class="sale"${s.fact.id===sale?' open':''}><summary>${summary(s,partner.id)}</summary>
-    ${timeline(book,s,now,revision,i)}${s.considered.length>1?compare(book,s,i):''}</details>`).join('')
+    ${refundEvidence(s)}${timeline(book,s,now,revision,i)}${s.considered.length>1?compare(book,s,i):''}</details>`).join('')
   const heading=`<h1>How ${esc(label)} earned it</h1><p class="lead">${period} · ${count} credited ${count===1?'sale':'sales'} · USD · Revision ${revision}</p>
     <nav class="tabs modes" aria-label="Mode">${modes.map(m=>`<a href="${link(partner.id,m)}"${mode===m?' aria-current="page"':''}>${m}</a>`).join('')}</nav>`
   const primary=`<a class="button" href="${base}&amp;preview=1">Preview statement</a>
@@ -82,6 +95,7 @@ export function preview(book:Book,r:Statement,now:string,revision:number){
     `<article class="panel paper"><div class="eyebrow">${mode} · Partner statement · Revision ${revision}</div>
     <h2>${esc(partner.name)}</h2><p>${terms?esc(mode==='shadow'?partner.evidence:terms.id)+' · '+rate(terms):''}</p>
     <h3>How you earned it</h3>${groups.map(s=>`<h3>${esc(s.fact.offering)} · ${esc(s.fact.evidence)}</h3>
+      ${refundEvidence(s)}${s.shadowRefunds&&s.entries.length?'<h3>Posted commission</h3>':''}
       ${s.entries.map(l=>row(l.reason+' · '+(s.activity.find(f=>f.id===l.factId)?.evidence??l.factId)+' · '+money(l.basis)+' basis',money(l.cents))).join('')}
       ${!s.decision?.claimId?'<p>Needs reconciliation</p>':!s.credited?row('Considered, not credited','$0.00'):''}
       ${mode==='shadow'&&s.considered.length>1&&terms?.precedence.startsWith('introduction')&&s.considered.some(c=>c.id===s.decision?.claimId&&c.kind==='introduction')?
