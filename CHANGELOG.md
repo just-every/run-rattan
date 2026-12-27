@@ -1,5 +1,38 @@
 # Rattan changes
 
+## 0.1.40 · 2026-12-27
+
+You corrected a refund in a shadow close, or withdrew one entered by mistake. Until the correction was posted, the partner’s statement still showed the old commission and said nothing about it. Now the owner sees the change on the shadow statement and in its preview before it posts.
+
+This touches companies that compare past sales in shadow mode, and those that use the offline materials guide.
+
+- **Refunds on file.** Under each credited shadow sale with a refund you read its date, reference and amount. A corrected refund shows the amount it replaced, such as `$31.20 (was $46.00)`. One corrected to zero reads `Withdrawn`.
+- **Before posting.** The sale says `Sale basis needs reconciliation` and gives no basis figure. The balance holds posted entries only, so do not rely on it yet.
+- **After posting.** The sale shows its `Reconciled sale basis`.
+- **Payments that earn nothing.** If the payment came after the earning period, or after the partner left, the sale says so and that no commission applies. Nothing is due to be posted for it.
+- **Offline materials guide.** [The exercise](https://github.com/just-every/run-rattan/blob/v0.1.40/MATERIALS.md) now checks text apart from files. Its checklist takes asset IDs only. A product fact listed there read as missing although it was present. The guide also says to find out first which saved list is complete, because an earlier copy can miss a withdrawal.
+
+This is a change of display and guidance. Rattan calculates and posts commission as before, and no entry, balance or payment changes by the update. Live and test statements and the partner’s own page show what they showed before.
+
+### Check when you update
+
+1. **Shadow statements.** Open each one you rely on. Where a sale needs reconciliation, [check the refunds and post the difference](https://github.com/just-every/run-rattan/blob/v0.1.40/docs/programme.md#read-a-corrected-refund-before-it-posts) before you use or pass on a figure.
+2. **Material packs.** If you checked a pack with the v0.1.39 exercise, compare its text again with your packing list and the complete list of materials.
+
+### Limits
+
+- **One refund under two IDs is still counted twice.** Both stand under **Refunds on file**, without a warning. A reconciled basis does not prove that each refund is there once. Compare references, dates and amounts with the billing tool.
+- A corrected sale amount without any refund gets no notice before it posts.
+- The notice shows on shadow statements only. For live sales the agent reads pending changes with `rattan.commission.preview`.
+
+The trials used invented records and pages drawn on one computer. v0.1.39 and this version were given the same steps and posted the same entries. No hosted copy or sign-in was tried.
+
+### Update and undo
+
+No new migration, tool or permission. Answer waiting requests, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.40/OPERATIONS.md#back-up-the-deployed-database) and update.
+
+To go back, first stop handing out shadow figures and material packs. Keep every record and run signed v0.1.39 on the same store. It no longer shows refund changes before they post, and it has the old materials guide. Before you hand anything out, do the checks under [Go back](https://github.com/just-every/run-rattan/blob/v0.1.40/docs/updating.md#go-back).
+
 ## 0.1.39 · 2026-12-27
 
 You corrected a brochure for one partner and withdrew an insert. Which materials can still go into the pack? Rattan now goes by the date of each version, so an older or repeated row can no longer bring back a file you replaced or withdrew.

@@ -1459,6 +1459,35 @@ introduction. Record both facts through `source.reconcile` using `payment-408`
 and `refund-034` as their IDs. After resolving and posting, resubmitting the
 unchanged facts returns `added: 0`. Preview has no new lines and commission stays at $18.
 
+### Read a corrected refund before it posts
+
+Since v0.1.40 the owner’s shadow statement and its preview list **Refunds on file**
+under each sale credited to that partner. Recording or correcting a refund posts
+nothing by itself, so read this before you use a figure.
+
+| On the statement | What it means |
+| --- | --- |
+| `$31.20 (was $46.00)` | The refund was corrected. The second amount is the one it replaced. |
+| `Withdrawn (was $9.60)` | The refund was corrected to zero. |
+| `Sale basis needs reconciliation` | Refunds and posted entries differ. The balance holds posted entries only. |
+| `Reconciled sale basis` | The posted entries match the refunds on file. |
+| `Paid after its earning period` or `Paid after its partner left`, with `No commission applies` | This payment earned nothing under its terms. Its refund changes no commission and nothing is due to be posted. |
+
+A $260 sale at 12.5% has refunds of $18 and $46, and $24.50 is posted. The second
+refund is corrected to $31.20. The balance stays at $24.50 until you post, then reads
+**$26.35** on a basis of $210.80.
+
+1. Compare every refund on file with the billing tool by reference, date and amount.
+   **The same refund under two IDs is counted twice**, also when the basis is reconciled,
+   and nothing warns you. [Correct a verified duplicate](#check-a-later-refund) first.
+2. Read `lines` and `issues` in `rattan.commission.preview({})`. Stop at anything you cannot explain.
+3. Post with `rattan.commission.reconcile({})`. It covers the whole programme and adds
+   entries. Earlier ones stay.
+4. Open the statement again. Use its figures once it shows a reconciled basis.
+
+A corrected sale amount without any refund gets no notice here, and live and test
+statements do not have this section. Step 2 shows those differences too.
+
 ## Action evidence
 
 ### Find my retained handoffs
