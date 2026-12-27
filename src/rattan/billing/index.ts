@@ -30,7 +30,7 @@ import { isCompany } from '../access.ts'
 import { nearClaims, nearNext } from '../decision/near.ts'
 import type { Book, Commands, Context, Data, Fact } from '../model.ts'
 import type { Correction } from './corrections.ts'
-import { deliveredBeside, sameDaySales } from './duplicates.ts'
+import { deliveredBeside, refundNotices, sameDaySales } from './duplicates.ts'
 import { fields, key, money, required, utc } from './input.ts'
 import { projectStripe } from './project.ts'
 import type { Discrepancy, Uncounted } from './project.ts'
@@ -459,16 +459,26 @@ function inspect(book: Book, input: Data, ctx: Context) {
     if (row.receivedAt > (lastAt.get(row.sourceId) ?? '')) lastAt.set(row.sourceId, row.receivedAt)
   }
   // The accepted amounts behind commission, credited or not, to match against billing.
+  // Two sources can confirm the same ID with different references. Compare
+  // only the selected source's own receipts when inspecting a mapped source.
+  const scoped = source?.provider === 'mapped' ? new Map(mapped.map(row => [row.fact.id, row.fact])) : undefined
+  const refunds: Fact[] = []
   const totals = new Map<string, { mode: Fact['mode']; kind: Fact['kind']; count: number; cents: number }>()
   for (const fact of result.facts) {
     if (!fact.cents || !inPeriod(date(fact.occurredAt)) ||
         (sourceId !== undefined && !result.origins.get(fact.id)?.includes(sourceId))) continue
+    if (fact.kind === 'refund') {
+      const receipt = scoped?.get(fact.id)
+      if (!scoped) refunds.push(fact)
+      else if (receipt && sameFact(fact, receipt)) refunds.push(receipt)
+    }
     const id = key(fact.mode, fact.kind)
     const total = totals.get(id) ?? { mode: fact.mode, kind: fact.kind, count: 0, cents: 0 }
     totals.set(id, { ...total, count: total.count + 1, cents: total.cents + fact.cents })
   }
   return {
     totals: [...totals.values()],
+    ...refundNotices(refunds, offset, limit),
     sources: page(current.sources.filter(inScope).map(row => ({ ...row, lastReceivedAt: lastAt.get(row.sourceId) ?? null }))),
     mappedLastReceivedAt: lastAt.get(null) ?? null,
     stripeReceipts: page(stripe.filter(row => inPeriod(row.occurredAt)).sort(sort).map(row => ({

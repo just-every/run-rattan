@@ -35,6 +35,8 @@
  * date. Unposted source adjustments surface as exceptions. Missing coverage
  * intervals leave feed completeness unknown.
  */
+import { isCompany } from '../access.ts'
+import { refundNotices } from '../billing/duplicates.ts'
 import type { Book, Commands, Context, Data } from '../model.ts'
 import { adjustmentRule } from '../payout/ledger.ts'
 import { referralCohort } from './cohort.ts'
@@ -133,6 +135,7 @@ function runReport(book: Book, input: Data, ctx: Context) {
     visibleSaleIds.add(saleId)
   }
   const facts = []
+  const refunds = []
   for (const fact of ledger.facts.values()) {
     const linkedLines = linesByFact.get(fact.id) ?? []
     const inPeriod = filters.inPeriod(fact.occurredAt)
@@ -150,6 +153,9 @@ function runReport(book: Book, input: Data, ctx: Context) {
         recordId: fact.id,
         ...(activeScope && { partnerId: effective.partnerId }),
       })
+    }
+    if (inPeriod && fact.kind === 'refund') {
+      refunds.push({ ...fact, evidence: filters.includeNotes ? fact.evidence : undefined })
     }
     facts.push({
       id: fact.id, saleId: fact.saleId, kind: fact.kind, cents: fact.cents, occurredAt: fact.occurredAt,
@@ -249,6 +255,7 @@ function runReport(book: Book, input: Data, ctx: Context) {
   }
   return {
     partnerId, mode, start, end, cutoff, currency: 'USD',
+    ...(isCompany(ctx) && refundNotices(refunds)),
     totals, balances, byPartner, byProgramme, byTrack, byClaimKind, byClaimStage,
     ...(filters.outcomes && { cohort: referralCohort(book, filters, ledger) }),
     coverage: { observed, intervals: coverage, invalidObservationCount },

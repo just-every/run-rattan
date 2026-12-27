@@ -23,7 +23,7 @@
  */
 
 import { isCompany } from '../access.ts'
-import { duplicateNotices } from '../billing/duplicates.ts'
+import { duplicateNotices, refundNotices } from '../billing/duplicates.ts'
 import { decide } from '../decision/index.ts'
 import { creditExcluded, reconsidered } from '../decision/policy.ts'
 import { contested } from '../decision/rivals.ts'
@@ -109,6 +109,37 @@ function planned(book: Book) {
   return result
 }
 
+// The preview can be empty after posting. Review the refunds in the
+// calculation, including ones that have already reduced commission.
+function reviewRefunds(book: Book, result: ReturnType<typeof planned>, saleId?: string) {
+  const refunds = []
+  for (const { sale, effects } of result.sales.values()) {
+    if (!effects || (saleId !== undefined && sale.id !== saleId)) continue
+    for (const { fact } of effects) if (fact.kind === 'refund') refunds.push(fact)
+  }
+  const { refundNotices: review } = refundNotices(refunds)
+  if (!review) return {}
+
+  // A correction leaves the earlier lines in place. Show the signed net
+  // already posted separately from what the next reconciliation would add.
+  const amounts = new Map<string, { postedCommissionCents: number; pendingCommissionCents: number }>()
+  for (const item of review.items) for (const { factId } of item.refunds) {
+    amounts.set(factId, { postedCommissionCents: 0, pendingCommissionCents: 0 })
+  }
+  for (const { factId, cents } of book.lines) {
+    const row = amounts.get(factId)
+    if (row) row.postedCommissionCents += cents
+  }
+  for (const { factId, cents } of result.lines) {
+    const row = amounts.get(factId)
+    if (row) row.pendingCommissionCents += cents
+  }
+  const items = review.items.map(item => ({
+    ...item, refunds: item.refunds.map(row => ({ ...row, ...amounts.get(row.factId) })),
+  }))
+  return { refundNotices: { ...review, items } }
+}
+
 export const commands: Commands = {
   'commission.explain'(book, input, ctx) {
     const partnerView = ctx.role === 'finance' && Boolean(ctx.partnerId)
@@ -139,6 +170,7 @@ export const commands: Commands = {
       lines: book.lines.filter(line => line.saleId === id),
       pending: result.lines.filter(line => line.saleId === id),
       issues,
+      ...reviewRefunds(book, result, id),
     }
   },
 
@@ -147,7 +179,10 @@ export const commands: Commands = {
     const id = selector(input, ['saleId'])?.[1]
     const plan = planned(book)
     const lines = plan.lines.filter(line => id === undefined || line.saleId === id)
-    return { lines, issues: plan.issues.filter(issue => id === undefined || issue.saleId === id), ...duplicateNotices(book, lines), ...contested(book, lines) }
+    return {
+      lines, issues: plan.issues.filter(issue => id === undefined || issue.saleId === id),
+      ...reviewRefunds(book, plan, id), ...duplicateNotices(book, lines), ...contested(book, lines),
+    }
   },
 
   'commission.reconcile'(book, input, ctx) {

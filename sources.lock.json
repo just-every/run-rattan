@@ -2488,11 +2488,11 @@
       "executable": false
     },
     "src/rattan/billing/duplicates.ts": {
-      "sha256": "9e98e6710a55d91eaddb2c1a0ac3165e46a09aa66c35d03eedeffbc983093ddd",
+      "sha256": "1e050da091f182e03a8a5b53f88bf81ecc3fb6a4f6a0f62ae0a1d6c9483a1fe7",
       "executable": false
     },
     "src/rattan/billing/index.ts": {
-      "sha256": "acd16d6c8a0c6ee7d06be9a4bc1a936ce19a5c122f056938e3ac433d7bd3a0f3",
+      "sha256": "b7a0c636953dfd4823f9eadfbdf7d5321310edee86baa4961fab703518aef501",
       "executable": false
     },
     "src/rattan/billing/input.ts": {
@@ -2540,7 +2540,7 @@
       "executable": false
     },
     "src/rattan/commission/index.ts": {
-      "sha256": "ad310ff52d872d96f823a45990fc3fc13b6f6097ef43db5dde0f3454d19bf1fa",
+      "sha256": "1a88894002322df158a657663b03e586fcf9a9b55c39a9b111b77ee17c9b9f45",
       "executable": false
     },
     "src/rattan/commission/ledger.ts": {
@@ -2748,7 +2748,7 @@
       "executable": false
     },
     "src/rattan/report/index.ts": {
-      "sha256": "900ec147dc77acbef64a38848be4e0dd41add71339b718313e35f2a3f71c11a0",
+      "sha256": "524b34f87f1a2179b0d424917fdcc50c2c880df1b3c83ab4ee901b1d3f187719",
       "executable": false
     },
     "src/rattan/report/ledger.ts": {
@@ -3265,6 +3265,10 @@
     },
     "tests/refund-after-settlement.test.mjs": {
       "sha256": "7c1b9c0bf64aa46acaa6ad7a0765372bac426d1cfbfe6b9efc06ce1a9c6001b6",
+      "executable": false
+    },
+    "tests/refund-notices.test.mjs": {
+      "sha256": "42ac5abd46b6d17e59151d7d41f783b544f5c0e8511d598d1d072e1bfbd2dd60",
       "executable": false
     },
     "tests/release-blockers.test.mjs": {
