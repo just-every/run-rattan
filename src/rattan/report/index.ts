@@ -37,7 +37,7 @@
  */
 import { isCompany } from '../access.ts'
 import { refundNotices } from '../billing/duplicates.ts'
-import type { Book, Commands, Context, Data } from '../model.ts'
+import type { Book, Commands, Context, Data, Fact } from '../model.ts'
 import { adjustmentRule } from '../payout/ledger.ts'
 import { referralCohort } from './cohort.ts'
 import { csvReport } from './csv.ts'
@@ -103,6 +103,45 @@ function groupBy<T, K>(rows: T[], key: (row: T) => K): Map<K, T[]> {
     else groups.set(id, [row])
   }
   return groups
+}
+
+type VisibleRefund = Pick<Fact, 'id' | 'saleId' | 'mode' | 'cents' | 'occurredAt'>
+
+// A partner filter withholds references even from the company. List repeated
+// amounts from the visible activity alone, independently of any timing notices.
+function referenceReview(refunds: VisibleRefund[], periodLines: ReturnType<typeof reportLedger>['lineRows']) {
+  const groups = groupBy(refunds, row => JSON.stringify([row.saleId, row.cents]))
+  const repeated = [...groups.values()].filter(group => group.length > 1)
+  if (!repeated.length) return {}
+
+  // Follow the notice order and limits after grouping this partner's refunds.
+  const newestFirst = (a: VisibleRefund, b: VisibleRefund) =>
+    Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || (a.id < b.id ? -1 : Number(a.id > b.id))
+  for (const group of repeated) group.sort(newestFirst)
+  const sample = repeated.sort((a, b) => newestFirst(a[0], b[0])).slice(0, 10)
+  const saleIds = new Set(sample.map(group => group[0].saleId))
+  const lines = periodLines.filter(line => saleIds.has(line.saleId))
+  const bySale = groupBy(lines, line => line.saleId)
+  const byFact = groupBy(lines, line => line.factId)
+  const posted = (rows?: typeof lines) => rows ? sum(rows.map(line => line.commissionCents)) : null
+  const items = sample.map(group => {
+    const { saleId, mode, cents } = group[0]
+    return {
+      saleId, mode, saleCommissionCents: posted(bySale.get(saleId)), centsEach: cents, refundCount: group.length,
+      refunds: group.slice(0, 5).map(({ id, occurredAt }) => ({
+        factId: id, occurredAt, postedCommissionCents: posted(byFact.get(id)),
+      })),
+    }
+  })
+  return { referenceReview: {
+    total: repeated.length, omitted: repeated.length - items.length, items,
+    reason: 'Check these commissions against billing. Equal refunds may be separate returns. References are withheld. ' +
+      'Commission amounts cover posted lines in this period. Null means no visible line. Count each sale once across groups and timing notices.',
+    next: 'Up to 10 groups and 5 IDs per group are shown. To find the rest, group positive in-period refund facts by saleId and cents. ' +
+      'With company permission, read source.inspect({}) from offset 0. If refundNotices is present, ' +
+      'advance offset by its items.length until you reach refundNotices.total. ' +
+      'Match this report’s mode, sale IDs and refund IDs. Check facts, lines and pending in commission.explain({saleId}) even without a notice.',
+  } }
 }
 
 function runReport(book: Book, input: Data, ctx: Context) {
@@ -259,6 +298,7 @@ function runReport(book: Book, input: Data, ctx: Context) {
       refundCheck: {
         refundCount: refunds.length,
         references: filters.includeNotes ? 'included' : 'withheld',
+        ...(partnerId !== null && referenceReview(refunds, periodLines)),
         scope: 'Positive refunds visible in this mode and activity period through cutoff. Later cohort outcomes are excluded.',
         rule: filters.includeNotes
           ? 'For the same sale and amount, flag refunds less than 24 hours apart or with identical references.'

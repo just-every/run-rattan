@@ -6,6 +6,8 @@ import { example, origin } from './close.mjs'
 
 const owner = { actor: 'owner@example.test', role: 'owner', now: '2026-04-01T00:00:00Z', origin }
 const close = { ...example, rate: '15', amount: '160', offset: '40' }
+const referenceClose = { ...example, amount: '200', rate: '20', offset: '30' }
+const laterRefund = { id: 'mapped-return', occurredAt: '2026-03-18T00:00:00.000Z' }
 
 test('a second ID for the shadow refund stays visible before and after posting until withdrawn', async () => {
   let book = emptyBook()
@@ -38,6 +40,8 @@ test('a second ID for the shadow refund stays visible before and after posting u
   assert.deepEqual(report().refundNotices, billing)
   const scoped = report({ partnerId })
   assert.equal(scoped.refundCheck.references, 'withheld')
+  assert.equal(scoped.refundCheck.referenceReview.items[0].saleCommissionCents, scoped.totals.netCommissionCents)
+  assert.deepEqual(scoped.refundCheck.referenceReview.items[0].refunds.map(row => row.postedCommissionCents), [null, -600])
   assert.equal(scoped.refundNotices.items[0].refundCount, 2)
   assert.ok(scoped.refundNotices.items[0].refunds.every(row => row.within24Hours && !('sharedEvidence' in row)))
   assert.deepEqual(book, before)
@@ -53,6 +57,7 @@ test('a second ID for the shadow refund stays visible before and after posting u
   assert.equal(run('commission.preview', { saleId: other.saleId }).refundNotices, undefined)
   assert.equal(report({ partnerId: other.partnerId }).refundNotices, undefined)
   assert.equal(report({ partnerId: other.partnerId }).refundCheck.refundCount, 1)
+  assert.equal(report({ partnerId: other.partnerId }).refundCheck.referenceReview, undefined)
   assert.equal(run('report.run').refundNotices, undefined)
 
   const history = explain().lines
@@ -105,10 +110,10 @@ test('a shared reference days apart belongs only to the mapped source that suppl
 test('company refund coverage follows visible activity even when a reference is the only signal', async () => {
   let book = emptyBook()
   const run = (name, data = {}) => commands[name](book, data, owner)
-  const { saleId, partnerId } = await run('claim.reconcile_shadow', { ...example, amount: '200', rate: '20', offset: '30' })
+  const { saleId, partnerId } = await run('claim.reconcile_shadow', referenceClose)
   const explain = () => run('commission.explain', { saleId })
   const first = explain().facts.find(row => row.kind === 'refund')
-  const second = { ...first, id: 'mapped-return', occurredAt: '2026-03-18T00:00:00.000Z' }
+  const second = { ...first, ...laterRefund }
   const report = (filters = {}) => run('report.run', { mode: 'shadow', ...filters })
   const cohort = { start: '2026-03-01', end: '2026-03-20', outcomesThrough: '2026-03-31' }
   const limited = () => [report({ partnerId }), report(cohort), report({ ...cohort, partnerId })]
@@ -123,6 +128,10 @@ test('company refund coverage follows visible activity even when a reference is 
   book = JSON.parse(initial)
   run('source.reconcile', { facts: [second] })
   assert.equal(report({ partnerId }).refundCheck.refundCount, 2)
+  const pending = report({ partnerId }).refundCheck.referenceReview.items[0]
+  assert.equal(pending.saleCommissionCents, 3400)
+  assert.deepEqual(pending.refunds.map(row => [row.factId, row.postedCommissionCents]), [[second.id, null], [first.id, -600]])
+  assert.deepEqual(explain().pending.map(row => [row.factId, row.cents]), [[second.id, -600]])
   assert.deepEqual(run('commission.reconcile').lines.map(row => row.cents), [-600])
   book = JSON.parse(JSON.stringify(book))
   const posted = structuredClone(book)
@@ -136,6 +145,18 @@ test('company refund coverage follows visible activity even when a reference is 
   // Changing only the withheld reference cannot change any part of these answers.
   const shared = limited()
   assert.deepEqual(shared, distinct)
+  assert.equal(full.refundCheck.referenceReview, undefined)
+  const [partner, cohortOnly, partnerCohort] = shared
+  assert.equal(cohortOnly.refundCheck.referenceReview, undefined)
+  const [notice] = explain().refundNotices.items
+  for (const view of [partner, partnerCohort]) {
+    const review = view.refundCheck.referenceReview
+    assert.equal(review.total, 1)
+    assert.deepEqual(review.items, [{
+      saleId, mode: 'shadow', saleCommissionCents: 2800, centsEach: 3000, refundCount: 2,
+      refunds: notice.refunds.map(({ factId, occurredAt, postedCommissionCents }) => ({ factId, occurredAt, postedCommissionCents })),
+    }])
+  }
   for (const view of shared) {
     assert.equal(view.totals.netCommissionCents, 2800)
     assert.equal(view.refundCheck.refundCount, 2)
@@ -145,16 +166,20 @@ test('company refund coverage follows visible activity even when a reference is 
     assert.ok(view.facts.every(row => !('evidence' in row)))
     assert.ok(!JSON.stringify(view).includes(first.evidence))
   }
-  for (const view of [report({ start: second.occurredAt }), report({ ...cohort, end: '2026-03-16' })]) {
+  for (const view of [report({ start: second.occurredAt }), report({ ...cohort, end: '2026-03-16' }),
+    report({ partnerId, start: second.occurredAt }), report({ partnerId, ...cohort, end: '2026-03-16' })]) {
     assert.equal(view.refundCheck.refundCount, 1)
     assert.equal(view.refundNotices, undefined)
+    assert.equal(view.refundCheck.referenceReview, undefined)
   }
   assert.equal(run('report.run').refundCheck.refundCount, 0)
+  assert.equal(run('report.run', { partnerId }).refundCheck.referenceReview, undefined)
   assert.deepEqual(book, posted)
 
   run('source.reconcile', { corrections: [{ id: second.id, cents: 0, reason: 'One return', evidence: 'billing-check' }] })
   assert.equal(report().refundNotices, undefined)
   assert.equal(report({ partnerId }).refundCheck.refundCount, 1)
+  assert.equal(report({ partnerId }).refundCheck.referenceReview, undefined)
   assert.equal(report({ partnerId }).totals.netCommissionCents, 2800)
   assert.deepEqual(explain().pending.map(row => row.cents), [600])
   assert.deepEqual(run('commission.reconcile').lines.map(row => row.cents), [600])
@@ -162,4 +187,71 @@ test('company refund coverage follows visible activity even when a reference is 
   assert.equal(report({ partnerId }).totals.netCommissionCents, 3400)
   assert.deepEqual(explain().lines.slice(0, posted.lines.length), posted.lines)
   assert.deepEqual(run('commission.reconcile').lines, [])
+})
+
+test('a partner review counts repeated amounts before the report limit and across source pages', async () => {
+  const book = emptyBook()
+  const run = (name, data = {}) => commands[name](book, data, owner)
+  const report = (filters = {}) => run('report.run', { mode: 'shadow', ...filters })
+  // Repeat the same two-refund close. The second agency appears only on page two.
+  const partners = new Map()
+  const returns = []
+  const { agency, sale, refund, customer } = referenceClose
+  for (let i = 0; i < 56; i++) {
+    const suffix = i ? '-' + String(i).padStart(2, '0') : ''
+    const name = i < 50 ? agency : i === 50 ? 'Agency A' : 'Other'
+    const { saleId, partnerId } = await run('claim.reconcile_shadow', {
+      ...referenceClose, agency: name, sale: sale + suffix, refund: refund + suffix, customer: customer + suffix,
+    })
+    partners.set(name, partnerId)
+    if (i < 51) {
+      const first = book.facts.find(fact => fact.saleId === saleId && fact.kind === 'refund')
+      returns.push({ ...first, ...laterRefund, id: laterRefund.id + suffix })
+    }
+  }
+  run('source.reconcile', { facts: returns })
+  run('commission.reconcile')
+  const before = structuredClone(book)
+  const first = run('source.inspect').refundNotices
+  const last = run('source.inspect', { offset: first.items.length }).refundNotices
+  assert.deepEqual([first.total, first.items.length, last.items.length], [51, 50, 1])
+  const company = report()
+  assert.equal(company.refundCheck.refundCount, 107)
+  assert.equal(company.refundNotices.total, first.total)
+  assert.deepEqual(company.refundNotices.items, first.items.slice(0, 10))
+  for (const [name, groups] of [[agency, first.items], ['Agency A', last.items], ['Other', []]]) {
+    const partnerId = partners.get(name)
+    const view = report({ partnerId })
+    assert.equal(view.refundNotices, undefined)
+    const review = view.refundCheck.referenceReview
+    if (!groups.length) {
+      assert.equal(review, undefined)
+      assert.equal(view.totals.netCommissionCents, 5 * 3400)
+      for (const { saleId } of view.sales) assert.equal(run('commission.explain', { saleId }).refundNotices, undefined)
+      continue
+    }
+    assert.equal(review.total, groups.length)
+    assert.equal(review.omitted, groups.length - review.items.length)
+    assert.deepEqual(review.items.map(row => row.saleId), groups.slice(0, 10).map(row => row.saleId))
+    assert.match(review.next, /source\.inspect.*offset.*refundNotices\.total/)
+    assert.match(review.next, /commission\.explain/)
+    assert.equal(view.totals.netCommissionCents, groups.length * 2800)
+    // All the omitted groups can still be checked using this partner's facts.
+    const visible = view.facts.filter(row => row.inPeriod && row.kind === 'refund' && row.cents > 0)
+    for (const { saleId, centsEach, refunds } of groups) {
+      const matches = visible.filter(row => row.saleId === saleId && row.cents === centsEach)
+      assert.deepEqual(new Set(matches.map(row => row.id)), new Set(refunds.map(row => row.factId)))
+      const detail = run('commission.explain', { saleId })
+      assert.equal(detail.claim.partnerId, partnerId)
+      assert.deepEqual(refunds.map(row => row.factId), detail.refundNotices.items[0].refunds.map(row => row.factId))
+      assert.equal(detail.lines.reduce((total, line) => total + line.cents, 0), 2800)
+    }
+    for (const item of review.items) {
+      assert.equal(item.saleCommissionCents, 2800)
+      assert.deepEqual(item.refunds.map(row => row.postedCommissionCents), [-600, -600])
+      const source = groups.find(row => row.saleId === item.saleId)
+      assert.deepEqual(item.refunds.map(row => row.factId), source.refunds.map(row => row.factId))
+    }
+  }
+  assert.deepEqual(book, before)
 })

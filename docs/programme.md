@@ -1495,8 +1495,24 @@ withdrawn refunds are excluded. Partner finance, CSV and cohort pages omit this 
 - The report's commission holds posted entries only. A second ID or a withdrawal that is
   still pending has not changed it yet.
 
+**Which partner figures need checking?** When the company filters by `partnerId`,
+`refundCheck.referenceReview` appears if two or more visible refunds on one sale
+have the same positive amount. Look for `saleCommissionCents` and each refund's
+`postedCommissionCents`. Both count only this partner's posted lines in the activity
+period. A `null` means there was no such line. Check `pending` separately.
+The amounts alone cannot tell you whether the references match or how many
+returns took place. A timing notice can cover the same IDs.
+
+`referenceReview.total` counts sale and amount groups. It shows the first 10
+groups, newest first, and `omitted` counts the rest. Each group shows up to
+five IDs and counts all its refunds in `refundCount`. To find every group, take
+the report's `facts` with `inPeriod: true`, `kind: "refund"` and positive `cents`.
+Group them by `saleId` and `cents`. A sale can appear in more than one group,
+so count its commission only once.
+
 For example, two $30 refunds against a $200 shadow sale at 20% leave **$28**
 posted. If the IDs are dated 72 hours apart, timing alone gives no notice.
+The partner filter shows the $28 sale commission and two $6 deductions for review.
 An ordinary company read covering both flags them if their references match.
 With two genuine returns the partner keeps $28. If billing confirms a single
 return, correcting the mistaken entry and posting restores **$34**. That
@@ -1517,8 +1533,10 @@ lie less than 24 hours apart (`within24Hours`) or carry exactly the same `eviden
 
 1. Follow `refundCheck.next` even if no pair was flagged. With company permission,
    read `rattan.source.inspect({})` separately without `sourceId`, `from` or `to`.
-   Use `offset` until you have all `refundNotices.total` notices. Even this check
-   can miss a duplicate. Hold each figure under review.
+   If `refundNotices` is present, start at offset 0 and add `refundNotices.items.length`
+   to `offset` after each page until you reach `refundNotices.total`. This total
+   covers all partners and modes. Match the mode, sale and refund IDs from your
+   report. Even this check can miss a duplicate. Hold each figure under review.
 2. For each sale behind the figures, take `saleId` from the report's facts or a notice
    and read `rattan.commission.explain({saleId})`. Check posted `lines` and `pending`.
    Under `facts` each refund has its `evidence`, `occurredAt` in UTC and `cents`.
