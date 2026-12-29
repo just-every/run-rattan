@@ -55,6 +55,7 @@ Then open a partner statement at `/app`, a partner’s link and one call of the 
 | v0.1.40 | The owner’s shadow statement and its preview show corrected and withdrawn refunds before they post, and say when the sale basis needs reconciliation. The offline materials guide checks text apart from files. | Agent reconciles before anybody uses a shadow figure |
 | v0.1.41 | Four reads name refunds that may be one return under two IDs, in `refundNotices`. Both still count. | Agent compares each pair with billing before anybody uses a figure |
 | v0.1.42 | The company’s `rattan.report.run` always says in `refundCheck` which refunds it compared and whether it compared references. Figures, partner finance and the CSV are the same. | Agent does the checks below before anybody ranks or pays partners |
+| v0.1.43 | The company’s report for one partner shows posted commission on sales with repeated refund amounts. References stay withheld. Product facts in the partner kit keep their paragraph breaks. | Agent checks all refunds against billing and holds disputed payouts |
 
 An update sends no message to partners or customers, pays nothing and posts no commission. Commission that comes out of its hold later does so on the agreed day, as before.
 
@@ -111,6 +112,14 @@ There is no new migration, tool or grant. No entry, balance or payment changes. 
 3. **Read `rattan.commission.explain({saleId})` for each sale behind the figures**, also without a notice. `lines` is posted, `pending` is not.
 4. **[Compare both IDs with billing](programme.md#check-refunds-that-may-be-one-return)**: references, UTC dates and amounts. Leave two real returns and unclear ones as they are, and go on holding each disputed figure.
 
+### From v0.1.42 to v0.1.43
+
+There is no new migration, tool or grant. Accounting, attribution and payout eligibility are unchanged. Allow for an optional `refundCheck.referenceReview` in company reports filtered by `partnerId`. Recheck any rankings or payouts based on those reports.
+
+1. **Recover the full list.** The report shows up to 10 groups and five IDs per group. Group all positive `refund` facts with `inPeriod: true` by `saleId` and `cents`. Count a sale only once, even if it appears in several groups or timing notices. No count proves that a return happened twice.
+2. **Read every page of `rattan.source.inspect({})` without filters.** When `refundNotices` is present, advance `offset` by `refundNotices.items.length` until you reach `refundNotices.total`. Match the mode, sale and refund IDs. A source notice and a partner review use different rules, so their totals can differ.
+3. **Read `rattan.commission.explain({saleId})` for every sale behind the figures**, including sales without a warning. Compare the refund facts with the original billing records by ID, reference, UTC time and amount. Check posted `lines` and `pending` separately. [Correct only a confirmed mistake](programme.md#check-refunds-that-may-be-one-return). Leave uncertain entries unchanged and hold disputed payouts.
+
 ## Go back
 
 A version’s own undo note covers one step only. Over several versions do this, in this order. Putting a Worker of v0.1.28 or earlier back alone is **not enough** once v0.1.29 or later has recorded anything: every page, partner link and payment notice then fails until step 3 is done. Nothing is overwritten by that.
@@ -128,6 +137,8 @@ A version’s own undo note covers one step only. Over several versions do this,
    **Before restoring signed v0.1.40, pause commission figures.** Rattan has no switch for this. Tell everybody who passes them on, and prepare no payout. While v0.1.41 still runs, save every page of `refundNotices` from `rattan.source.inspect({})` and `rattan.commission.preview({})`, with what you found out about each pair.
 
    **Before restoring signed v0.1.41, pause commission figures and payouts.** Rattan has no switch for this. Tell everybody who passes figures on, and prepare no payout. While v0.1.42 still runs, save `refundCheck` and `refundNotices` from each company report in use, every page of `rattan.source.inspect({})` and `rattan.commission.preview({})`, with what you found out about each pair.
+
+   **Before restoring signed v0.1.42, pause commission reporting and payouts.** Tell everyone who uses the figures. Save the filtered reports with their facts, reviews and notices, each source page and the commission explanations with your billing checks.
 2. Close writes, drain old writers and note a restore point.
 3. **Going to v0.1.28 or earlier:** run `scripts/whole-programme.mjs` from the newer checkout, before you leave it. Its first lines give the three commands. On your own computer use `--local` in place of `--remote`. It adds one revision that older versions can read and changes none. It works while the whole programme is under 2,000,000 bytes. Past that, only the backup from before the update goes back, without anything recorded since.
 4. Install the signed old version with matching source and the same keys on the same store. Leave the schema, migration journal, revisions, policy, approvals, reviews, reservations, usage, audit, evidence, receipts, replay records and revocations in place. Never replay an approval or reset usage.
@@ -136,6 +147,7 @@ A version’s own undo note covers one step only. Over several versions do this,
 
 | Going back past | What the old version cannot do with work done since |
 | --- | --- |
+| [v0.1.43](../CHANGELOG.md#0143--2026-12-29) | Show `referenceReview` in the company’s report for one partner. Timing notices remain. Product facts lose their displayed paragraph breaks. |
 | [v0.1.42](../CHANGELOG.md#0142--2026-12-27) | Say in the company’s report which refunds were compared and that references were left out. It counts the same and still gives `refundNotices`. Rank and pay nobody until the check below is done. |
 | [v0.1.41](../CHANGELOG.md#0141--2026-12-27) | Name refunds that may be one return under two IDs. It counts them the same and says nothing. Pass on no commission figure until the check below is done. |
 | [v0.1.40](../CHANGELOG.md#0140--2026-12-27) | Show on a shadow statement, before it posts, that a refund was recorded, corrected or withdrawn. The balance is the posted one, as on v0.1.40. The materials guide is the old one, which calls a listed fact missing. Hand out nothing until the check below is done. |
@@ -154,6 +166,8 @@ A version’s own undo note covers one step only. Over several versions do this,
 | [v0.1.27](../CHANGELOG.md#0127--2026-12-22) | Record or withdraw a refusal of credit, or explain a corrected amount. |
 | [v0.1.26](../CHANGELOG.md#0126--2026-12-21) | Show who was given sign-in access. They keep it until the owner turns it off. |
 | [v0.1.25](../CHANGELOG.md#0125--2026-12-21), [v0.1.22](../CHANGELOG.md#0122--2026-12-21) | Check a saved approval as strictly. Leave none open. |
+
+**On signed v0.1.42 after v0.1.43**, keep the current store with every record and setting intact. Keep reporting and payouts paused while you repeat the three refund checks above by hand. Compare with the saved results. The new partner warnings disappear even when a second deduction remains. Never undo a correction or replay a payment to reverse this update. Keep disputed payouts on hold.
 
 **On v0.1.41 after v0.1.42**, before anybody ranks or pays partners:
 

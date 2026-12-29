@@ -1491,11 +1491,11 @@ withdrawn refunds are excluded. Partner finance, CSV and cohort pages omit this 
 
 - With `references: "included"`, the check can use exact references as well as timing.
 - With `partnerId`, `outcomesThrough` or both, `references: "withheld"` means only
-  timing can flag a pair. The result tells you nothing about whether references match.
+  timing can trigger `refundNotices`. The result tells you nothing about whether references match.
 - The report's commission holds posted entries only. A second ID or a withdrawal that is
   still pending has not changed it yet.
 
-**Which partner figures need checking?** When the company filters by `partnerId`,
+**Which partner figures need checking?** Since v0.1.43, when the company filters by `partnerId`,
 `refundCheck.referenceReview` appears if two or more visible refunds on one sale
 have the same positive amount. Look for `saleCommissionCents` and each refund's
 `postedCommissionCents`. Both count only this partner's posted lines in the activity
@@ -1518,7 +1518,7 @@ With two genuine returns the partner keeps $28. If billing confirms a single
 return, correcting the mistaken entry and posting restores **$34**. That
 reverses the ranking against a partner earning $31.
 
-**What is compared.** The refunds have the same sale, mode and amount. In addition they
+**What triggers `refundNotices`.** The refunds have the same sale, mode and amount. In addition they
 lie less than 24 hours apart (`within24Hours`) or carry exactly the same `evidence`
 (`sharedEvidence`). Neither proves anything.
 
@@ -1540,8 +1540,9 @@ lie less than 24 hours apart (`within24Hours`) or carry exactly the same `eviden
 2. For each sale behind the figures, take `saleId` from the report's facts or a notice
    and read `rattan.commission.explain({saleId})`. Check posted `lines` and `pending`.
    Under `facts` each refund has its `evidence`, `occurredAt` in UTC and `cents`.
-3. Compare **both** IDs with the billing tool: reference, time, amount and how many refunds
-   it has for this payment.
+3. Compare **every** refund ID, including those beyond the first five, with the
+   original billing records. Check each reference, UTC time, amount and the number
+   of refunds for the payment. Hold disputed payouts.
    - **One return.** Withdraw only the mistaken mapped entry with
      [`source.reconcile` corrections](#carry-payments-from-a-billing-tool) at zero cents, with
      its ID, reason and evidence. Keep the `shadow-` refund.

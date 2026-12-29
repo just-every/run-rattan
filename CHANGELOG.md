@@ -1,5 +1,25 @@
 # Rattan changes
 
+## 0.1.43 · 2026-12-29
+
+Two $30 refunds on a $200 sale leave $28 in posted commission at 20%. If the refunds were entered three days apart, the company’s report for that partner gave no timing warning. Now it shows the sale and both $6 deductions for review. If billing confirms just one return, the commission should be $34 once the mistaken entry is withdrawn and the difference posts.
+
+In `rattan.report.run` with `partnerId`, look for `refundCheck.referenceReview`. It groups equal positive refunds on the same sale in the selected mode and activity period through `cutoff`. References stay withheld. The report shows posted commission only. A `null` means there is no visible posted line in that period.
+
+- **Count each sale once.** A sale can appear under several amounts and in a timing notice. Two genuine returns can have the same amount. A repeated refund can also escape the check.
+- **Check beyond the list.** `total` counts groups, with up to 10 shown and the rest counted in `omitted`. Each group shows up to five IDs. `refundCount` includes all refund records in that group. These counts cannot tell you how many returns actually happened.
+- **Before ranking or paying partners**, read every page of unfiltered `rattan.source.inspect({})` and `rattan.commission.explain({saleId})` for every sale, even without a warning. Compare all IDs, references, UTC times and amounts with the original billing records. [Check posted and pending changes separately](https://github.com/just-every/run-rattan/blob/v0.1.43/docs/programme.md#check-refunds-that-may-be-one-return). Leave uncertain entries alone and **hold disputed payouts**.
+
+The warning changes no accounting, attribution or payout eligibility. Partner finance and CSV exports are unchanged. Product facts in the partner kit now keep their paragraph breaks.
+
+The local check used 107 refund records made by repeating a fictional example. It covered no real billing records or hosted installation.
+
+### Update and undo
+
+From v0.1.42 there is no new migration, tool or permission. Answer waiting requests, [back up the database](https://github.com/just-every/run-rattan/blob/v0.1.43/OPERATIONS.md#back-up-the-deployed-database) and follow [Update Rattan](https://github.com/just-every/run-rattan/blob/v0.1.43/docs/updating.md).
+
+To go back, pause commission reporting and payouts, save the checks and drain writers. Run signed v0.1.42 on the current store with all records and settings intact. The new partner warnings disappear. [Repeat the checks by hand](https://github.com/just-every/run-rattan/blob/v0.1.43/docs/updating.md#go-back) and keep disputed payouts on hold.
+
 ## 0.1.42 · 2026-12-27
 
 You read the report for one partner to see who earned more. One of its returns stood there under two IDs, dated three days apart, and lowered its commission twice. The report named no pair and did not say that it had left the references out of the check. Now the company’s report always says what its refund check covered, also when it names nothing.
